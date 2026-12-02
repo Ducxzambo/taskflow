@@ -1,0 +1,30 @@
+# Member 3 context
+
+## Repository baseline
+
+The approved Phase 0 audit examined `main` at `90eaac0`. The locally cached `origin/develop` at `02aec65` had the same file tree. This baseline covers those local refs.
+
+- [Client](../../client/package.json) uses React, Vite and strict TypeScript. Axios and React Router are declared dependencies. [App.tsx](../../client/src/App.tsx) renders the Vite starter screen. There is no application router, shared API client, task UI or Tailwind configuration in the audited tree.
+- [Server](../../server/package.json) declares Express, Prisma, Zod, JWT and bcrypt. Server source, TypeScript config, Prisma schema, migrations, routes, controllers, services, middleware and validators are absent. The PostgreSQL provider, task records, role representation and server strict mode are unverified.
+- Both subprojects have separate npm lockfiles. The [client README](../../client/README.md) is template documentation. The audited tree had no root README, Functional Specification, ERD, Implementation Guide, team GitHub rules or example environment file.
+- Task Management and its AI features are unimplemented on this baseline. Shared component ownership, API conventions and database field names remain open.
+
+## Scope and dependencies
+
+Member 3 owns task CRUD, listing and details, search/filter/sort, assignment, status/priority/deadlines, My Tasks, Kanban, assigned shared UI, four task AI features, README contributions and presentation preparation. See the [backlog](TASKS.md) for delivery order.
+
+| Dependency ID | Owner | Needed by Member 3 | State on the audit baseline |
+| --- | --- | --- | --- |
+| DEP-01 | Member 1 | Auth middleware, trusted caller identity on requests and auth error conventions | Backend source and middleware absent. |
+| DEP-02 | Member 2 | Approved Functional Specification and ERD for project and task behavior | Documents absent from the audited tree. |
+| DEP-03 | Member 2 | Project lookup, membership and permission integration, eligible assignee rules, Task relations and coordinated migrations | No project module, schema or migrations in the audited tree. |
+| DEP-04 | Member 1 | Shared backend AI provider with documented error and rate-limit behavior | Provider integration absent. Needed for AI tasks. |
+| DEP-05 | Team | Server entry point, API route and error conventions, frontend routing and authenticated API integration, and assignment of any shared UI | Integration points and component ownership remain unverified. |
+
+The proposed data model refers to Task, Project, User and project membership as concepts. Table names, fields, relations and enum values depend on the approved ERD and schema.
+
+## Business and configuration constraints
+
+Every task must be scoped to a valid project. The server must enforce permissions and validate eligible assignees. The proposed owner and assignee actions, enum values, transitions and deadline semantics are tracked in [Decisions](DECISIONS.md) pending approval. Search, filters, sort, My Tasks and Kanban must retain the applicable access scope.
+
+The current ignore rules leave `.env`, `client/.env` and `server/.env` uncovered. The team should resolve this before using real credentials. Use the [test plan](TEST_PLAN.md) for current tooling gaps and future evidence.
