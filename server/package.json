@@ -33,5 +33,15 @@
     "prisma": "6.19.3",
     "tsx": "^4.23.15",
     "typescript": "5.9"
+  },
+  "overrides": {
+    "@prisma/config@6.19.3": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "3.22.1"
+    },
+    "nodemon": {
+      ".": "$nodemon",
+      "minimatch": "11.0.9"
+    }
   }
 }
