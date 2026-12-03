@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { json, Router, type ErrorRequestHandler } from "express";
+import { projectDashboard } from "../controllers/dashboardController.js";
 import { addProjectMember, listProjectMembers, removeProjectMember } from "../controllers/memberController.js";
 import { create, detail, list, remove, update } from "../controllers/projectController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
@@ -15,6 +16,7 @@ projectRoutes.delete("/:projectId", authenticate, remove);
 projectRoutes.get("/:projectId/members", authenticate, listProjectMembers);
 projectRoutes.post("/:projectId/members", authenticate, projectJson, addProjectMember);
 projectRoutes.delete("/:projectId/members/:userId", authenticate, removeProjectMember);
+projectRoutes.get("/:projectId/dashboard", authenticate, projectDashboard);
 
 export const projectErrors: ErrorRequestHandler = (error: unknown, _request, response, next) => {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {

@@ -1,4 +1,6 @@
 import { projectErrors, projectRoutes } from "./routes/projectRoutes.js";
+import { workspaceDashboard } from "./controllers/dashboardController.js";
+import { authenticate } from "./middlewares/authMiddleware.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { prisma } from "./config/database.js";
@@ -29,6 +31,7 @@ export const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: environment.CLIENT_URL }));
 app.use("/api/projects", projectRoutes, projectErrors);
+app.get("/api/dashboard", authenticate, workspaceDashboard);
 app.use("/api", apiRouter);
 app.use((_request, response) => {
   response.status(404).json({ success: false, message: "Route not found" });

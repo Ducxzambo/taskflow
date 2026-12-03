@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate,
 import { apiBase, messageFor, read, statuses, type Project, type ProjectInput, type ProjectStatus } from './projectApi'
 import { useProjectData } from './useProjectData'
 import { ProjectMembers } from './ProjectMembers'
+import { ProjectDashboard, WorkspaceDashboard } from './ProjectDashboard'
 import './projectWorkspace.css'
 
 const labels: Record<ProjectStatus, string> = {
@@ -12,7 +13,7 @@ const labels: Record<ProjectStatus, string> = {
 const blank: ProjectInput = { name: '', description: '', status: 'ACTIVE' }
 
 export function handlesProjectPath(path: string) {
-  return /^(?:\/|\/projects\/?|\/projects\/[^/]+(?:\/members)?\/?)$/.test(path)
+  return /^(?:\/|\/dashboard\/?|\/projects\/?|\/projects\/[^/]+(?:\/members)?\/?)$/.test(path)
 }
 
 function Status({ value }: { value: ProjectStatus }) {
@@ -20,15 +21,19 @@ function Status({ value }: { value: ProjectStatus }) {
 }
 
 function WorkspaceShell({ current, children, disconnect }: { current?: string; children: ReactNode; disconnect?: () => void }) {
+  const isDashboard = useLocation().pathname.replace(/\/$/, '') === '/dashboard'
   return (
     <div className="project-workspace">
       <aside className="project-sidebar">
         <Link className="project-brand" to="/projects"><span aria-hidden="true">✓</span> TaskFlow</Link>
-        <nav aria-label="Workspace"><Link to="/projects" aria-current="location">Projects</Link></nav>
+        <nav aria-label="Workspace">
+          <Link to="/dashboard" aria-current={isDashboard ? 'page' : undefined}>Dashboard</Link>
+          <Link to="/projects" aria-current={!isDashboard ? 'location' : undefined}>Projects</Link>
+        </nav>
       </aside>
       <div className="project-main">
         <header className="project-top">
-          <nav aria-label="Breadcrumb"><Link to="/projects">Projects</Link>{current && <> <span aria-hidden="true"> › </span> {current}</>}</nav>
+          <nav aria-label="Breadcrumb">{isDashboard ? 'Dashboard' : <Link to="/projects">Projects</Link>}{current && <> <span aria-hidden="true"> › </span> {current}</>}</nav>
           {disconnect && <button className="project-secondary" onClick={disconnect}>Disconnect</button>}
         </header>
         <main className="project-content">{children}</main>
@@ -147,6 +152,10 @@ function ProjectDetail({ client, disconnect, section = 'overview' }: {
   const load = useCallback((signal: AbortSignal) => read<Project>(client, `/projects/${projectId}`, signal), [client, projectId])
   const result = useProjectData(load)
   const project = result.data
+  const tabs = project && <nav className="project-tabs" aria-label="Project sections">
+    <Link to={'/projects/' + project.id} aria-current={section === 'overview' ? 'page' : undefined}>Overview</Link>
+    <Link to={'/projects/' + project.id + '/members'} aria-current={section === 'members' ? 'page' : undefined}>Members</Link>
+  </nav>
 
   async function removeProject() {
     if (!project || removing) return
@@ -192,15 +201,9 @@ function ProjectDetail({ client, disconnect, section = 'overview' }: {
             <button className="project-secondary" disabled={removing} onClick={() => setMode('view')}>Cancel</button>
           </div>
         </section>}
-        <nav className="project-tabs" aria-label="Project sections">
-          <Link to={'/projects/' + project.id} aria-current={section === 'overview' ? 'page' : undefined}>Overview</Link>
-          <Link to={'/projects/' + project.id + '/members'} aria-current={section === 'members' ? 'page' : undefined}>Members</Link>
-        </nav>
-        {section === 'members' ? <ProjectMembers client={client} project={project} /> : <section className="project-panel project-summary" aria-label="Project summary">
-          <div><span>Members</span><strong>{project.memberCount}</strong></div>
-          <div><span>Total tasks</span><strong>{project.taskCount}</strong></div>
-          <div><span>Your role</span><strong>{project.isOwner ? 'Owner' : 'Member'}</strong></div>
-        </section>}
+        {section === 'members'
+          ? <>{tabs}<ProjectMembers client={client} project={project} /></>
+          : <ProjectDashboard client={client} projectId={project.id} tabs={tabs} />}
       </>}
     </WorkspaceShell>
   )
@@ -229,6 +232,7 @@ export function ProjectWorkspace({ authenticatedClient }: { authenticatedClient?
   return <BrowserRouter>
     {client ? <Routes>
       <Route path="/" element={<Navigate to="/projects" replace />} />
+      <Route path="/dashboard" element={<WorkspaceShell disconnect={disconnect}><WorkspaceDashboard client={client} /></WorkspaceShell>} />
       <Route path="/projects" element={<ProjectList client={client} disconnect={disconnect} />} />
       <Route path="/projects/:projectId" element={<ProjectDetail client={client} disconnect={disconnect} />} />
       <Route path="/projects/:projectId/members" element={<ProjectDetail client={client} disconnect={disconnect} section="members" />} />
