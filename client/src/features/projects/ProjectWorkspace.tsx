@@ -3,6 +3,7 @@ import axios, { type AxiosInstance } from 'axios'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { apiBase, messageFor, read, statuses, type Project, type ProjectInput, type ProjectStatus } from './projectApi'
 import { useProjectData } from './useProjectData'
+import { ProjectMembers } from './ProjectMembers'
 import './projectWorkspace.css'
 
 const labels: Record<ProjectStatus, string> = {
@@ -11,7 +12,7 @@ const labels: Record<ProjectStatus, string> = {
 const blank: ProjectInput = { name: '', description: '', status: 'ACTIVE' }
 
 export function handlesProjectPath(path: string) {
-  return /^(?:\/|\/projects\/?|\/projects\/[^/]+\/?)$/.test(path)
+  return /^(?:\/|\/projects\/?|\/projects\/[^/]+(?:\/members)?\/?)$/.test(path)
 }
 
 function Status({ value }: { value: ProjectStatus }) {
@@ -130,7 +131,11 @@ function ProjectList({ client, disconnect }: { client: AxiosInstance; disconnect
   )
 }
 
-function ProjectDetail({ client, disconnect }: { client: AxiosInstance; disconnect?: () => void }) {
+function ProjectDetail({ client, disconnect, section = 'overview' }: {
+  client: AxiosInstance
+  disconnect?: () => void
+  section?: 'overview' | 'members'
+}) {
   const { projectId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -187,11 +192,15 @@ function ProjectDetail({ client, disconnect }: { client: AxiosInstance; disconne
             <button className="project-secondary" disabled={removing} onClick={() => setMode('view')}>Cancel</button>
           </div>
         </section>}
-        <section className="project-panel project-summary" aria-label="Project summary">
+        <nav className="project-tabs" aria-label="Project sections">
+          <Link to={'/projects/' + project.id} aria-current={section === 'overview' ? 'page' : undefined}>Overview</Link>
+          <Link to={'/projects/' + project.id + '/members'} aria-current={section === 'members' ? 'page' : undefined}>Members</Link>
+        </nav>
+        {section === 'members' ? <ProjectMembers client={client} project={project} /> : <section className="project-panel project-summary" aria-label="Project summary">
           <div><span>Members</span><strong>{project.memberCount}</strong></div>
           <div><span>Total tasks</span><strong>{project.taskCount}</strong></div>
           <div><span>Your role</span><strong>{project.isOwner ? 'Owner' : 'Member'}</strong></div>
-        </section>
+        </section>}
       </>}
     </WorkspaceShell>
   )
@@ -222,6 +231,7 @@ export function ProjectWorkspace({ authenticatedClient }: { authenticatedClient?
       <Route path="/" element={<Navigate to="/projects" replace />} />
       <Route path="/projects" element={<ProjectList client={client} disconnect={disconnect} />} />
       <Route path="/projects/:projectId" element={<ProjectDetail client={client} disconnect={disconnect} />} />
+      <Route path="/projects/:projectId/members" element={<ProjectDetail client={client} disconnect={disconnect} section="members" />} />
     </Routes> : <ConnectionForm connect={setToken} />}
   </BrowserRouter>
 }
