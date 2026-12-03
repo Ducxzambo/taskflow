@@ -1,14 +1,17 @@
 import { useState } from 'react'
+import type { AxiosInstance } from 'axios'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
+import { ProjectTaskListPage } from './features/tasks/ProjectTaskListPage'
 import './App.css'
 
-function App() {
+function StarterPage() {
   const [count, setCount] = useState(0)
 
   return (
-    <>
+    <div className="starter-page">
       <section id="center">
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />
@@ -115,7 +118,25 @@ function App() {
 
       <div className="ticks"></div>
       <section id="spacer"></section>
-    </>
+    </div>
+  )
+}
+
+type AppProps = {
+  authenticatedClient?: AxiosInstance
+}
+
+function App({ authenticatedClient }: AppProps) {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/projects/:projectId/tasks"
+          element={<ProjectTaskListPage authenticatedClient={authenticatedClient} />}
+        />
+        <Route path="*" element={<StarterPage />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 

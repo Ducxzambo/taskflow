@@ -2,15 +2,15 @@
 
 ## Status
 
-The audited checkout has no implemented task endpoints. The requester reviewed the M3-01 read proposal. Shared interfaces still need confirmation under [D-06](DECISIONS.md#pending-approval). The other endpoints below remain proposals.
+The M3-01 read endpoint is implemented for review. Shared interfaces still need confirmation under [D-06](DECISIONS.md#pending-approval). The other endpoints below remain proposals.
 
 ## Proposed endpoints
 
-Paths are relative to the future API prefix. `projectId` and `taskId` are supplied as route parameters where shown. Their type and syntax follow the approved schema and route convention.
+Paths are relative to `/api`. `projectId` and `taskId` are supplied as route parameters where shown. Their type and syntax follow the schema and route convention for each slice.
 
 | Task | Method and path | Request and response proposals | Authorization to confirm |
 | --- | --- | --- | --- |
-| M3-01, M3-10–12 | `GET /projects/{projectId}/tasks` | See the [M3-01 proposal](#m3-01-project-task-list-proposal). Search, filter and sort are planned as separate slices. | Project read permission. |
+| M3-01, M3-10–12 | `GET /projects/{projectId}/tasks` | The [M3-01 read contract](#m3-01-project-task-list-proposal) is implemented. Search, filter and sort are planned as separate slices. | Project read permission. |
 | M3-02 | `GET /projects/{projectId}/tasks/{taskId}` | `200` with task detail fields approved for the caller. | Task belongs to project and caller can read it. |
 | M3-03 | `POST /projects/{projectId}/tasks` | Create DTO with required creation fields and agreed defaults. `201` with created task detail. | Approved create role for the project. |
 | M3-04, M3-06–09 | `PATCH /projects/{projectId}/tasks/{taskId}` | Allowlisted patch fields as each slice lands. `200` with updated task detail. | Task belongs to project. Check permission for each changed field and validate assignment eligibility and transitions as applicable. |
@@ -28,7 +28,7 @@ Paths are relative to the future API prefix. `projectId` and `taskId` are suppli
 
 ## M3-01 Project Task List proposal
 
-The requester approved this read-only proposal on 2026-12-02. It is based on draft Functional Specification 02, sections 1, 3 and 4, and Technical Guide 03, section 5. The backend prerequisites are available for review. See the [review checklist](DECISIONS.md#m3-01-approval-checklist).
+The requester approved this read-only proposal on 2026-12-02. It is based on draft Functional Specification 02, sections 1, 3 and 4, and Technical Guide 03, section 5. The endpoint has passed HTTP verification on disposable PostgreSQL. See the [review checklist](DECISIONS.md#m3-01-approval-checklist).
 
 ### Request and access
 
@@ -52,7 +52,7 @@ The repository has a minimal schema for the read slice. Member 2 owns the shared
 
 ### Response
 
-For `200`, return `{ "success": true, "data": TaskListItem[] }` with items ordered by `id` ascending for consistent display. An accessible project without tasks returns `{ "success": true, "data": [] }`. The initial proposal returns the full list without pagination. Confirm the expected project size before approving that choice.
+For `200`, the endpoint returns `{ "success": true, "data": TaskListItem[] }` with items ordered by `id` ascending. An accessible project without tasks returns `{ "success": true, "data": [] }`. The initial implementation returns the full list without pagination for review. Confirm the expected project size before rollout. The endpoint sets `Cache-Control: private, no-store` on list responses.
 
 | `TaskListItem` field | JSON type and proposed values |
 | --- | --- |
@@ -62,13 +62,17 @@ For `200`, return `{ "success": true, "data": TaskListItem[] }` with items order
 | `priority` | `LOW`, `MEDIUM` or `HIGH` |
 | `deadline` | ISO 8601 UTC timestamp string or `null` |
 
-The proposal uses the `{ "success": false, "message": "..." }` envelope from Technical Guide 03. Confirm the mapping with the shared error handler's owners.
+Error responses use the `{ "success": false, "message": "..." }` envelope from Technical Guide 03. Confirm the mapping with the shared error handler's owners.
 
 | HTTP status | Proposed condition |
 | --- | --- |
 | `400` | Authenticated caller supplies an invalid project ID. |
 | `401` | Authentication is missing, invalid or expired. |
-| `404` | Project is missing or inaccessible. Both cases return the same generic message. |
+| `404` | Project is missing or inaccessible. Both cases return `Project not found`. |
 | `500` | Unexpected failure. The centralized handler returns a generic message. |
 
 Acceptance checks use data from two projects. Verify that owners and members see only tasks from the requested project, an admin without a project relationship receives the same response as a nonmember, and missing and inaccessible projects share an error response. Verify an invalid ID, missing authentication and an empty project. The page must show loading, empty and error states.
+
+### Frontend integration
+
+The read-only page is available at `/projects/:projectId/tasks`. Pass the session's authenticated Axios instance to `App` as `authenticatedClient`. The instance's base URL includes `/api`. The page uses that instance to load tasks and cancels its request when the project or client changes. The default entry point has no session provider and displays a sign-in message until one is connected.

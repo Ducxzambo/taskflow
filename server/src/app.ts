@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { prisma } from "./config/database.js";
 import { environment } from "./config/environment.js";
+import { taskRoutes } from "./routes/taskRoutes.js";
 
 export const apiRouter = express.Router();
 
@@ -13,6 +14,8 @@ apiRouter.get("/health", async (_request, response) => {
     response.status(503).json({ success: false, message: "Database connection failed" });
   }
 });
+
+apiRouter.use(taskRoutes);
 
 const handleError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
   if (response.headersSent) {
