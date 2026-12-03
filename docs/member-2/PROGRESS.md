@@ -2,13 +2,12 @@
 
 ## Current checkpoint
 
-- Current branch: `feature/project-management`.
-- Current implementation commit: `3735b90` (`feat: add project management`).
-- Current documentation checkpoint: `M2-00`, `IN_REVIEW`.
-- Implemented slices M2-01 through M2-07 are `IN_REVIEW`; they are not marked `DONE` until the requester reviews the acceptance evidence.
-- M2-08 is `BLOCKED` on Member 1's shared JWT/auth context and error convention.
+- Current task: `M2-01`, `IN_REVIEW` on `feature/project-schema`, based on `origin/develop` at `a683129`.
+- The `M2-01` schema extends the shared read foundation with Project status, description and timestamps, membership join time, and a nullable Task assignee relation. It preserves the shared authentication fields, role and task enums, and table mappings.
+- The earlier `feature/project-management` checkpoint (`3735b90`) is a separate prototype. Its M2-02 through M2-07 implementations require integration review on the new base.
+- M2-08 is `BLOCKED` pending review of the shared error convention and authenticated client integration. The backend JWT middleware is available on `develop`.
 
-## Completed implementation evidence
+## Earlier prototype evidence
 
 - Project CRUD API and client screens are present.
 - Project list supports name search, status filter and created-date ordering.
@@ -22,12 +21,13 @@
 
 ## Known limitations and blockers
 
-- `server/.env` has not been configured in the shared checkout, so `prisma migrate dev`, seed execution and PostgreSQL HTTP smoke tests are pending.
-- The local auth adapter uses `x-user-id`; it is not a production authentication mechanism.
+- M2-01 validated and generated the Prisma Client, built and type-checked the server, and reviewed the SQL diff against `a683129`. The migration file, backfill and PostgreSQL application are tracked in M2-09. See [test evidence](TEST_PLAN.md#actual-verification-evidence).
+- Migration application, seed execution and PostgreSQL HTTP smoke tests remain pending for this branch.
+- The earlier prototype uses `x-user-id`. Integrated routes must use the shared verified JWT identity.
 - The final API error envelope, response `success` field and `403`/`404` policy are not yet aligned with the shared team contract.
 - The shared User/Auth schema and migration must be reviewed before integration.
 - No application test script or automated API test suite exists yet.
 
 ## Next review action
 
-Review the Member 2 API contract and schema with Member 1 and Member 3, then run the PostgreSQL migration against a disposable database. Update this file with the command, commit, date and observed result before requesting merge.
+Review the M2-01 schema with Member 1 and Member 3. Coordinate the shared migration and disposable PostgreSQL verification in M2-09 before enabling project writes.

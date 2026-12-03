@@ -34,4 +34,12 @@ Run from `D:\OJT\taskflow` after installing dependencies and configuring `server
 
 ## Actual verification evidence
 
+On 2026-12-03, `M2-01` was verified on `feature/project-schema` with `a683129` as the baseline.
+
+| Check | Result |
+| --- | --- |
+| `npm ci --include=dev`, `prisma validate`, `prisma generate` | Passed from `server` with Prisma 6.19.3 and a placeholder connection URL for schema checks. |
+| `npm run typecheck`, `npm run build` | Both passed from `server` after Prisma Client generation. |
+| `prisma migrate diff --from-schema-datamodel <base-schema> --to-schema-datamodel prisma/schema.prisma --script` | Generated SQL adds fields and indexes, replaces the two project foreign keys with cascades, and adds a nullable assignment foreign key with `ON DELETE SET NULL`. It drops no table, column or enum. No SQL was applied. |
+
 Record the branch or commit, date, command, database fixture and observed outcome after each integration run. Do not mark a task `DONE` from typecheck/build alone.
