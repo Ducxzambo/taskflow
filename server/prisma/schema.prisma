@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id            Int             @id @default(autoincrement())
+  fullName      String
+  email         String          @unique
+  passwordHash  String
+  role          Role            @default(USER)
+  status        UserStatus      @default(ACTIVE)
+  ownedProjects Project[]
+  memberships   ProjectMember[]
+
+  @@map("users")
+}
+
+model Project {
+  id      Int             @id @default(autoincrement())
+  name    String
+  ownerId Int
+  owner   User            @relation(fields: [ownerId], references: [id])
+  members ProjectMember[]
+  tasks   Task[]
+
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        Int     @id @default(autoincrement())
+  projectId Int
+  userId    Int
+  project   Project @relation(fields: [projectId], references: [id])
+  user      User    @relation(fields: [userId], references: [id])
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+model Task {
+  id        Int        @id @default(autoincrement())
+  title     String
+  status    TaskStatus
+  priority  Priority
+  deadline  DateTime?
+  projectId Int
+  project   Project    @relation(fields: [projectId], references: [id])
+
+  @@index([projectId, id])
+  @@map("tasks")
+}

@@ -1,0 +1,40 @@
+# Member 3 decisions
+
+## Approved checkpoints
+
+| Decision | Reason and trade-off | Impact |
+| --- | --- | --- |
+| Use the Phase 0 audit as the initial repository baseline. | The requester approved the audit. The observation is bounded to the audited checkout and local refs. | Context, progress and prerequisites. |
+| Establish the Phase 1 context before feature implementation. | The requester approved eight Markdown files for task-level approval, review and handoff. | Root instructions and Member 3 documentation. |
+| Use the M3-01 read-only proposal as the Member 3 baseline. | The requester approved the proposal on 2026-12-02. It defines the proposed access, response and acceptance checks for the project task list. | Project Task List. The shared interfaces and pagination question remain on the checklist below. |
+
+Functional Specification 02 is still a draft. The M3-01 approval covers the project task list only.
+
+## Pending approval
+
+| ID | Decision needed | Why it matters | Owner or reviewer |
+| --- | --- | --- | --- |
+| D-01 | Confirm read/create/edit/delete/assign rights and permitted status changes. The starting proposal gives project owners task management and assignees limited status changes. Define authorized participants and any admin exception. | Establishes the permission matrix and determines authorization test actors. | Member 2 with Member 1 and the team |
+| D-02 | Confirm eligible assignees, whether owners can be assigned, and what happens when membership is removed. | Defines assignment validation and access to My Tasks after membership changes. | Member 2 |
+| D-03 | Approve status and priority enums, defaults and transitions. | Aligns Prisma, Zod, form controls and Kanban columns. | Member 2 with Member 3 |
+| D-04 | Approve deadline optionality, date/time representation, time zone, clearing and past-date handling. | Aligns storage, serialization and UI validation. | Member 2 with Member 3 |
+| D-05 | Approve Task relations, required fields, editable fields and deletion/retention semantics. | Sets schema and DTO boundaries for CRUD and AI saves. | Member 2 with Member 3 |
+| D-06 | Confirm API prefix, response/error envelope, ID syntax, validation and missing/forbidden status codes, including the cross-project case. | Enables consistent clients and error handling and limits disclosure. | Member 1 and Member 2 with Member 3 |
+| D-07 | Confirm search fields, matching, allowed filters, sort fields/defaults/ties and pagination. | Determines query validation and predictable list results. | Member 2 with Member 3 |
+| D-08 | Confirm shared UI assignment, the demo scope and which advanced features are release requirements. | Controls ownership and release sequencing. | Team |
+| D-09 | Confirm approved AI context fields, output shapes and the save flow for each suggestion type. | Keeps AI requests scoped and preserves authorization on confirmed writes. | Member 1 and Member 2 with Member 3 |
+
+When a decision is approved, record the approving source, date, rationale, affected modules and any relevant rejected alternatives. Update the [API contract](API_CONTRACT.md) when approval changes a public interface.
+
+## M3-01 approval checklist
+
+The requester approved the [M3-01 proposal](API_CONTRACT.md#m3-01-project-task-list-proposal). The items below still need confirmation from the owners of the shared modules before integration.
+
+| Decision | Reviewer | Proposal to approve or revise |
+| --- | --- | --- |
+| D-01 — Project access | Member 2 with Member 1 | Allow owners and members. Require admins to have the same project relationship on this route, with any oversight route owned by the admin module. |
+| D-05 — Read model | Member 2 | Confirm the `User`, `Project`, `ProjectMember` and `Task` IDs and relations used by the read. Confirm where Member 3 reuses the project permission check and receives the schema and migrations. |
+| D-06 — Auth and errors | Member 1 with Member 2 | Confirm the verified caller context and locked-account response. Confirm `400` for invalid IDs, `401` for failed authentication and indistinguishable `404` responses for missing and inaccessible projects. The spec also allows a `403` policy for forbidden access. |
+| D-03, D-04, D-06, D-07 — List contract | Member 3 with Member 1 and Member 2 | Check the reviewed route, list fields, enum values, nullable ISO 8601 deadline, envelope and default order against the shared schema and API conventions. Confirm whether the expected project size requires pagination in the first slice. Assignment, transitions and deadline write rules can be reviewed with their respective tasks. |
+
+The requester authorized the backend prerequisites from Members 1 and 2 for this slice. The implementation is ready for review. Confirm the shared token and error conventions, project access rules and migration plan before task list integration.

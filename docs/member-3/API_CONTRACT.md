@@ -1,0 +1,74 @@
+# Task API contract
+
+## Status
+
+The audited checkout has no implemented task endpoints. The requester reviewed the M3-01 read proposal. Shared interfaces still need confirmation under [D-06](DECISIONS.md#pending-approval). The other endpoints below remain proposals.
+
+## Proposed endpoints
+
+Paths are relative to the future API prefix. `projectId` and `taskId` are supplied as route parameters where shown. Their type and syntax follow the approved schema and route convention.
+
+| Task | Method and path | Request and response proposals | Authorization to confirm |
+| --- | --- | --- | --- |
+| M3-01, M3-10–12 | `GET /projects/{projectId}/tasks` | See the [M3-01 proposal](#m3-01-project-task-list-proposal). Search, filter and sort are planned as separate slices. | Project read permission. |
+| M3-02 | `GET /projects/{projectId}/tasks/{taskId}` | `200` with task detail fields approved for the caller. | Task belongs to project and caller can read it. |
+| M3-03 | `POST /projects/{projectId}/tasks` | Create DTO with required creation fields and agreed defaults. `201` with created task detail. | Approved create role for the project. |
+| M3-04, M3-06–09 | `PATCH /projects/{projectId}/tasks/{taskId}` | Allowlisted patch fields as each slice lands. `200` with updated task detail. | Task belongs to project. Check permission for each changed field and validate assignment eligibility and transitions as applicable. |
+| M3-05 | `DELETE /projects/{projectId}/tasks/{taskId}` | `204` on successful deletion under approved retention semantics. | Task belongs to project and caller may delete it. |
+| M3-13 | `GET /my/tasks` | Optional approved list queries. `200` with task summaries assigned to the authenticated caller. | Check ongoing access to each returned project. |
+| M3-14 | Reuse project task list and status update | Group the list by approved status. Confirm whether the board has additional query needs. | Same read and status-change permissions. |
+| M3-16–19 | Suggestion endpoints pending shared provider review | Validate context input and structured suggestion output. Return a preview response. Use approved write APIs after confirmation. | Check project/task context permissions before calling the provider and recheck write permissions at confirmation. |
+
+## Validation and errors
+
+- Authenticate every proposed route through the shared middleware. Derive caller identity from trusted request context. Scope data access by project and task relationship.
+- Validate path, query and body with Zod. Finalize DTO field names, required fields, nullability, enum values, limits, date format, writable fields and response projections with the approved schema and [decisions](DECISIONS.md).
+- Keep candidate responses open until the shared error convention is approved. Candidate codes are `401` for failed authentication, `403` for disallowed actions, `404` for missing or concealed resources and `400` or `422` for validation. Decide when conflicts merit `409` and how provider throttling and failures are represented.
+- The response for a mismatched project/task pair must avoid exposing task contents. Finalize the error envelope, machine-readable code, field errors and status mapping with the team.
+
+## M3-01 Project Task List proposal
+
+The requester approved this read-only proposal on 2026-12-02. It is based on draft Functional Specification 02, sections 1, 3 and 4, and Technical Guide 03, section 5. The backend prerequisites are available for review. See the [review checklist](DECISIONS.md#m3-01-approval-checklist).
+
+### Request and access
+
+- `GET /api/projects/{projectId}/tasks`. The project identifier is the `:id` parameter in Specification 02. The initial request has no body or query parameters.
+- Authenticate through Member 1's middleware and use the verified caller ID it provides. The middleware owns the response for locked accounts. After authentication, validate `projectId` with Zod as a positive decimal integer within the range of the approved Prisma `Int` field.
+- Allow the project owner and users with a membership in that project. Apply the same owner or member check to system admins on this route. Admin-only oversight, if approved, belongs to the administration module.
+- Reuse Member 2's project access rules and restrict the data read to the requested, accessible project. Missing projects and projects outside the caller's scope produce the same response.
+
+The backend middleware accepts an HS256 Bearer JWT with a positive decimal string subject (`sub`) and an expiration (`exp`). It sets `request.auth.userId` after checking the account is active. It returns `401` for missing or invalid credentials, and for unknown or locked accounts. Apply the `projectReadWhere(projectId, userId)` filter in the same Prisma project query that selects the requested task list.
+
+### Minimum data dependencies
+
+| Model | Fields and relations to confirm |
+| --- | --- |
+| `User` | `id` matches the caller ID from shared authentication. |
+| `Project` | `id` and `ownerId` support project lookup and owner access. |
+| `ProjectMember` | `projectId` and `userId` identify membership in the requested project. |
+| `Task` | `projectId` relates the record to `Project`. The list reads `id`, `title`, `status`, `priority` and `deadline`. |
+
+The repository has a minimal schema for the read slice. Member 2 owns the shared schema and migration approval. Broader project and task write rules remain open.
+
+### Response
+
+For `200`, return `{ "success": true, "data": TaskListItem[] }` with items ordered by `id` ascending for consistent display. An accessible project without tasks returns `{ "success": true, "data": [] }`. The initial proposal returns the full list without pagination. Confirm the expected project size before approving that choice.
+
+| `TaskListItem` field | JSON type and proposed values |
+| --- | --- |
+| `id` | Integer |
+| `title` | String |
+| `status` | `TODO`, `IN_PROGRESS` or `DONE` |
+| `priority` | `LOW`, `MEDIUM` or `HIGH` |
+| `deadline` | ISO 8601 UTC timestamp string or `null` |
+
+The proposal uses the `{ "success": false, "message": "..." }` envelope from Technical Guide 03. Confirm the mapping with the shared error handler's owners.
+
+| HTTP status | Proposed condition |
+| --- | --- |
+| `400` | Authenticated caller supplies an invalid project ID. |
+| `401` | Authentication is missing, invalid or expired. |
+| `404` | Project is missing or inaccessible. Both cases return the same generic message. |
+| `500` | Unexpected failure. The centralized handler returns a generic message. |
+
+Acceptance checks use data from two projects. Verify that owners and members see only tasks from the requested project, an admin without a project relationship receives the same response as a nonmember, and missing and inaccessible projects share an error response. Verify an invalid ID, missing authentication and an empty project. The page must show loading, empty and error states.
