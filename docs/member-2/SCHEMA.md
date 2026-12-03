@@ -30,6 +30,10 @@ This document records the database structures owned or coordinated by Member 2. 
 
 ## Migration handoff
 
-For databases with existing rows, review the timestamp defaults with the team because a backfilled timestamp represents migration time. Verify that every existing project has an Owner membership and backfill any missing row before enabling project writes. These checks belong to M2-09.
+The [Prisma schema](../../server/prisma/schema.prisma) uses a [baseline](../../server/prisma/migrations/20261203000000_baseline/migration.sql) matching `develop` at `a683129` and an [upgrade](../../server/prisma/migrations/20261203000100_extend_project_membership/migration.sql) for TV2. The upgrade adds missing Owner memberships without replacing existing rows. Existing projects default to `ACTIVE` and timestamp fields reflect migration time where the old schema had no timestamp.
 
-Member 2 coordinates [the Prisma schema](../../server/prisma/schema.prisma) and migrations. M2-01 defines the schema for review. M2-09 creates and verifies the migration after shared approval under D2-12. The migration review must account for existing projects without an Owner membership and for the meaning of default timestamps on existing rows. Once committed, teammates apply the shared migration with `npx prisma migrate deploy`.
+Run Prisma CLI commands from `server` with the intended PostgreSQL connection configured.
+
+- **Empty database:** run `npx prisma migrate deploy`, then `npx prisma migrate status`.
+- **Existing database exactly matching the baseline with no Prisma migration history:** verify a backup and compare the live schema to the baseline first. Run `npx prisma migrate resolve --applied 20261203000000_baseline`, then `npx prisma migrate deploy`.
+- **Different schema or existing migration history:** review the actual schema and history with the team before applying this migration or marking it as applied. An earlier prototype or a database created by `db push` may differ from the baseline.

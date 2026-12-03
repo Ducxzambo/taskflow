@@ -1,0 +1,2 @@
+# Keep the migration provider aligned with the Prisma datasource.
+provider = "postgresql"

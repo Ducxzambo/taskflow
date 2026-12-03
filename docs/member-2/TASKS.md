@@ -15,7 +15,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `BLOCKED` and `DONE`. One task 
 | M2-06 | P0 | IN_REVIEW | M2-05, DEP-03 | Member removal clears the user's assignments in the project transactionally and preserves Owner membership. |
 | M2-07 | P0 | IN_REVIEW | M2-01, DEP-03 | Dashboard reports total, completed, incomplete, overdue and progress values using real task data. |
 | M2-08 | P0 | BLOCKED | M2-01, DEP-01, DEP-04 | Replace the local header adapter with the shared JWT middleware and error conventions. |
-| M2-09 | P0 | TODO | M2-01, DEP-05 | Apply and review the shared Prisma migration in a disposable PostgreSQL database; seed two owners, memberships and representative tasks. |
+| M2-09 | P0 | IN_REVIEW | M2-01, DEP-05 | Apply and review the shared Prisma migration on an empty and a baseline PostgreSQL fixture. Verify data preservation, Owner membership backfill and foreign keys before deployment. |
 | M2-10 | P1 | TODO | M2-02–M2-09 | Add API and UI tests for access isolation, Owner/Member permissions, validation, transactions and dashboard edge cases. |
 | M2-11 | P1 | TODO | M2-09, M2-10 | Finalize `FUNCTIONAL_SPECIFICATION.md`, ERD and migration handoff notes for integration. |
 | M2-12 | P1 | TODO | M2-08, M2-10 | Deliver shared project layout and responsive states if the team confirms TV2 ownership. |
