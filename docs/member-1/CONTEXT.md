@@ -1,0 +1,41 @@
+# Member 1 - Authentication & Administration
+
+Status: DRAFT for team review | Updated: 2026-12-03
+
+## Project overview
+TaskFlow is a full-stack project and task management application. The team separates system identity and administration, project/member management, and task management into three ownership areas.
+
+| Member | Ownership |
+| --- | --- |
+| 1 | Authentication and authorization infrastructure, user profile, administration, shared AI provider configuration, deployment and implementation guide |
+| 2 | Projects, membership, project permissions, database schema and migrations, project-level AI |
+| 3 | Tasks, assigned shared UI, task-level AI, README and presentation contributions |
+
+## Technology stack
+- Client: React, TypeScript, Vite; React Router and Axios are planned for integration.
+- Server: Node.js 22, Express, TypeScript (ES2022/NodeNext), Prisma 6 and PostgreSQL.
+- Security: bcrypt password hashing, JWT (HS256), Zod validation, server-side permission checks.
+- Development: Git/GitHub, VS Code and Postman.
+
+## Responsibility and integration
+Member 1 provides identity and system-level authorization. Members 2 and 3 reuse authentication but enforce their own resource-specific permissions. ADMIN does not automatically imply project membership or task access. Member 2 owns schema and migrations; coordinate user model and seed needs before changes.
+
+Proposed flow:
+
+```mermaid
+flowchart LR
+  U[User] --> FE[React client]
+  FE -->|HTTP / Bearer token| API[Express API]
+  API --> A[Authentication middleware]
+  A --> P[Project / Task / Admin permission checks]
+  P --> S[Services]
+  S --> PR[Prisma]
+  PR --> DB[(PostgreSQL)]
+```
+
+## Current baseline
+Last inspected local HEAD: `a683129` on `chore/project-setup`. Existing server foundation includes `app.ts`, `server.ts`, `config/environment.ts`, Prisma schema and `middlewares/authMiddleware.ts`. The authentication middleware verifies HS256, requires string `sub` and expiry, checks ACTIVE user status in the database and sets `request.auth.userId`. The health route is present in code; runtime verification is pending. Do not replace existing shared interfaces without approval.
+
+See [tasks](TASKS.md), [progress](PROGRESS.md), [API contract](API_CONTRACT.md), [decisions](DECISIONS.md), [test plan](TEST_PLAN.md) and [session prompts](PROMPTS.md).
+
+Basis: team work distribution, Member 1 work plan (2026-11-29), repository AGENTS.md and source/terminal excerpts inspected on 2026-12-03. This draft is not a replacement for the approved specification or current repository contracts.
