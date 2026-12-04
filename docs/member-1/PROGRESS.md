@@ -1,32 +1,84 @@
+
 # Member 1 progress
 
-Last updated: 2026-12-03 | Draft record based on observed terminal output, not an implementation sign-off.
+Last updated: 2026-12-04
 
-## Evidence so far
-| Activity | Result |
-| --- | --- |
-| Git and development environment | Local working copy, Node 22 and local PostgreSQL database prepared |
-| Branch | `chore/project-setup`, local HEAD `a683129` |
-| Existing backend inspection | TypeScript config, env validation, health route, startup and authentication middleware inspected |
-| `npm ci --prefix client` | Installation succeeded; 239 packages added |
-| `npm ci --prefix server` | Installation succeeded; 166 packages added |
-| Dependency audit | Client: 1 critical; server: 4 high and 2 moderate reported before the patch |
-| `git check-ignore server/.env` | Ignore rule matched |
-| `git ls-files server/prisma` | Only `schema.prisma` tracked at the inspected baseline |
-| Local `.env` existence check | NOT FOUND at last confirmed check; creation not yet confirmed |
+## Completed work
+
+### Project foundation
+- Prepared Node.js 22, PostgreSQL, Git and Postman.
+- Installed client and server dependencies.
+- Integrated the dependency patch from develop (PR #4).
+- Client and server npm audits reported zero vulnerabilities.
+- Configured local environment variables.
+- Validated Prisma schema and generated Prisma Client 6.19.3.
+- Passed backend typecheck and build.
+- Started Express on port 5000.
+- Verified Health API and unknown-route response.
+- Initialized the taskflow_local database using bootstrap.sql.
+
+### Member documentation
+- Created seven Member 1 documentation files.
+- Documentation merged into develop through PR #5.
+
+### User registration
+- Branch: feature/authentication
+- Commit: ae87fb6
+- Endpoint: POST /api/auth/register
+- Implemented Zod input validation.
+- Implemented password hashing using bcrypt.
+- Implemented user creation using Prisma.
+- Enforced USER role and ACTIVE account status.
+- Implemented duplicate email handling.
+- Implemented JSON parsing error handling.
+- Limited JSON request bodies to 16 KB.
+- Excluded passwordHash from API responses.
+
+## Register test results
+
+| Test case | Expected | Result |
+| --- | --- | --- |
+| Valid registration | 201 | PASS |
+| Duplicate email | 409 | PASS |
+| Invalid email | 400 | PASS |
+| Short password | 400 | PASS |
+| Unauthorized ADMIN role | 400 | PASS |
+| Invalid JSON | 400 | PASS |
+| Oversized request body | 413 | PASS |
+| Stored bcrypt hash format | 60 characters, $2b$ prefix | PASS |
+
+Backend typecheck and build: PASS.
+
+## Current status
+
+- TV1-SETUP-01: IN_PROGRESS
+- TV1-AUTH-01: IN_PROGRESS
+- Registration: implemented, tested and committed locally.
+- Login, logout and current-user endpoints: pending.
 
 ## Open issues
-- Team leader's patch `9abc4a9` is on `origin/feature/task-management` at last fetch. `origin/develop` did not advance. Await team integration; retain Prisma 6 as instructed. Do not force-upgrade dependencies or expose the unpatched app publicly.
-- Root `node_modules/` appeared as untracked. Do not stage it. Check ignore policy separately with the team.
-- No tracked migrations were visible. Member 2 owns schema and migration coordination. Do not reset or push schema changes.
-- Authentication endpoints, profile/admin implementation and runtime tests have not been demonstrated in this session. Inspect latest source before assigning implementation status.
+
+- Client build, typecheck and frontend health integration remain unverified.
+- Rotate credentials and JWT secret exposed during local setup.
+- Coordinate database schema and migration management with Member 2.
+- Root node_modules and bootstrap.sql remain untracked.
+- Evaluate authentication rate limiting before deployment.
+- Confirm the final API contract with the team.
 
 ## Next actions
-1. Review member-1 documentation and confirm the proposed contract with the team.
-2. Complete local env configuration without sharing secrets.
-3. Validate and generate Prisma client, run actual manifest scripts and test health.
-4. Re-audit after the approved dependency patch reaches develop.
-5. Prepare one approved authentication task at a time.
+
+1. Implement POST /api/auth/login.
+2. Validate login credentials using Zod.
+3. Verify passwords using bcrypt.compare().
+4. Reject locked accounts.
+5. Generate JWT tokens compatible with existing authMiddleware.
+6. Test successful and unsuccessful login requests.
+7. Implement GET /api/auth/me and logout.
+8. Integrate frontend authentication.
 
 ## Review record
-No new source changes, commits or pushes were made by this documentation draft. No runtime or security test is marked passed without evidence.
+
+Registration commit: ae87fb6
+Commit message: feat(auth): implement user registration
+Eight manual registration checks passed.
+Authentication backend remains IN_PROGRESS.

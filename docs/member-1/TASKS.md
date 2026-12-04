@@ -6,7 +6,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | --- | --- | --- | --- | --- |
 | TV1-DOC-01 | P0 | Initialize member context and plans | PROPOSED | Seven documents reviewed; no unapproved contract changes |
 | TV1-SETUP-01 | P0 | Verify existing project foundation | IN_PROGRESS | Local env, Prisma validate/generate, client/server build and typecheck, health API and frontend integration verified |
-| TV1-AUTH-01 | P0 | Auth backend: register/login/logout/me | PROPOSED | Validation, bcrypt, JWT and active account checks; agreed contract; negative tests |
+| TV1-AUTH-01 | P0 | Auth backend: register/login/logout/me | IN_PROGRESS | Validation, bcrypt, JWT and active account checks; agreed contract; negative tests |
 | TV1-AUTH-02 | P0 | Shared authorization infrastructure | PROPOSED | Preserve request.auth.userId; enforce current system role; integrate safely with TV2/TV3 |
 | TV1-AUTH-03 | P0 | Auth frontend and protected routes | PROPOSED | Login/register, Auth Context, restore session, logout and role-aware routes |
 | TV1-USER-01 | P1 | Profile and password change | PROPOSED | Self-only updates, validated fields, current password verification |
@@ -20,4 +20,5 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 ## Dependencies and order
 Documentation -> setup verification -> authentication contract/backend -> frontend authentication -> profile -> admin -> integration/testing -> guide/deployment. Shared AI work starts only after core Task Management is verified and the team approves the provider.
 
-The dependency patch is already on another team branch; track integration in PROGRESS.md instead of duplicating the fix.
+The dependency patch was merged into develop through PR #4.
+Both client and server npm audits reported zero vulnerabilities.
