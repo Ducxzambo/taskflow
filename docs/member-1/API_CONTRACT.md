@@ -15,6 +15,7 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | `POST /api/auth/register` | Public | `fullName`, `email`, `password` | 201 safe user, 409 duplicate email, 400 invalid input or malformed JSON, 413 oversized request |
 | `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request |
 | `GET /api/auth/me` | Authenticated | `Authorization: Bearer <token>` | 200 current active user, 401 invalid session or inactive account |
+| `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 empty response, 401 invalid session or inactive account |
 
 ### `POST /api/auth/login`
 
@@ -38,12 +39,19 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 - Missing, malformed, expired, tampered or invalid-signature tokens and locked accounts return `401` with `WWW-Authenticate: Bearer` and `{ success: false, message: "Authentication required" }`.
 - See [current-user verification](TEST_PLAN.md#current-user-verification) for HTTP test results.
 
+### `POST /api/auth/logout`
+
+- Send `Authorization: Bearer <token>` with an empty request body. A valid token for an `ACTIVE` user receives `204 No Content` with an empty response body.
+- A missing, malformed, expired, tampered or invalid-signature token, or a locked account, receives `401` with `WWW-Authenticate: Bearer` and `{ success: false, message: "Authentication required" }`.
+- MVP logout is stateless. A `204` acknowledges the request and does not revoke the JWT. A retained copy can still authenticate until it expires while its signature is valid and the account remains `ACTIVE`.
+- The frontend must clear its stored token and authentication state on logout, stop sending the Bearer header, and return to an unauthenticated view.
+- The requester approved the verified MVP behavior on 2026-12-06. The shared contract remains a draft pending team approval. See [Logout verification](TEST_PLAN.md#logout-verification).
+
 ## Proposed endpoints
 All paths are relative to `/api`.
 
 | Method/path | Access | Input / purpose | Proposed result |
 | --- | --- | --- | --- |
-| POST /auth/logout | Authenticated | End client session | 200 or 204 TBD |
 | PATCH /users/me | Authenticated | Allowed profile fields only | 200 updated safe user; 400/409 |
 | PATCH /users/me/password | Authenticated | Current and new password | Success status and field names TBD; invalid current password rejected |
 | GET /admin/users | ADMIN | Search/filter user list | 200 list; query and pagination TBD |
@@ -56,4 +64,4 @@ All paths are relative to `/api`.
 - Never expose passwordHash, passwords or signing secrets. Registration must not grant ADMIN from client input. Derive identity from the verified token, not request body IDs. System roles must be checked server-side against current database data.
 - Proposed validation: fullName 2-100 characters, valid normalized email, password at least 8 characters and at most 72 UTF-8 bytes. Confirm with approved functional specification.
 - 401 means unauthenticated; 403 means authenticated but forbidden. Locking the test account also caused `GET /api/auth/me` to return 401 for its previously valid JWT. Resource permissions remain with TV2/TV3.
-- Agree on the final DTOs, token lifetime, browser storage, logout semantics, pagination, profile email editing and error handling for proposed endpoints. Stateless logout alone does not revoke an already issued JWT; any revocation design needs review.
+- Agree on the final DTOs, token lifetime, browser storage, session policy, pagination, profile email editing and error handling for proposed endpoints. Any server-side revocation design needs separate review.

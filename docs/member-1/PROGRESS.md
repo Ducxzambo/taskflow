@@ -64,6 +64,12 @@ Backend typecheck and build: PASS.
 - Passed all 28 runtime checks on `taskflow_local`: 10 current-user, 10 Login regression and eight Register regression checks. Backend typecheck, build and `git diff --check` passed. See [current-user verification](TEST_PLAN.md#current-user-verification).
 - Verified that the endpoint returns the token subject's profile when the request supplies a different user ID. The isolated account was restored to `ACTIVE` and the original token worked again.
 
+### Stateless logout
+
+- Implemented `POST /api/auth/logout` with the existing `authenticate` middleware. A valid token for an `ACTIVE` user receives `204 No Content` with an empty response body.
+- Passed all 37 runtime checks on `taskflow_local`: nine Logout checks and the full 28-case Register, Login and current-user regression suite. Backend typecheck, build and `git diff --check` passed. See [Logout verification](TEST_PLAN.md#logout-verification).
+- An unexpired JWT remained usable after Logout. The endpoint acknowledges the request without server-side token revocation. The frontend must clear the stored token and authentication state on logout.
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
@@ -71,7 +77,7 @@ Backend typecheck and build: PASS.
 - Registration: implemented, tested and committed locally.
 - Login: implemented, tested and approved on 2026-12-06.
 - Current user: implemented, tested and approved on 2026-12-06.
-- Logout: pending agreement on session behavior and endpoint implementation.
+- Logout: MVP backend implementation and local test results approved on 2026-12-06.
 
 ## Open issues
 
@@ -84,9 +90,8 @@ Backend typecheck and build: PASS.
 
 ## Next actions
 
-1. Review the `POST /api/auth/logout` plan, then implement and verify the endpoint after approval.
-2. Obtain team agreement on the authentication API contract and verify the remaining acceptance criteria for `TV1-AUTH-01`.
-3. Integrate frontend authentication.
+1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
+2. Integrate frontend authentication under `TV1-AUTH-03`, including clearing the token and authentication state and verifying the browser logout flow.
 
 ## Review record
 
@@ -97,3 +102,5 @@ Eight manual registration checks passed.
 The requester approved the Login implementation and test results on 2026-12-06 and authorized separate source and documentation commits. Authentication backend remains `IN_PROGRESS`.
 
 The requester approved the current-user implementation and all 28 test results on 2026-12-06 and authorized separate source and documentation commits.
+
+The requester approved the MVP Logout implementation and all 37 test results on 2026-12-06 and authorized separate source and documentation commits. The shared authentication contract remains in draft for team review.
