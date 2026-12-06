@@ -1,8 +1,10 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AccountPage } from './features/auth/AccountPage'
+import { AdminUsersPage } from './features/admin/AdminUsersPage'
 import { AuthIcon } from './features/auth/AuthIcon'
 import { AuthPage, TaskFlowBrand } from './features/auth/AuthPage'
 import { AuthProvider } from './features/auth/AuthProvider'
+import { RequireAdmin } from './features/auth/RequireAdmin'
 import { useAuth } from './features/auth/authContext'
 import './features/auth/auth.css'
 
@@ -45,6 +47,9 @@ function AuthenticationRoutes() {
       </Route>
       <Route element={<ProtectedRoutes />}>
         <Route path="/account" element={<AccountPage />} />
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to={session.status === 'signedIn' ? '/account' : '/login'} replace />} />
     </Routes>

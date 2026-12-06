@@ -11,6 +11,7 @@ export default defineConfig({
     proxy: {
       '/api/auth': apiTarget,
       '/api/users': apiTarget,
+      '/api/admin/users': apiTarget,
     },
   },
 })

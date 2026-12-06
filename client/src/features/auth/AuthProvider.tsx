@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { authErrorMessage, currentUser, isUnauthorized, login, logout } from './authApi'
+import { authErrorMessage, currentUser, isForbidden, isUnauthorized, login, logout } from './authApi'
 import { AuthContext } from './authContext'
 import type { AuthNotice, AuthSession } from './authContext'
 import { changeUserPassword, editUserProfile } from './userApi'
@@ -79,6 +79,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearSession(expiredNotice)
     }
   }, [clearSession])
+
+  const requestWithSession = useCallback(async <Result,>(request: (token: string) => Promise<Result>) => {
+    const token = tokenRef.current
+    if (!token) throw new Error('Authentication required')
+
+    try {
+      return await request(token.value)
+    } catch (error) {
+      if (tokenRef.current === token) {
+        if (isUnauthorized(error)) clearSession(expiredNotice)
+        else if (isForbidden(error)) void refreshCurrentUser().catch(() => undefined)
+      }
+      throw error
+    }
+  }, [clearSession, refreshCurrentUser])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -179,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore, refreshCurrentUser, updateProfile, changePassword }}>
+    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore, refreshCurrentUser, requestWithSession, updateProfile, changePassword }}>
       {children}
     </AuthContext.Provider>
   )

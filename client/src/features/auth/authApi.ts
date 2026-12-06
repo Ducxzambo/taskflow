@@ -39,6 +39,10 @@ export function isUnauthorized(error: unknown) {
   return axios.isAxiosError(error) && error.response?.status === 401
 }
 
+export function isForbidden(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 403
+}
+
 export function authErrorMessage(error: unknown, action: 'login' | 'register' | 'restore') {
   if (!axios.isAxiosError(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
   if (!error.response) return 'Không thể kết nối đến TaskFlow. Kiểm tra kết nối và thử lại.'

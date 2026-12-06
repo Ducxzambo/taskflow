@@ -185,7 +185,7 @@
 .tf-button:disabled { opacity: .73; cursor: wait; }
 .tf-button-secondary { background: #fff; border-color: var(--tf-line); color: var(--tf-ink); }
 .tf-button-secondary:hover { background: var(--tf-purple-soft); border-color: #dcd8f4; color: var(--tf-purple); }
-.tf-brand-link:focus-visible, .tf-header-action:focus-visible, .tf-nav-active:focus-visible,
+.tf-brand-link:focus-visible, .tf-header-action:focus-visible, .tf-sidebar-link:focus-visible,
 .tf-button:focus-visible, .tf-password-toggle:focus-visible {
   outline: 2px solid var(--tf-purple);
   outline-offset: 3px;
@@ -309,18 +309,19 @@
 .tf-sidebar .tf-brand-link { padding-inline: 8px; }
 .tf-sidebar nav { display: grid; gap: 9px; }
 .tf-nav-group { margin: 0 0 0 9px; color: var(--tf-muted); font-size: 11px; font-weight: 650; }
-.tf-nav-active {
+.tf-sidebar-link {
   display: flex;
   min-height: 43px;
   align-items: center;
   gap: 11px;
   border-radius: 8px;
   padding: 8px 12px;
-  color: var(--tf-purple);
-  background: var(--tf-purple-soft);
+  color: var(--tf-muted);
   text-decoration: none;
   font-weight: 660;
 }
+
+.tf-sidebar-link:hover, .tf-sidebar-link.tf-nav-active { color: var(--tf-purple); background: var(--tf-purple-soft); }
 
 .tf-signout { margin-top: auto; justify-content: flex-start; }
 .tf-account-area { min-width: 0; }
@@ -416,6 +417,10 @@
   }
   .tf-sidebar .tf-brand-link { padding: 0; }
   .tf-sidebar nav { display: none; }
+  .tf-sidebar.tf-sidebar-admin { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .tf-sidebar-admin nav { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 6px; }
+  .tf-sidebar-admin .tf-nav-group { display: none; }
+  .tf-sidebar-admin .tf-signout { grid-column: 2; grid-row: 1; }
   .tf-signout { margin: 0; min-height: 39px; padding-inline: 9px; font-size: 13px; }
   .tf-account-header { padding-inline: 16px; min-height: 52px; }
   .tf-account-main { padding: 25px 16px; }

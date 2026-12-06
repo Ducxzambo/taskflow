@@ -1,44 +1,20 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { PasswordChangeForm, ProfileEditor } from './AccountForms'
+import { AccountLayout, UserAvatar } from './AccountLayout'
 import { AuthIcon } from './AuthIcon'
-import { TaskFlowBrand } from './AuthPage'
 import { useAuth } from './authContext'
 
-function initials(fullName: string) {
-  const parts = fullName.trim().split(/\s+/)
-  return [parts[0], parts.length > 1 ? parts.at(-1) : undefined]
-    .map((part) => part?.[0] ?? '')
-    .join('').toLocaleUpperCase('vi') || 'TF'
-}
-
 export function AccountPage() {
-  const { session, signOut } = useAuth()
+  const { session } = useAuth()
   const [editingProfile, setEditingProfile] = useState(false)
   const [profileSaved, setProfileSaved] = useState(false)
   const [editingPassword, setEditingPassword] = useState(false)
   if (session.status !== 'signedIn') return null
 
   const { user } = session
-  const avatar = initials(user.fullName)
 
   return (
-    <div className="tf-account-layout">
-      <aside className="tf-sidebar">
-        <Link className="tf-brand-link" to="/account"><TaskFlowBrand /></Link>
-        <nav aria-label="Tài khoản">
-          <p className="tf-nav-group">CÁ NHÂN</p>
-          <Link to="/account" className="tf-nav-active" aria-current="page"><AuthIcon name="user" size={19} /> Hồ sơ</Link>
-        </nav>
-        <button type="button" className="tf-button tf-button-secondary tf-signout" onClick={() => void signOut()}>
-          <AuthIcon name="logout" size={19} /> Đăng xuất
-        </button>
-      </aside>
-      <div className="tf-account-area">
-        <header className="tf-account-header">
-          <div className="tf-breadcrumb"><span>Tài khoản</span><AuthIcon name="chevron" size={15} /><span>Hồ sơ</span></div>
-          <span className="tf-avatar tf-avatar-small" aria-hidden="true">{avatar}</span>
-        </header>
+    <AccountLayout area="Tài khoản" page="Hồ sơ">
         <main className="tf-account-main">
           <div className="tf-account-title">
             <h1>Hồ sơ của tôi</h1>
@@ -52,7 +28,7 @@ export function AccountPage() {
                   onClick={() => { setProfileSaved(false); setEditingProfile(true) }}>Chỉnh sửa hồ sơ</button>}
               </div>
               <div className="tf-profile-identity">
-                <span className="tf-avatar tf-avatar-large" aria-hidden="true">{avatar}</span>
+                <UserAvatar fullName={user.fullName} size="large" />
                 <div><p className="tf-profile-name">{user.fullName}</p><p className="tf-profile-email">{user.email}</p></div>
               </div>
               <dl className="tf-details">
@@ -85,7 +61,6 @@ export function AccountPage() {
             </div>
           </div>
         </main>
-      </div>
-    </div>
+    </AccountLayout>
   )
 }
