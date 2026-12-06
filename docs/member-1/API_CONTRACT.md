@@ -1,6 +1,6 @@
 # Member 1 API contract
 
-Status: DRAFT for team review. Existing repository contracts take precedence. The Login section records verified local behavior. Proposed endpoints and unresolved contract details are pending team agreement.
+Status: DRAFT for team review. Existing repository contracts take precedence. The implemented endpoints record verified local behavior. Proposed endpoints and unresolved contract details are pending team agreement.
 
 ## Observed shared interfaces
 - Base API prefix: `/api`.
@@ -14,6 +14,7 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | --- | --- | --- | --- |
 | `POST /api/auth/register` | Public | `fullName`, `email`, `password` | 201 safe user, 409 duplicate email, 400 invalid input or malformed JSON, 413 oversized request |
 | `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request |
+| `GET /api/auth/me` | Authenticated | `Authorization: Bearer <token>` | 200 current active user, 401 invalid session or inactive account |
 
 ### `POST /api/auth/login`
 
@@ -30,13 +31,19 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 
 See [local test evidence](TEST_PLAN.md#local-auth-verification).
 
+### `GET /api/auth/me`
+
+- Send `Authorization: Bearer <token>`. The current user is determined by `request.auth.userId` from `authenticate`. Client-supplied user IDs do not affect the lookup.
+- A `200` response contains `success: true`, `message: "Current user retrieved"` and `data` with `id`, `fullName`, `email`, `role` and `status`.
+- Missing, malformed, expired, tampered or invalid-signature tokens and locked accounts return `401` with `WWW-Authenticate: Bearer` and `{ success: false, message: "Authentication required" }`.
+- See [current-user verification](TEST_PLAN.md#current-user-verification) for HTTP test results.
+
 ## Proposed endpoints
 All paths are relative to `/api`.
 
 | Method/path | Access | Input / purpose | Proposed result |
 | --- | --- | --- | --- |
 | POST /auth/logout | Authenticated | End client session | 200 or 204 TBD |
-| GET /auth/me | Authenticated | Current identity | 200 safe user; 401 invalid session |
 | PATCH /users/me | Authenticated | Allowed profile fields only | 200 updated safe user; 400/409 |
 | PATCH /users/me/password | Authenticated | Current and new password | Success status and field names TBD; invalid current password rejected |
 | GET /admin/users | ADMIN | Search/filter user list | 200 list; query and pagination TBD |
@@ -48,5 +55,5 @@ All paths are relative to `/api`.
 ## Security and unresolved details
 - Never expose passwordHash, passwords or signing secrets. Registration must not grant ADMIN from client input. Derive identity from the verified token, not request body IDs. System roles must be checked server-side against current database data.
 - Proposed validation: fullName 2-100 characters, valid normalized email, password at least 8 characters and at most 72 UTF-8 bytes. Confirm with approved functional specification.
-- 401 means unauthenticated; 403 means authenticated but forbidden. The middleware returned 401 for a locked account in the local test harness. Resource permissions remain with TV2/TV3.
+- 401 means unauthenticated; 403 means authenticated but forbidden. Locking the test account also caused `GET /api/auth/me` to return 401 for its previously valid JWT. Resource permissions remain with TV2/TV3.
 - Agree on the final DTOs, token lifetime, browser storage, logout semantics, pagination, profile email editing and error handling for proposed endpoints. Stateless logout alone does not revoke an already issued JWT; any revocation design needs review.

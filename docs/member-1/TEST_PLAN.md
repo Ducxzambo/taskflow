@@ -1,6 +1,6 @@
 # Member 1 test plan
 
-Status: IN_PROGRESS. Local Register and Login evidence is recorded below. Run against a local test database with non-sensitive demo data, following team migration rules. Never reset shared data.
+Status: IN_PROGRESS. Local Register, Login and current-user evidence is recorded below. Run against a local test database with non-sensitive demo data, following team migration rules. Never reset shared data.
 
 | ID | Scenario | Expected result | Result |
 | --- | --- | --- | --- |
@@ -10,8 +10,8 @@ Status: IN_PROGRESS. Local Register and Login evidence is recorded below. Run ag
 | S04 | Request an unknown route | 404, safe error response | NOT RUN |
 | A01 | Register valid/invalid/duplicate email; attempt ADMIN role | 201 USER; 400; 409; no privilege escalation | PASS, R01–R08 |
 | A02 | Login correct/wrong credentials; LOCKED user | Token for valid active user; invalid/locked rejected | PASS, L01–L10 |
-| A03 | /auth/me with valid, missing, expired, tampered or invalid-signature token | 200 safe user or 401 | NOT RUN |
-| A04 | Lock a user who already has a valid token | Protected API immediately rejects locked user | PASS via middleware harness, L10. `/auth/me` verification is pending. |
+| A03 | /auth/me with valid, missing, malformed, expired, tampered or invalid-signature token | 200 safe user or 401 | PASS, M01-M10 |
+| A04 | Lock a user who already has a valid token | Protected API immediately rejects locked user | PASS on `/auth/me`, M09-M10 |
 | A05 | Logout and refresh/protected route | Client session cleared; no protected UI; agreed JWT revocation semantics | NOT RUN |
 | U01 | Update profile, duplicate email, injected role/status | Only allowed fields change; conflict handled; no escalation | NOT RUN |
 | U02 | Password change with wrong/right current password | Wrong rejected; old login fails after valid change; new login works | NOT RUN |
@@ -57,6 +57,32 @@ Status: IN_PROGRESS. Local Register and Login evidence is recorded below. Run ag
 | L08 | Malformed JSON | 400 | 400 with `Invalid JSON format` | PASS |
 | L09 | Body above 16 KB | 413 | 413 for a 16,523-byte JSON body | PASS |
 | L10 | Login JWT through `authenticate` | HS256, matching string `sub`, future `exp`, matching `request.auth.userId` for active user and 401 for locked or missing Bearer token | Claims matched. Active request returned 200 and the correct user ID. Locked and missing Bearer requests returned 401 with `WWW-Authenticate: Bearer`. | PASS |
+
+## Current-user verification
+
+- Date and task: 2026-12-06, `TV1-AUTH-01`, `feature/authentication`. Tested the current-user working-tree changes based on `01f3df4`.
+- Result: **28/28 PASS**. This run covered 10 current-user checks and repeated all 10 [Login](#login) and eight [Register](#register-regression) checks.
+- Environment: Node.js HTTP harness with a temporary signing key against the built Express app on loopback and local PostgreSQL `taskflow_local`. Requests used the actual `/api/auth/me` route.
+- Fixture: Register created account A. The harness read only the ID of the earlier isolated account B for the client-supplied ID check. Only account A was temporarily locked. A database read confirmed that its original `ACTIVE` status was restored.
+- `npm run typecheck` and `npm run build` in `server`, and `git diff --check` at the repository root: PASS.
+
+| ID | Scenario | Expected | Actual | Result |
+| --- | --- | --- | --- | --- |
+| M01 | Valid Login JWT for A | 200 with A's profile | 200 with A's profile | PASS |
+| M02 | A's token with B's ID in the query and header | 200 with A's profile | 200 with A's profile | PASS |
+| M03 | Current-user response fields | Only `id`, `fullName`, `email`, `role` and `status` | Exactly the five expected fields. `password` and `passwordHash` absent. | PASS |
+| M04 | Missing Bearer header | 401 with Bearer challenge | 401 with `WWW-Authenticate: Bearer` | PASS |
+| M05 | Malformed token | 401 with Bearer challenge | 401 with `WWW-Authenticate: Bearer` | PASS |
+| M06 | Expired token | 401 with Bearer challenge | 401 with `WWW-Authenticate: Bearer` | PASS |
+| M07 | Tampered token | 401 with Bearer challenge | 401 with `WWW-Authenticate: Bearer` | PASS |
+| M08 | Invalid token signature | 401 with Bearer challenge | 401 with `WWW-Authenticate: Bearer` | PASS |
+| M09 | Previously valid token after the account is locked | 401 with Bearer challenge | 401 with `WWW-Authenticate: Bearer` | PASS |
+| M10 | Original unexpired token after the account is restored | 200 with A's profile | 200 with A's profile | PASS |
+
+| Repeated cases | Observed results in this run | Result |
+| --- | --- | --- |
+| R01-R08 | 201 for a safe `ACTIVE` `USER`, 409 for duplicate email, 400 for invalid email, short password, injected role and malformed JSON, 413 for a 16,521-byte body, and matching bcrypt format and cost in PostgreSQL. | 8/8 PASS |
+| L01-L10 | 200 and a JWT for valid credentials, 401 for wrong password, unknown email and locked status, 400 for invalid email, empty password and malformed JSON, and 413 for a 16,521-byte body. Password fields were absent. HS256, string `sub` and future `exp` matched, and the JWT worked on `/auth/me`. Login returned 200 after restoring the fixture. | 10/10 PASS |
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.

@@ -57,13 +57,21 @@ Backend typecheck and build: PASS.
 - Passed 10 Login checks, eight Register regression checks, `npm run typecheck`, `npm run build` and `git diff --check`. See [test evidence](TEST_PLAN.md#local-auth-verification).
 - Verified the Login JWT through the existing authentication middleware. The isolated test account was restored to `ACTIVE` and logged in successfully again.
 
+### Current user
+
+- Implemented `GET /api/auth/me` with the existing `authenticate` middleware and `request.auth.userId`.
+- Prisma reads the active user by the authenticated ID and selects `id`, `fullName`, `email`, `role` and `status`.
+- Passed all 28 runtime checks on `taskflow_local`: 10 current-user, 10 Login regression and eight Register regression checks. Backend typecheck, build and `git diff --check` passed. See [current-user verification](TEST_PLAN.md#current-user-verification).
+- Verified that the endpoint returns the token subject's profile when the request supplies a different user ID. The isolated account was restored to `ACTIVE` and the original token worked again.
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
 - TV1-AUTH-01: IN_PROGRESS
 - Registration: implemented, tested and committed locally.
 - Login: implemented, tested and approved on 2026-12-06.
-- Current-user and logout endpoints: pending.
+- Current user: implemented, tested and approved on 2026-12-06.
+- Logout: pending agreement on session behavior and endpoint implementation.
 
 ## Open issues
 
@@ -76,8 +84,8 @@ Backend typecheck and build: PASS.
 
 ## Next actions
 
-1. Review the `GET /api/auth/me` plan, then implement and verify the endpoint after approval.
-2. Agree on logout behavior and implement and verify `POST /api/auth/logout`.
+1. Review the `POST /api/auth/logout` plan, then implement and verify the endpoint after approval.
+2. Obtain team agreement on the authentication API contract and verify the remaining acceptance criteria for `TV1-AUTH-01`.
 3. Integrate frontend authentication.
 
 ## Review record
@@ -87,3 +95,5 @@ Commit message: feat(auth): implement user registration
 Eight manual registration checks passed.
 
 The requester approved the Login implementation and test results on 2026-12-06 and authorized separate source and documentation commits. Authentication backend remains `IN_PROGRESS`.
+
+The requester approved the current-user implementation and all 28 test results on 2026-12-06 and authorized separate source and documentation commits.

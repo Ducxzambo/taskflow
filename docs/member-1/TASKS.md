@@ -23,7 +23,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | --- | --- | --- |
 | `POST /api/auth/register` | Implemented and verified | Commit `ae87fb6`. Eight registration regression checks passed. |
 | `POST /api/auth/login` | DONE | Implementation and test results approved on 2026-12-06. Ten login checks passed, including compatibility with the existing middleware. |
-| `GET /api/auth/me` | PROPOSED | Endpoint plan pending approval. |
+| `GET /api/auth/me` | DONE | Implementation and test results approved on 2026-12-06. All 10 current-user checks and 18 Register and Login regression checks passed. |
 | `POST /api/auth/logout` | PROPOSED | Logout and token revocation semantics pending agreement. |
 
 See the [test plan](TEST_PLAN.md) for local verification evidence. The parent task remains `IN_PROGRESS`.
