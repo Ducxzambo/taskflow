@@ -25,11 +25,11 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | `POST /api/auth/login` | DONE | Implementation and test results approved on 2026-12-06. Ten login checks passed, including compatibility with the existing middleware. |
 | `GET /api/auth/me` | DONE | Implementation and test results approved on 2026-12-06. All 10 current-user checks and 18 Register and Login regression checks passed. |
 | `POST /api/auth/logout` | DONE | MVP implementation and local results approved on 2026-12-06. All nine Logout checks and 28 regression checks passed. |
+| Authentication security hardening | DONE | Implementation and results approved on 2026-12-06. All 17 hardening checks and 37 authentication regression checks passed. |
 
-See the [test plan](TEST_PLAN.md#logout-verification) for local verification evidence. The parent task remains `IN_PROGRESS` pending team approval of the shared authentication contract and verification of the remaining integration criteria.
+See the [test plan](TEST_PLAN.md#authentication-hardening-verification) for local verification evidence. The parent task remains `IN_PROGRESS` pending team approval of the shared authentication contract and verification of the remaining integration criteria.
 
 ## Dependencies and order
 Documentation -> setup verification -> authentication contract/backend -> frontend authentication -> profile -> admin -> integration/testing -> guide/deployment. Shared AI work starts only after core Task Management is verified and the team approves the provider.
 
-The dependency patch was merged into develop through PR #4.
-Both client and server npm audits reported zero vulnerabilities.
+The dependency patch was merged into develop through PR #4. See the [test plan](TEST_PLAN.md#authentication-hardening-verification) for the latest dependency audit.

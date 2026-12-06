@@ -10,6 +10,10 @@
 | D06 | 2026-12-03 | PROPOSED | Use routes/controllers/services/validators to separate HTTP handling and business logic. Confirm file names and shared middleware before implementation. |
 | D07 | 2026-12-03 | PROPOSED | Agree token lifetime/storage and logout/revocation policy before integrating frontend. |
 | D08 | 2026-12-03 | PROPOSED | Document Member 1 work under docs/member-1. Use a docs/* branch if approved; review by PR into develop. |
+| D09 | 2026-12-06 | REQUESTER APPROVED | Apply per-peer-IP, per-route fixed windows before JSON parsing. Register allows 10 requests per 15 minutes and Login allows 10 per five minutes. Each route keeps at most 4,096 counters per process and preserves live entries at capacity. Return `429` with `Retry-After` when a quota or capacity is reached. The implementation suits the single-process demo. Review the IP source and shared state before using it behind a proxy or across instances. |
+| D10 | 2026-12-06 | REQUESTER APPROVED | Apply `Cache-Control: no-store` to Auth router responses. Return `415` for unsupported JSON charset or encoding while preserving `400` for malformed JSON and `413` for oversized bodies. The shared API contract remains a draft. |
+| D11 | 2026-12-06 | REQUESTER APPROVED | Retain the existing local demo JWT secret, PostgreSQL password and other credentials. Preserve `.env` and keep secret values out of source, commits, logs and test evidence. |
+| D12 | 2026-12-06 | REQUESTER APPROVED | Use the [TaskFlow Figma prototype](https://www.figma.com/proto/rMzrCxxDmNzxDNwzLZ70eP/Untitled?node-id=3-4&t=WIs3neD6x0l1wskO-1) as the required frontend design source. Verify applicable authentication frames, interactions and states during `TV1-AUTH-03` review. |
 
 ## Decision rules
 Record the reason, affected files/contracts, alternatives and team approval for each new decision. Do not treat a proposal as an accepted team rule. See repository AGENTS.md for authoritative workflow and ownership.

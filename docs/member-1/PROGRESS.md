@@ -70,6 +70,13 @@ Backend typecheck and build: PASS.
 - Passed all 37 runtime checks on `taskflow_local`: nine Logout checks and the full 28-case Register, Login and current-user regression suite. Backend typecheck, build and `git diff --check` passed. See [Logout verification](TEST_PLAN.md#logout-verification).
 - An unexpired JWT remained usable after Logout. The endpoint acknowledges the request without server-side token revocation. The frontend must clear the stored token and authentication state on logout.
 
+### Authentication security hardening
+
+- Added fixed-window limits by connection IP for Register (10 requests per 15 minutes) and Login (10 per five minutes). A throttled request receives `429` with `Retry-After`. Each process retains at most 4,096 counters per route and preserves live counters at capacity.
+- Applied `Cache-Control: no-store` to Auth router responses. Unsupported JSON charsets and content encodings return `415`.
+- Passed 17/17 hardening checks, 37/37 authentication regression checks, backend typecheck, build and whitespace checks. See [hardening verification](TEST_PLAN.md#authentication-hardening-verification).
+- The latest full npm audit reported two low-severity findings in the server and 13 low-severity findings in the client. Both production-only audits reported zero findings.
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
@@ -78,20 +85,20 @@ Backend typecheck and build: PASS.
 - Login: implemented, tested and approved on 2026-12-06.
 - Current user: implemented, tested and approved on 2026-12-06.
 - Logout: MVP backend implementation and local test results approved on 2026-12-06.
+- Authentication security hardening: implemented, tested and approved on 2026-12-06.
 
 ## Open issues
 
 - Client build, typecheck and frontend health integration remain unverified.
-- Rotate credentials and JWT secret exposed during local setup.
 - Coordinate database schema and migration management with Member 2.
 - Root node_modules and bootstrap.sql remain untracked.
-- Evaluate authentication rate limiting before deployment.
+- Review limiter behavior before deploying with a reverse proxy or multiple processes. The demo limiter is scoped to a process and the immediate connection peer.
 - Confirm the final API contract with the team.
 
 ## Next actions
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
-2. Integrate frontend authentication under `TV1-AUTH-03`, including clearing the token and authentication state and verifying the browser logout flow.
+2. Plan frontend authentication under `TV1-AUTH-03` using the required [Figma design source](CONTEXT.md#frontend-design-source). Verify the browser logout flow after implementation.
 
 ## Review record
 
@@ -104,3 +111,5 @@ The requester approved the Login implementation and test results on 2026-12-06 a
 The requester approved the current-user implementation and all 28 test results on 2026-12-06 and authorized separate source and documentation commits.
 
 The requester approved the MVP Logout implementation and all 37 test results on 2026-12-06 and authorized separate source and documentation commits. The shared authentication contract remains in draft for team review.
+
+The requester approved the authentication hardening implementation and test results on 2026-12-06 and authorized separate source and documentation commits. The existing local demo credentials and `.env` were retained as recorded in [decision D11](DECISIONS.md).

@@ -1,6 +1,6 @@
 # Member 1 test plan
 
-Status: IN_PROGRESS. Local Register, Login, current-user and Logout evidence is recorded below. Run against a local test database with non-sensitive demo data, following team migration rules. Never reset shared data.
+Status: IN_PROGRESS. Local authentication and hardening evidence is recorded below. Run against a local test database with non-sensitive demo data, following team migration rules. Never reset shared data.
 
 | ID | Scenario | Expected result | Result |
 | --- | --- | --- | --- |
@@ -21,7 +21,8 @@ Status: IN_PROGRESS. Local Register, Login, current-user and Logout evidence is 
 | I01 | User outside project accesses Project/Task | Denied by TV2/TV3 resource rules | NOT RUN |
 | I02 | Auth/Profile/Admin UI loading, empty and error states | Correct states; responsive and usable | NOT RUN |
 | SEC01 | Inspect response/logs and Git staging | No password hashes, tokens, secrets or .env staged | NOT RUN |
-| SEC02 | Audit after approved dependency patch | Record remaining risks; no forced Prisma upgrade | NOT RUN |
+| SEC02 | Audit server and client dependencies | Record findings by severity and distinguish production dependencies | Full audits reported low findings only. Production-only audits reported zero findings. |
+| SEC03 | Authentication hardening and full regression | Expected rate limits, safe response headers and parser errors with existing behavior preserved | PASS, 17 hardening checks and 37 regression cases |
 
 ## Local auth verification
 
@@ -109,6 +110,34 @@ Status: IN_PROGRESS. Local Register, Login, current-user and Logout evidence is 
 | [M01-M10](#current-user-verification) | The authenticated user and five safe fields matched even when the client supplied another user ID. Missing, malformed, expired, tampered, invalid-signature and locked-account tokens returned 401. The original JWT worked after `ACTIVE` was restored. | 10/10 PASS |
 
 Logout acknowledges the request without revoking the JWT. O09 verifies a simulated client clearing its token. Browser session storage and protected UI behavior remain part of frontend integration.
+
+## Authentication hardening verification
+
+- Date and task: 2026-12-06, `TV1-AUTH-01`, `feature/authentication`. Tested the hardening working-tree changes based on `30a239b`.
+- Result: **17/17 hardening checks PASS and 37/37 authentication regression cases PASS**. See [Register](#register-regression), [Login](#login), [Current User](#current-user-verification) and [Logout](#logout-verification) for the 37 repeated scenarios.
+- Environment: separate Node.js processes for hardening and regression, the built app on loopback, fake-clock middleware checks and PostgreSQL `taskflow_local` for regression. The regression account was restored to `ACTIVE`. Project and Task path checks used sibling test routes to verify middleware scope. Integrated Project and Task testing remains pending.
+- Backend `npm run typecheck`, `npm run build` and repository whitespace checks: PASS.
+- Full `npm audit`: server two low-severity findings, client 13 low-severity findings, with no moderate, high or critical findings. `npm audit --omit=dev`: zero findings for both server and client.
+
+| ID | Scenario | Observed result | Result |
+| --- | --- | --- | --- |
+| H01 | Login quota and expiration boundary | Ten admitted, then 429 with `Retry-After: 300`. Request allowed exactly at expiry. | PASS |
+| H02 | Register quota and expiration boundary | Ten admitted, then 429 with `Retry-After: 900`. Request allowed exactly at expiry. | PASS |
+| H03 | Small counter table at capacity | New peer returned 429. A throttled peer stayed blocked and a tracked peer with quota remaining was admitted. | PASS |
+| H04 | Expiry under capacity pressure | Reclaimed one expired slot. The other peer's unexpired counter remained in force. | PASS |
+| H05 | Default counter capacity | Admitted 4,096 peers, rejected 100 extra peers with 429 and preserved the first peer's quota. | PASS |
+| H06 | Peer address keying | IPv4 and IPv4-mapped addresses shared a quota. Changed forwarding data had no effect. A different peer got its own quota. | PASS |
+| H07 | Login with unsupported charset | 415 with `no-store` and the expected error envelope. | PASS |
+| H08 | Login with unsupported encoding | 415 with `no-store` and the expected error envelope. | PASS |
+| H09 | Login with supported gzip | 400 from ordinary input validation after decoding. | PASS |
+| H10 | Login rate limit before JSON parsing | The first ten requests reached existing handlers. The next oversized request got 429 with `Retry-After: 300`. | PASS |
+| H11 | Forged forwarding headers in HTTP requests | Three different `X-Forwarded-For` values still received 429. | PASS |
+| H12 | Register with unsupported charset | 415 with `no-store` and the expected error envelope. | PASS |
+| H13 | Register with unsupported encoding | 415 with `no-store` and the expected error envelope. | PASS |
+| H14 | Existing JSON parser responses | Malformed JSON returned 400 and oversized JSON returned 413. Both included `no-store`. | PASS |
+| H15 | Independent Register quota | Register continued to handle requests with Login throttled, then returned 429 with `Retry-After: 900` at its own quota. | PASS |
+| H16 | Route scope | Project and Task test routes and the live Health route returned 200 without Auth headers while the Auth probe remained throttled. | PASS |
+| H-CACHE-REGRESSION | Auth cache header across regression | All 34 HTTP responses observed in the regression run included `Cache-Control: no-store`. | PASS |
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.

@@ -12,8 +12,8 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 
 | Method/path | Access | Input | Observed result |
 | --- | --- | --- | --- |
-| `POST /api/auth/register` | Public | `fullName`, `email`, `password` | 201 safe user, 409 duplicate email, 400 invalid input or malformed JSON, 413 oversized request |
-| `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request |
+| `POST /api/auth/register` | Public | `fullName`, `email`, `password` | 201 safe user, 409 duplicate email, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
 | `GET /api/auth/me` | Authenticated | `Authorization: Bearer <token>` | 200 current active user, 401 invalid session or inactive account |
 | `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 empty response, 401 invalid session or inactive account |
 
@@ -29,6 +29,8 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | 400 | Malformed JSON | `Invalid JSON format` |
 | 401 | Unknown email, wrong password or inactive account | `Invalid email or password` |
 | 413 | JSON body exceeds 16 KB | `Request body too large` |
+| 415 | Unsupported JSON charset or content encoding | `Unsupported request charset or encoding` |
+| 429 | Request quota exceeded or limiter at capacity | `Too many requests` |
 
 See [local test evidence](TEST_PLAN.md#local-auth-verification).
 
@@ -46,6 +48,15 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 - MVP logout is stateless. A `204` acknowledges the request and does not revoke the JWT. A retained copy can still authenticate until it expires while its signature is valid and the account remains `ACTIVE`.
 - The frontend must clear its stored token and authentication state on logout, stop sending the Bearer header, and return to an unauthenticated view.
 - The requester approved the verified MVP behavior on 2026-12-06. The shared contract remains a draft pending team approval. See [Logout verification](TEST_PLAN.md#logout-verification).
+
+### Authentication response headers and limits
+
+- Responses handled by the Auth router include `Cache-Control: no-store`, including authentication, validation, parsing and throttling errors.
+- Register allows 10 requests per 15 minutes and Login allows 10 requests per five minutes, per connection peer IP. The routes have separate fixed windows beginning with the first request in each window. Each admitted attempt counts before JSON parsing or credential validation. The limiter derives the key from the socket peer address and ignores `X-Forwarded-For`.
+- When the quota is exhausted, or a new IP arrives while the route's counter table is full, the endpoint returns `429` with `{ success: false, message: "Too many requests" }`. `Retry-After` gives whole seconds, rounded up, until the current IP window expires or a tracked slot is expected to become available.
+- Each route keeps at most 4,096 counters in memory per process. When full, it retains existing active counters and rejects new IPs until a slot expires. Counters reset when the process restarts, and each instance maintains its own limits. Behind a reverse proxy, callers can share the proxy's peer IP and quota. Review trusted proxy handling and shared rate limits before multi-instance deployment.
+- Register and Login return `415` with `{ success: false, message: "Unsupported request charset or encoding" }` when the JSON parser rejects the charset or content encoding. Malformed JSON returns `400` and bodies larger than 16 KB return `413` when admitted by the limiter.
+- See [authentication hardening verification](TEST_PLAN.md#authentication-hardening-verification).
 
 ## Proposed endpoints
 All paths are relative to `/api`.
