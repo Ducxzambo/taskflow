@@ -31,3 +31,9 @@ The 2026-12-07 M3-02 verification passed client and server typechecks and builds
 The local `origin/develop` ref contains Member 1's authentication and administration. The task branch currently exposes the existing `App.authenticatedClient` prop. Integration needs to mount the task routes alongside the existing Express routers and connect the task pages to Member 1's `requestWithSession` interface. The full browser sign-in flow using the shared provider still needs verification.
 
 M3-03 requires review of the create contract and Member 2's shared Task schema. The current integration baseline lacks `description` and `assigneeId`. The draft specification and the candidate project branches provide inputs for review under [D-01 through D-06](DECISIONS.md#pending-approval).
+
+## Approved continuation on 2026-12-07
+
+The requester approved M3-02 and continuation of M3-03. Work proceeds in a writable Codex checkout because the original D: repository is read-only in this session.
+
+The integration imports Member 1's authentication and administration files from cached origin/develop at 0e0eb07. Task pages use AuthProvider.requestWithSession and the existing authentication middleware. Account navigation links to the task workspace. Client and server typechecks and builds passed, and scoped TypeScript lint passed. Live PostgreSQL and browser verification remain pending in this session.

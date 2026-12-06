@@ -1,8 +1,12 @@
+import { authRouter } from "./routes/authRoutes.js";
+import { taskRoutes } from "./routes/taskRoutes.js";
+import { userRouter } from "./routes/userRoutes.js";
+import { adminUserRouter } from "./routes/adminUserRoutes.js";
+import { adminProjectRouter } from "./routes/adminProjectRoutes.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { prisma } from "./config/database.js";
 import { environment } from "./config/environment.js";
-import { taskRoutes } from "./routes/taskRoutes.js";
 
 export const apiRouter = express.Router();
 
@@ -14,8 +18,6 @@ apiRouter.get("/health", async (_request, response) => {
     response.status(503).json({ success: false, message: "Database connection failed" });
   }
 });
-
-apiRouter.use(taskRoutes);
 
 const handleError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
   if (response.headersSent) {
@@ -30,6 +32,11 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
 export const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: environment.CLIENT_URL }));
+apiRouter.use("/auth", authRouter);
+apiRouter.use(taskRoutes);
+apiRouter.use("/users", userRouter);
+apiRouter.use("/admin/users", adminUserRouter);
+apiRouter.use("/admin/projects", adminProjectRouter);
 app.use("/api", apiRouter);
 app.use((_request, response) => {
   response.status(404).json({ success: false, message: "Route not found" });
