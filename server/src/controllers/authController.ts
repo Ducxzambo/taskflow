@@ -102,3 +102,7 @@ export const getMe: RequestHandler = async (request, response) => {
     data: user,
   });
 };
+
+export const logout: RequestHandler = (_request, response) => {
+  response.status(204).end();
+};

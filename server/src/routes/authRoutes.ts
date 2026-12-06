@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { getMe, register, login } from "../controllers/authController.js";
+import { getMe, register, login, logout } from "../controllers/authController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 
 export const authRouter = express.Router();
@@ -45,3 +45,4 @@ authRouter.post(
 );
 
 authRouter.get("/me", authenticate, getMe);
+authRouter.post("/logout", authenticate, logout);
