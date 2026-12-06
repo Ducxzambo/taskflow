@@ -95,14 +95,15 @@ Backend typecheck and build: PASS.
 
 - TV1-SETUP-01: IN_PROGRESS
 - TV1-AUTH-01: IN_PROGRESS
-- TV1-AUTH-02: IN_REVIEW. The requester approved the authorization implementation and local test results. The production Admin route will consume the approved guard in TV1-ADMIN-01.
-- TV1-AUTH-03: IN_REVIEW. Demo screens are approved. Role-aware feature routing and shared module integration are pending.
+- TV1-AUTH-02: IN_REVIEW. The approved guards protect the Admin User routes. Project/Task integration remains pending.
+- TV1-AUTH-03: IN_REVIEW. Demo screens and Admin role-aware routing are verified. Shared module integration is pending.
 - Registration: implemented, tested and committed locally.
 - Login: implemented, tested and approved on 2026-12-06.
 - Current user: implemented, tested and approved on 2026-12-06.
 - Logout: MVP backend implementation and local test results approved on 2026-12-06.
 - Authentication security hardening: implemented, tested and approved on 2026-12-06.
 - TV1-USER-01: DONE. Backend, Account UI and local verification approved on 2026-12-06.
+- TV1-ADMIN-01: DONE. The requester signed in as ADMIN, verified the Admin User UI and approved implementation and test results on 2026-12-06.
 
 ## Open issues
 
@@ -116,7 +117,7 @@ Backend typecheck and build: PASS.
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
 2. Coordinate role-aware frontend routes and shared Project/Task integration under `TV1-AUTH-03`.
-3. Integrate the approved `TV1-AUTH-02` guards with `TV1-ADMIN-01` for the local demo.
+3. Review `TV1-ADMIN-02` project oversight and agree on the deletion policy with the project and task owners before implementing it.
 
 ## Review record
 
@@ -137,3 +138,5 @@ The requester directly reviewed and approved the Login, Register and Account scr
 The requester approved the self-service profile and password implementation and verification on 2026-12-06 and authorized separate source and documentation commits.
 
 The requester approved the database-backed authorization middleware and browser guard on 2026-12-06 and authorized separate source and documentation commits. The same JWT returned 403 as a regular user, 200 after promotion, 403 after demotion and 401 after locking. The test fixture was restored to `USER` and `ACTIVE`. See [authorization verification](TEST_PLAN.md#admin-authorization-verification).
+
+Admin User Management on `feature/authentication-frontend` now includes search by name/email, role and status filters, 20-row pagination, database statistics and confirmation for role/status changes. Mutations recheck the actor inside a serializable transaction. The last two active administrators were unable to remove both privileges in a concurrent test. The requester verified the real Admin UI using the designated local demo account. See [Admin User verification](TEST_PLAN.md#admin-user-management-verification).

@@ -15,8 +15,8 @@ Status: IN_PROGRESS. Local authentication, hardening and frontend browser eviden
 | A05 | Stateless Logout and subsequent protected request | 204, 401 without Bearer, and an unexpired JWT still works while the account is ACTIVE | Backend O01-O09 and browser Logout and refresh checks PASS. See [frontend verification](#frontend-authentication-verification). |
 | U01 | Update own full name and reject forbidden fields | Safe profile returned, name persists and supplied identity or privileges cannot change | PASS in API and Chrome |
 | U02 | Password verification, reuse, concurrency and authentication after change | Wrong or reused password rejected. One concurrent write succeeds. Old password fails and new password works. | PASS in API and Chrome |
-| AD01 | USER calls an admin-protected route; ADMIN calls the same route | 403 for USER; ADMIN allowed per policy | PASS via the isolated authorization harness. Production Admin route verification is part of TV1-ADMIN-01. |
-| AD02 | Admin self-lock/self-demote and valid user role change | Self-actions rejected; new role enforced | NOT RUN |
+| AD01 | USER calls an admin-protected route; ADMIN calls the same route | 403 for USER; ADMIN allowed per policy | PASS in the authorization harness and on the real Admin User routes. |
+| AD02 | Admin self-lock/self-demote and valid user role change | Self-actions rejected; new role enforced | PASS in live Admin API and browser checks. |
 | AD03 | Admin project deletion and unknown ID | Agreed cascade policy; 404 unknown | NOT RUN |
 | I01 | User outside project accesses Project/Task | Denied by TV2/TV3 resource rules | NOT RUN |
 | I02 | Auth/Profile/Admin UI loading, empty and error states | Correct states; responsive and usable | NOT RUN |
@@ -197,6 +197,25 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 - The same JWT returned 403 for `USER`, 200 after promotion to `ADMIN`, 403 after demotion, and 401 after locking. The fixture was restored to `USER` and `ACTIVE`.
 - Chrome redirected anonymous users to Login and active users without permission to Account. It checked the latest role on entry, exited the privileged view after a focus-triggered refresh detected demotion, and cleared the local token after locking. Connection failure kept the privileged view hidden until a successful retry.
 - Client/server typecheck and build, `git diff --check`, scoped client ESLint (12 TypeScript/TSX files, zero errors and warnings), 37 Auth regression cases, 17 hardening checks, and Chrome Auth and profile regressions all passed.
+
+## Admin user management verification
+
+- Date and task: 2026-12-06, `TV1-ADMIN-01`, `feature/authentication-frontend`, working-tree changes based on `8d0bd08`.
+- Environment: Express, Chrome and Vite against real PostgreSQL `taskflow_local`. Admin mutations and concurrency checks used isolated fixtures restored after testing. The requester signed in with the separately designated demo ADMIN and approved the implemented interface and results.
+
+| Scenario | Observed result | Result |
+| --- | --- | --- |
+| Admin API authorization | Anonymous requests returned 401. USER list and role-change requests returned 403. ADMIN requests succeeded. | PASS |
+| Safe list, search, filters and pagination | Case-insensitive name/email search and combined role/status filters matched. Page 1 returned 20 rows and page 2 returned different rows. User projections excluded password fields. | PASS |
+| Database statistics | The four API counts matched independent PostgreSQL counts. Chrome displayed all four cards. | PASS |
+| Self-protection and validation | Self-lock and self-demotion returned 403, invalid fields or query returned 400, and a missing target returned 404. | PASS |
+| Confirm, cancel and lock/unlock | Cancel preserved the account. Confirmed changes updated real data. The target's existing JWT received 401 when locked and worked again after unlock. | PASS |
+| Role updates with an existing token | The target's same JWT received 200 after promotion and 403 on the Admin API after demotion. | PASS |
+| Two active ADMINs acting concurrently | Started with two active ADMINs. One request returned 200 and one 409. PostgreSQL retained one active ADMIN. | PASS |
+| Chrome UX | Role-aware menu and route guard, search, role/status filters, pagination, loading, empty state, network error/retry and desktop/mobile dialogs passed. Screenshots captured with isolated rows. | PASS |
+
+- Auth regression: **37/37 PASS**. Authentication hardening: **17/17 PASS**. The Chrome profile and password regression also passed.
+- Client and server typecheck and build, repository whitespace checks, and scoped client ESLint across 16 TypeScript/TSX files all passed. ESLint reported zero errors and warnings. The [default lint limitation](#client-checks-and-eslint-limitation) remains documented.
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.

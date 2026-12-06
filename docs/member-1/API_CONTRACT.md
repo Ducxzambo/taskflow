@@ -19,6 +19,9 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 empty response, 401 invalid session or inactive account |
 | `PATCH /api/users/me` | Authenticated | `fullName` | 200 updated safe user, 400 invalid input, 401 invalid session or inactive account |
 | `PATCH /api/users/me/password` | Authenticated | `currentPassword`, `newPassword` | 204 empty response, 400 invalid input or password, 401 invalid session or inactive account, 409 concurrent update, 429 rate limited |
+| `GET /api/admin/users` | ADMIN | Optional `q`, `role`, `status`, `page` | 200 paginated safe user list and database statistics |
+| `PATCH /api/admin/users/:id/status` | ADMIN | `status: ACTIVE` or `LOCKED` | 200 updated safe user, 403 self-lock, 404 unknown user, 409 last-admin protection or concurrent update |
+| `PATCH /api/admin/users/:id/role` | ADMIN | `role: USER` or `ADMIN` | 200 updated safe user, 403 self-demotion, 404 unknown user, 409 last-admin protection or concurrent update |
 
 ### `POST /api/auth/login`
 
@@ -75,14 +78,19 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 
 Both User endpoints set `Cache-Control: no-store` and use a 16 KB JSON limit. Malformed JSON returns `400`, oversized bodies return `413`, and unsupported charset or content encoding returns `415`. Missing or invalid credentials and inactive accounts return `401` with `WWW-Authenticate: Bearer`. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
 
+### Admin User Management
+
+- All three endpoints apply `authenticate`, `requireAdmin` and `Cache-Control: no-store`. Missing or invalid credentials and inactive users receive 401 with the Bearer challenge. An active non-admin receives 403.
+- `GET` searches for `q` (up to 100 characters after trimming) by case-insensitive name or email substring. It combines optional `role` and `status` filters and returns 20 results per page in descending user ID order. The page defaults to 1. The success envelope contains `data: { users, total, page, pageSize, stats }`. `total` counts matches and `stats` contains global `totalUsers`, `activeUsers`, `lockedUsers` and `adminUsers` counts. `adminUsers` counts both active and locked users with the ADMIN role.
+- The two `PATCH` endpoints accept a positive integer user ID and only the indicated field. A `200` response contains the same safe user fields as `/auth/me`. Invalid query values, IDs or bodies return 400. The JSON parser returns 413 for bodies above 16 KB and 415 for unsupported charset or encoding.
+- Changes recheck the caller and target in a serializable transaction. Self-locking and self-demotion return 403. Missing users return 404. Removing the last active ADMIN or a conflicting concurrent update returns 409. A previously issued JWT uses the current account state and role on the next Admin request.
+- See [Admin User verification](TEST_PLAN.md#admin-user-management-verification).
+
 ## Proposed endpoints
 All paths are relative to `/api`.
 
 | Method/path | Access | Input / purpose | Proposed result |
 | --- | --- | --- | --- |
-| GET /admin/users | ADMIN | Search/filter user list | 200 list; query and pagination TBD |
-| PATCH /admin/users/:id/status | ADMIN | Set ACTIVE/LOCKED | 200; self-lock rejected |
-| PATCH /admin/users/:id/role | ADMIN | Set USER/ADMIN | 200; self-demotion rejected |
 | GET /admin/projects | ADMIN | Administrative project listing | 200 list; scope/DTO TBD |
 | DELETE /admin/projects/:id | ADMIN | Delete project under agreed policy | Success status TBD; 404 missing; coordinate cascade with Member 2 |
 
