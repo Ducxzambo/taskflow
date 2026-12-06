@@ -36,8 +36,8 @@ function WorkspaceArtwork() {
   )
 }
 
-function PasswordField({ id, label, value, autoComplete, error, hint, update }: {
-  id: 'password' | 'confirmPassword'
+export function PasswordField({ id, label, value, autoComplete, error, hint, update }: {
+  id: string
   label: string
   value: string
   autoComplete: 'current-password' | 'new-password'

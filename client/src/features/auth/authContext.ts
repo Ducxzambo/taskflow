@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AuthUser } from './authApi'
+import type { PasswordUpdate } from './userApi'
 
 export type AuthNotice = { kind: 'error' | 'success'; message: string }
 
@@ -14,6 +15,8 @@ export type AuthContextValue = {
   signIn: (input: { email: string; password: string }) => Promise<void>
   signOut: () => Promise<void>
   retryRestore: () => void
+  updateProfile: (fullName: string) => Promise<void>
+  changePassword: (input: PasswordUpdate) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

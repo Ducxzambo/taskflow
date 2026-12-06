@@ -344,6 +344,15 @@
 .tf-account-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); align-items: start; gap: 20px; }
 .tf-account-card { min-width: 0; padding: 22px; }
 .tf-account-card h2 { margin: 0; font-size: 16px; font-weight: 690; }
+.tf-account-card-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.tf-account-compact { min-height: 36px; padding: 6px 11px; font-size: 13px; }
+.tf-account-secondary { display: grid; min-width: 0; align-content: start; gap: 20px; }
+.tf-security-description { margin: 10px 0 14px; color: var(--tf-muted); }
+.tf-account-editor { border-top: 1px solid var(--tf-line); margin-top: 18px; padding-top: 16px; }
+.tf-account-editor .tf-notice, .tf-profile-notice { margin-bottom: 0; }
+.tf-profile-notice { margin-top: 17px; }
+.tf-account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tf-account-actions .tf-button { min-height: 40px; }
 .tf-profile-identity { display: flex; align-items: center; gap: 14px; padding: 21px 0; }
 .tf-profile-identity > div, .tf-details dd { min-width: 0; overflow-wrap: anywhere; }
 .tf-profile-name { margin: 0; font-size: 19px; font-weight: 700; }
@@ -412,6 +421,7 @@
   .tf-account-main { padding: 25px 16px; }
   .tf-account-title { margin-bottom: 20px; }
   .tf-account-grid { gap: 14px; }
+  .tf-account-secondary { gap: 14px; }
 }
 
 @media (max-width: 390px) {

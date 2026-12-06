@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { authErrorMessage, currentUser, isUnauthorized, login, logout } from './authApi'
 import { AuthContext } from './authContext'
 import type { AuthNotice, AuthSession } from './authContext'
+import { changeUserPassword, editUserProfile } from './userApi'
+import type { PasswordUpdate } from './userApi'
 
 const sessionKey = 'taskflow.auth.token'
 const expiredNotice = { kind: 'error', message: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.' } as const
@@ -107,8 +109,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAttempt((value) => value + 1)
   }
 
+  async function updateProfile(fullName: string) {
+    const token = tokenRef.current
+    if (!token) throw new Error('Authentication required')
+
+    try {
+      const user = await editUserProfile(token, fullName)
+      if (tokenRef.current === token) setSession({ status: 'signedIn', user })
+    } catch (error) {
+      if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
+      throw error
+    }
+  }
+
+  async function changePassword(input: PasswordUpdate) {
+    const token = tokenRef.current
+    if (!token) throw new Error('Authentication required')
+
+    try {
+      await changeUserPassword(token, input)
+      if (tokenRef.current === token) {
+        clearSession({ kind: 'success', message: 'Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.' })
+      }
+    } catch (error) {
+      if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
+      throw error
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore }}>
+    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore, updateProfile, changePassword }}>
       {children}
     </AuthContext.Provider>
   )

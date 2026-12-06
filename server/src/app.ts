@@ -1,4 +1,5 @@
 import { authRouter } from "./routes/authRoutes.js";
+import { userRouter } from "./routes/userRoutes.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { prisma } from "./config/database.js";
@@ -29,6 +30,7 @@ export const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: environment.CLIENT_URL }));
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/users", userRouter);
 app.use("/api", apiRouter);
 app.use((_request, response) => {
   response.status(404).json({ success: false, message: "Route not found" });
