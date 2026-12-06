@@ -15,6 +15,7 @@ export type AuthContextValue = {
   signIn: (input: { email: string; password: string }) => Promise<void>
   signOut: () => Promise<void>
   retryRestore: () => void
+  refreshCurrentUser: (signal?: AbortSignal) => Promise<void>
   updateProfile: (fullName: string) => Promise<void>
   changePassword: (input: PasswordUpdate) => Promise<void>
 }

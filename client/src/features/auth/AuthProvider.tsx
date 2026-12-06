@@ -40,9 +40,12 @@ function expirationTime(token: string): number | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [initialToken] = useState(readToken)
-  const tokenRef = useRef(initialToken)
+  const tokenRef = useRef(initialToken ? { value: initialToken } : null)
   const [session, setSession] = useState<AuthSession>({ status: initialToken ? 'checking' : 'signedOut' })
   const [attempt, setAttempt] = useState(0)
+  const refreshCount = useRef(0)
+  const latestAppliedRefresh = useRef(0)
+  const profileRevision = useRef(0)
 
   const clearSession = useCallback((notice?: AuthNotice) => {
     tokenRef.current = null
@@ -50,28 +53,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession({ status: 'signedOut', notice })
   }, [])
 
-  useEffect(() => {
+  const refreshCurrentUser = useCallback(async (signal?: AbortSignal) => {
     const token = tokenRef.current
-    if (!token) return
+    if (!token || signal?.aborted) return
 
-    const controller = new AbortController()
-    const stillCurrent = () => !controller.signal.aborted && tokenRef.current === token
+    const refreshId = ++refreshCount.current
+    const profileAtRequest = profileRevision.current
+    const stillCurrent = () => !signal?.aborted && tokenRef.current === token && refreshId >= latestAppliedRefresh.current
 
-    void currentUser(token, controller.signal).then((user) => {
-      if (stillCurrent()) setSession({ status: 'signedIn', user })
-    }).catch((error: unknown) => {
+    try {
+      const user = await currentUser(token.value, signal)
+      if (stillCurrent()) {
+        latestAppliedRefresh.current = refreshId
+        const nameUpdatedWhileWaiting = profileRevision.current !== profileAtRequest
+        setSession((current) => ({
+          status: 'signedIn',
+          user: nameUpdatedWhileWaiting && current.status === 'signedIn'
+            ? { ...user, fullName: current.user.fullName }
+            : user,
+        }))
+      }
+    } catch (error) {
       if (!stillCurrent()) return
-      if (isUnauthorized(error)) clearSession(expiredNotice)
-      else setSession({ status: 'unavailable', message: authErrorMessage(error, 'restore') })
+      if (!isUnauthorized(error)) throw error
+      clearSession(expiredNotice)
+    }
+  }, [clearSession])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void refreshCurrentUser(controller.signal).catch((error: unknown) => {
+      if (!controller.signal.aborted) setSession({ status: 'unavailable', message: authErrorMessage(error, 'restore') })
     })
 
     return () => controller.abort()
-  }, [attempt, clearSession])
+  }, [attempt, refreshCurrentUser])
+
+  useEffect(() => {
+    if (session.status !== 'signedIn') return
+
+    const controller = new AbortController()
+    const refreshOnFocus = () => {
+      // A temporary network failure during background refresh can be retried on the next focus.
+      void refreshCurrentUser(controller.signal).catch(() => undefined)
+    }
+    window.addEventListener('focus', refreshOnFocus)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', refreshOnFocus)
+    }
+  }, [session.status, refreshCurrentUser])
 
   useEffect(() => {
     const token = tokenRef.current
     if (session.status !== 'signedIn' || !token) return
-    const expiresAt = expirationTime(token)
+    const expiresAt = expirationTime(token.value)
     if (expiresAt === null) return
 
     // The server validates the JWT. This timer only controls the local UI.
@@ -88,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signIn(input: { email: string; password: string }) {
     const { token, user } = await login(input)
-    tokenRef.current = token
+    tokenRef.current = { value: token }
     saveToken(token)
     setSession({ status: 'signedIn', user })
   }
@@ -98,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSession({ kind: 'success', message: 'Bạn đã đăng xuất.' })
     if (!token) return
     try {
-      await logout(token)
+      await logout(token.value)
     } catch {
       // Stateless logout already cleared the local session.
     }
@@ -114,8 +150,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!token) throw new Error('Authentication required')
 
     try {
-      const user = await editUserProfile(token, fullName)
-      if (tokenRef.current === token) setSession({ status: 'signedIn', user })
+      const user = await editUserProfile(token.value, fullName)
+      if (tokenRef.current === token) {
+        profileRevision.current++
+        setSession((current) => current.status === 'signedIn'
+          ? { status: 'signedIn', user: { ...current.user, fullName: user.fullName } }
+          : current)
+      }
     } catch (error) {
       if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
       throw error
@@ -127,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!token) throw new Error('Authentication required')
 
     try {
-      await changeUserPassword(token, input)
+      await changeUserPassword(token.value, input)
       if (tokenRef.current === token) {
         clearSession({ kind: 'success', message: 'Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.' })
       }
@@ -138,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore, updateProfile, changePassword }}>
+    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore, refreshCurrentUser, updateProfile, changePassword }}>
       {children}
     </AuthContext.Provider>
   )

@@ -23,7 +23,7 @@ export async function login(input: Credentials) {
   return response.data.data
 }
 
-export async function currentUser(token: string, signal: AbortSignal) {
+export async function currentUser(token: string, signal?: AbortSignal) {
   const response = await client.get<ApiResponse<AuthUser>>('/me', {
     headers: { Authorization: `Bearer ${token}` },
     signal,
