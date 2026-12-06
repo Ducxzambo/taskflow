@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AccountPage } from './features/auth/AccountPage'
 import { AdminUsersPage } from './features/admin/AdminUsersPage'
+import { AdminProjectsPage } from './features/admin/AdminProjectsPage'
+import { AdminProjectDetailPage } from './features/admin/AdminProjectDetailPage'
 import { AuthIcon } from './features/auth/AuthIcon'
 import { AuthPage, TaskFlowBrand } from './features/auth/AuthPage'
 import { AuthProvider } from './features/auth/AuthProvider'
@@ -49,6 +51,8 @@ function AuthenticationRoutes() {
         <Route path="/account" element={<AccountPage />} />
         <Route element={<RequireAdmin />}>
           <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/projects" element={<AdminProjectsPage />} />
+          <Route path="/admin/projects/:id" element={<AdminProjectDetailPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to={session.status === 'signedIn' ? '/account' : '/login'} replace />} />

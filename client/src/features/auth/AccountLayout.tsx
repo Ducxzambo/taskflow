@@ -30,6 +30,7 @@ export function AccountLayout({ area, page, children }: { area: string; page: st
           <p className="tf-nav-group">CÁ NHÂN</p>
           <NavLink to="/account" className={navClass}><AuthIcon name="user" size={19} /> Hồ sơ</NavLink>
           {isAdmin && <NavLink to="/admin/users" className={navClass}><AuthIcon name="shield" size={19} /> Quản trị</NavLink>}
+          {isAdmin && <NavLink to="/admin/projects" className={navClass}><AuthIcon name="folder" size={19} /> Dự án</NavLink>}
         </nav>
         <button type="button" className="tf-button tf-button-secondary tf-signout" onClick={() => void signOut()}>
           <AuthIcon name="logout" size={19} /> Đăng xuất

@@ -418,7 +418,7 @@
   .tf-sidebar .tf-brand-link { padding: 0; }
   .tf-sidebar nav { display: none; }
   .tf-sidebar.tf-sidebar-admin { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .tf-sidebar-admin nav { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 6px; }
+  .tf-sidebar-admin nav { display: flex; flex-wrap: wrap; grid-column: 1 / -1; grid-row: 2; gap: 6px; }
   .tf-sidebar-admin .tf-nav-group { display: none; }
   .tf-sidebar-admin .tf-signout { grid-column: 2; grid-row: 1; }
   .tf-signout { margin: 0; min-height: 39px; padding-inline: 9px; font-size: 13px; }

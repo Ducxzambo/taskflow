@@ -1,4 +1,4 @@
-type IconName = 'check' | 'mail' | 'lock' | 'user' | 'eye' | 'eyeOff' | 'arrow' | 'logout' | 'shield' | 'alert' | 'chevron'
+type IconName = 'check' | 'mail' | 'lock' | 'user' | 'eye' | 'eyeOff' | 'arrow' | 'logout' | 'shield' | 'alert' | 'chevron' | 'folder' | 'calendar' | 'search'
 
 export function AuthIcon({ name, size = 20 }: { name: IconName; size?: number }) {
   const paths = {
@@ -13,6 +13,9 @@ export function AuthIcon({ name, size = 20 }: { name: IconName; size?: number })
     shield: <path d="m12 3 7 3v5c0 4-2.8 7.2-7 10-4.2-2.8-7-6-7-10V6l7-3Zm-3 9 2 2 4-4" />,
     alert: <><circle cx="12" cy="12" r="9" /><path d="M12 8v4m0 4h.01" /></>,
     chevron: <path d="m9 6 6 6-6 6" />,
+    folder: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2" /></>,
+    search: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4.5 4.5" /></>,
   }
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">

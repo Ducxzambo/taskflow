@@ -12,6 +12,7 @@ export default defineConfig({
       '/api/auth': apiTarget,
       '/api/users': apiTarget,
       '/api/admin/users': apiTarget,
+      '/api/admin/projects': apiTarget,
     },
   },
 })
