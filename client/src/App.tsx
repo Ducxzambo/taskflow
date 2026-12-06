@@ -1,122 +1,65 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { AccountPage } from './features/auth/AccountPage'
+import { AdminUsersPage } from './features/admin/AdminUsersPage'
+import { AdminProjectsPage } from './features/admin/AdminProjectsPage'
+import { AdminProjectDetailPage } from './features/admin/AdminProjectDetailPage'
+import { AuthIcon } from './features/auth/AuthIcon'
+import { AuthPage, TaskFlowBrand } from './features/auth/AuthPage'
+import { AuthProvider } from './features/auth/AuthProvider'
+import { RequireAdmin } from './features/auth/RequireAdmin'
+import { useAuth } from './features/auth/authContext'
+import './features/auth/auth.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+function ProtectedRoutes() {
+  const { session } = useAuth()
+  return session.status === 'signedIn' ? <Outlet /> : <Navigate to="/login" replace />
+}
+
+function GuestRoutes() {
+  const { session } = useAuth()
+  return session.status === 'signedIn' ? <Navigate to="/account" replace /> : <Outlet />
+}
+
+function AuthenticationRoutes() {
+  const { session, retryRestore, signOut } = useAuth()
+
+  if (session.status === 'checking' || session.status === 'unavailable') {
+    return (
+      <main className="tf-session-screen">
+        <section className="tf-form-card tf-session-card" aria-labelledby="session-heading">
+          <TaskFlowBrand />
+          {session.status === 'checking' ? <div role="status" className="tf-session-content">
+            <span className="tf-spinner" /><h1 id="session-heading">Đang khôi phục phiên đăng nhập...</h1>
+          </div> : <div className="tf-session-content">
+            <h1 id="session-heading">Không thể khôi phục phiên</h1>
+            <div role="alert" className="tf-notice tf-notice-error"><AuthIcon name="alert" size={18} />{session.message}</div>
+            <button type="button" className="tf-button tf-button-primary" onClick={retryRestore}>Thử lại</button>
+            <button type="button" className="tf-button tf-button-secondary" onClick={() => void signOut()}>Về trang đăng nhập</button>
+          </div>}
+        </section>
+      </main>
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <Routes>
+      <Route element={<GuestRoutes />}>
+        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+      </Route>
+      <Route element={<ProtectedRoutes />}>
+        <Route path="/account" element={<AccountPage />} />
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/projects" element={<AdminProjectsPage />} />
+          <Route path="/admin/projects/:id" element={<AdminProjectDetailPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to={session.status === 'signedIn' ? '/account' : '/login'} replace />} />
+    </Routes>
   )
 }
 
-export default App
+export default function App() {
+  return <BrowserRouter><AuthProvider><AuthenticationRoutes /></AuthProvider></BrowserRouter>
+}

@@ -1,6 +1,6 @@
 # Member 1 - Authentication & Administration
 
-Status: DRAFT for team review | Updated: 2026-12-03
+Status: DRAFT for team review | Updated: 2026-12-06
 
 ## Project overview
 TaskFlow is a full-stack project and task management application. The team separates system identity and administration, project/member management, and task management into three ownership areas.
@@ -34,7 +34,11 @@ flowchart LR
 ```
 
 ## Current baseline
-Last inspected local HEAD: `a683129` on `chore/project-setup`. Existing server foundation includes `app.ts`, `server.ts`, `config/environment.ts`, Prisma schema and `middlewares/authMiddleware.ts`. The authentication middleware verifies HS256, requires string `sub` and expiry, checks ACTIVE user status in the database and sets `request.auth.userId`. The health route is present in code; runtime verification is pending. Do not replace existing shared interfaces without approval.
+The `feature/authentication` branch implements Register, Login, Current User and Stateless Logout. The authentication middleware verifies HS256, requires a string `sub` and expiry, checks ACTIVE user status in the database and sets `request.auth.userId`. The shared API contract remains in draft for team review.
+
+## Frontend design source
+
+The [TaskFlow Figma prototype](https://www.figma.com/proto/rMzrCxxDmNzxDNwzLZ70eP/Untitled?node-id=3-4&t=WIs3neD6x0l1wskO-1) is the required design source for `TV1-AUTH-03`. Review the applicable frames and interactions before implementation, then compare the implemented authentication screens and states with the prototype during review.
 
 See [tasks](TASKS.md), [progress](PROGRESS.md), [API contract](API_CONTRACT.md), [decisions](DECISIONS.md), [test plan](TEST_PLAN.md) and [session prompts](PROMPTS.md).
 
