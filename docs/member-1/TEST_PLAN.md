@@ -1,6 +1,6 @@
 # Member 1 test plan
 
-Status: IN_PROGRESS. Local authentication and hardening evidence is recorded below. Run against a local test database with non-sensitive demo data, following team migration rules. Never reset shared data.
+Status: IN_PROGRESS. Local authentication, hardening and frontend browser evidence is recorded below. Run against a local test database with non-sensitive demo data, following team migration rules. Never reset shared data.
 
 | ID | Scenario | Expected result | Result |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Status: IN_PROGRESS. Local authentication and hardening evidence is recorded bel
 | A02 | Login correct/wrong credentials; LOCKED user | Token for valid active user; invalid/locked rejected | PASS, L01–L10 |
 | A03 | /auth/me with valid, missing, malformed, expired, tampered or invalid-signature token | 200 safe user or 401 | PASS, M01-M10 |
 | A04 | Lock a user who already has a valid token | Protected API immediately rejects locked user | PASS on `/auth/me`, M09-M10 |
-| A05 | Stateless Logout and subsequent protected request | 204, 401 without Bearer, and an unexpired JWT still works while the account is ACTIVE | Backend and client simulation PASS, O01-O09. Browser logout and refresh remain pending under `TV1-AUTH-03`. |
+| A05 | Stateless Logout and subsequent protected request | 204, 401 without Bearer, and an unexpired JWT still works while the account is ACTIVE | Backend O01-O09 and browser Logout and refresh checks PASS. See [frontend verification](#frontend-authentication-verification). |
 | U01 | Update profile, duplicate email, injected role/status | Only allowed fields change; conflict handled; no escalation | NOT RUN |
 | U02 | Password change with wrong/right current password | Wrong rejected; old login fails after valid change; new login works | NOT RUN |
 | AD01 | USER calls /admin/*; ADMIN calls approved routes | 403 for USER; ADMIN allowed per policy | NOT RUN |
@@ -109,7 +109,7 @@ Status: IN_PROGRESS. Local authentication and hardening evidence is recorded bel
 | [L01-L10](#login) | Valid Login returned 200 and a compatible JWT. Incorrect credentials and locked status returned 401. Invalid input and malformed JSON returned 400. A 16,521-byte body returned 413. Password fields were absent and Login succeeded after restoration. | 10/10 PASS |
 | [M01-M10](#current-user-verification) | The authenticated user and five safe fields matched even when the client supplied another user ID. Missing, malformed, expired, tampered, invalid-signature and locked-account tokens returned 401. The original JWT worked after `ACTIVE` was restored. | 10/10 PASS |
 
-Logout acknowledges the request without revoking the JWT. O09 verifies a simulated client clearing its token. Browser session storage and protected UI behavior remain part of frontend integration.
+Logout acknowledges the request without revoking the JWT. O09 verifies a simulated client clearing its token. See [frontend verification](#frontend-authentication-verification) for the separate browser checks.
 
 ## Authentication hardening verification
 
@@ -138,6 +138,36 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 | H15 | Independent Register quota | Register continued to handle requests with Login throttled, then returned 429 with `Retry-After: 900` at its own quota. | PASS |
 | H16 | Route scope | Project and Task test routes and the live Health route returned 200 without Auth headers while the Auth probe remained throttled. | PASS |
 | H-CACHE-REGRESSION | Auth cache header across regression | All 34 HTTP responses observed in the regression run included `Cache-Control: no-store`. | PASS |
+
+## Frontend authentication verification
+
+- Date and task: 2026-12-06, `TV1-AUTH-03`, `feature/authentication-frontend`, working-tree changes based on `f9d83ab`.
+- Environment: Chrome via Playwright against the Vite development proxy and a local Express backend backed by PostgreSQL `taskflow_local`. The rate-limit check used an isolated backend instance. Desktop screenshots used 1440 × 900 and mobile screenshots used 390 × 844. The requester directly reviewed and approved Login, Register and Account.
+
+| ID | Scenario | Observed result | Result |
+| --- | --- | --- | --- |
+| F01 | Anonymous visit to `/account` | The router redirected to `/login`. | PASS |
+| F02 | Registration form validation and password visibility | Confirmation mismatch was shown. The password toggle changed the input visibility and restored masking. | PASS |
+| F03 | Register through the real API | 201 created the test account. The browser moved to Login with a success notice and prefilled email. | PASS |
+| F04 | Register the same email again | 409 was shown as an email already in use. | PASS |
+| F05 | Invalid Login input and wrong password | Real 400 and 401 responses displayed the applicable feedback. | PASS |
+| F06 | Sign in and open Account | 200 issued the session. The protected page showed the profile created by Register. | PASS |
+| F07 | Reload the Account route in the same tab | `/api/auth/me` returned 200 and restored the signed-in view. | PASS |
+| F08 | Online Logout and subsequent Account visit | Logout returned 204. The app cleared `sessionStorage` and redirected protected navigation to Login. | PASS |
+| F09 | Connection failure during Login and Logout | Login displayed a connection error. Offline Logout still cleared the client session. | PASS |
+| F10 | JWT expiry in the browser and invalid restored token | Advancing the browser clock expired the real Login JWT locally. A separate invalid stored token received 401 from `/auth/me` and was cleared. | PASS |
+| F11 | Connection failure during session restoration | The UI offered retry and retained the token until the real retry returned 401. | PASS |
+| F12 | Real Login throttling | 429 displayed the retry feedback. | PASS |
+| F13 | Responsive views and runtime errors | Login, Register and Account were captured at desktop and mobile widths. The 390 px checks showed no horizontal overflow and the main browser suite recorded no uncaught runtime errors. | PASS |
+
+### Client checks and ESLint limitation
+
+| Command or check | Observed result |
+| --- | --- |
+| `npm run typecheck` and `npm run build` in `client` | PASS |
+| `git diff --check` at the repository root | PASS, including a separate check of new Auth source files before staging |
+| `npm run lint` in `client` | The existing TypeScript ESLint config requires the missing `jiti` loader in the default invocation. Node's native TypeScript loader reached the config, but its JS/JSX-only pattern did not match the client TypeScript files. |
+| Scoped ESLint check for `client/src/**/*.ts`, `client/src/**/*.tsx` and `client/vite.config.ts` | PASS, nine files, zero errors and zero warnings with the installed TypeScript parser and React Hooks and React Refresh rules. The repository lint config was left as reviewed. |
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.

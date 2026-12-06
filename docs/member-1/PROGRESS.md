@@ -77,10 +77,18 @@ Backend typecheck and build: PASS.
 - Passed 17/17 hardening checks, 37/37 authentication regression checks, backend typecheck, build and whitespace checks. See [hardening verification](TEST_PLAN.md#authentication-hardening-verification).
 - The latest full npm audit reported two low-severity findings in the server and 13 low-severity findings in the client. Both production-only audits reported zero findings.
 
+### Authentication frontend
+
+- Implemented Login, Register and a protected read-only Account page on `feature/authentication-frontend` using the team lead's Figma reference image. The requester reviewed and approved all three screens.
+- React Router, Auth Context and Axios connect to the real Register, Login, Current User and Logout endpoints. Axios requests reach the local backend through the Vite development proxy. The MVP stores the JWT in `sessionStorage` and checks `/auth/me` after a reload.
+- Chrome verified registration, login, protected routing, session restore, session expiry, online and offline logout, and feedback for API and connection errors against `taskflow_local`. Desktop and mobile screenshots were captured. See [frontend verification](TEST_PLAN.md#frontend-authentication-verification).
+- Client typecheck, build and `git diff --check` passed. ESLint reported zero errors and warnings in a scoped check of nine TypeScript/TSX files. The default lint script remains limited by its existing config loader and file patterns.
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
 - TV1-AUTH-01: IN_PROGRESS
+- TV1-AUTH-03: IN_REVIEW. Demo screens are approved. Role-aware feature routing and shared module integration are pending.
 - Registration: implemented, tested and committed locally.
 - Login: implemented, tested and approved on 2026-12-06.
 - Current user: implemented, tested and approved on 2026-12-06.
@@ -89,7 +97,7 @@ Backend typecheck and build: PASS.
 
 ## Open issues
 
-- Client build, typecheck and frontend health integration remain unverified.
+- The default client lint script requires a TypeScript config loader and its JS/JSX pattern excludes the TypeScript client. The Auth files were checked separately with the installed TypeScript ESLint parser and React rules.
 - Coordinate database schema and migration management with Member 2.
 - Root node_modules and bootstrap.sql remain untracked.
 - Review limiter behavior before deploying with a reverse proxy or multiple processes. The demo limiter is scoped to a process and the immediate connection peer.
@@ -98,7 +106,8 @@ Backend typecheck and build: PASS.
 ## Next actions
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
-2. Plan frontend authentication under `TV1-AUTH-03` using the required [Figma design source](CONTEXT.md#frontend-design-source). Verify the browser logout flow after implementation.
+2. Coordinate role-aware frontend routes and shared Project/Task integration under `TV1-AUTH-03`.
+3. Review the `TV1-USER-01` profile and password-change plan before implementation.
 
 ## Review record
 
@@ -113,3 +122,5 @@ The requester approved the current-user implementation and all 28 test results o
 The requester approved the MVP Logout implementation and all 37 test results on 2026-12-06 and authorized separate source and documentation commits. The shared authentication contract remains in draft for team review.
 
 The requester approved the authentication hardening implementation and test results on 2026-12-06 and authorized separate source and documentation commits. The existing local demo credentials and `.env` were retained as recorded in [decision D11](DECISIONS.md).
+
+The requester directly reviewed and approved the Login, Register and Account screens on 2026-12-06 and authorized separate frontend source and documentation commits.
