@@ -13,8 +13,8 @@ Status: IN_PROGRESS. Local authentication, hardening and frontend browser eviden
 | A03 | /auth/me with valid, missing, malformed, expired, tampered or invalid-signature token | 200 safe user or 401 | PASS, M01-M10 |
 | A04 | Lock a user who already has a valid token | Protected API immediately rejects locked user | PASS on `/auth/me`, M09-M10 |
 | A05 | Stateless Logout and subsequent protected request | 204, 401 without Bearer, and an unexpired JWT still works while the account is ACTIVE | Backend O01-O09 and browser Logout and refresh checks PASS. See [frontend verification](#frontend-authentication-verification). |
-| U01 | Update profile, duplicate email, injected role/status | Only allowed fields change; conflict handled; no escalation | NOT RUN |
-| U02 | Password change with wrong/right current password | Wrong rejected; old login fails after valid change; new login works | NOT RUN |
+| U01 | Update own full name and reject forbidden fields | Safe profile returned, name persists and supplied identity or privileges cannot change | PASS in API and Chrome |
+| U02 | Password verification, reuse, concurrency and authentication after change | Wrong or reused password rejected. One concurrent write succeeds. Old password fails and new password works. | PASS in API and Chrome |
 | AD01 | USER calls /admin/*; ADMIN calls approved routes | 403 for USER; ADMIN allowed per policy | NOT RUN |
 | AD02 | Admin self-lock/self-demote and valid user role change | Self-actions rejected; new role enforced | NOT RUN |
 | AD03 | Admin project deletion and unknown ID | Agreed cascade policy; 404 unknown | NOT RUN |
@@ -168,6 +168,26 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 | `git diff --check` at the repository root | PASS, including a separate check of new Auth source files before staging |
 | `npm run lint` in `client` | The existing TypeScript ESLint config requires the missing `jiti` loader in the default invocation. Node's native TypeScript loader reached the config, but its JS/JSX-only pattern did not match the client TypeScript files. |
 | Scoped ESLint check for `client/src/**/*.ts`, `client/src/**/*.tsx` and `client/vite.config.ts` | PASS, nine files, zero errors and zero warnings with the installed TypeScript parser and React Hooks and React Refresh rules. The repository lint config was left as reviewed. |
+
+## Profile and password verification
+
+- Date and task: 2026-12-06, `TV1-USER-01`, `feature/authentication-frontend`, working-tree changes based on `44d2aa2`.
+- Environment: Chrome and HTTP tests against built Express through a local Vite proxy and PostgreSQL `taskflow_local`. Used a dedicated test account and captured Account and form screenshots at 1440 × 900 and 390 × 844.
+
+| Scenario | Observed result | Result |
+| --- | --- | --- |
+| Profile update and reload | 200 safe DTO. The updated name appeared immediately and persisted after reload. | PASS |
+| Missing or invalid session, extra fields, client-supplied IDs | 401 with Bearer challenge, 400 for injected `id`, `email`, `role` and `status`, and writes remained scoped to the authenticated user. | PASS |
+| JSON handling and headers | Malformed JSON returned 400, oversized JSON returned 413, unsupported encoding returned 415. User responses checked carried `no-store`. | PASS |
+| Form validation and current-password verification | Invalid lengths and extra fields were rejected. Chrome verified password visibility and confirmation feedback. Incorrect current passwords and password reuse returned 400. | PASS |
+| Password persistence and browser sign-out | 204 with empty body. Current tab cleared its session and redirected to Login. The old password returned 401 and the new password returned 200. Stored hash matched the bcrypt cost-12 format. | PASS |
+| Concurrent change attempts | One 204 and one 409. Only the winning password logged in. | PASS |
+| Password-change rate limit | Sixth authenticated request from the same peer returned 429 with `Retry-After`. Feedback appeared in Chrome. | PASS |
+| Stateless token behavior | The original unexpired JWT still reached `/auth/me` with the same active user after changing the password. | PASS |
+| Browser Auth flows | Existing Register, Login and Logout worked, and the Account guard redirected after logout. The tested browser run reported no uncaught errors. | PASS |
+
+- Auth regression: **37/37 PASS**. Authentication hardening rerun: **17/17 PASS**.
+- Client and server typecheck and build, `git diff --check`, and whitespace checks for new files: PASS. Scoped client ESLint: 11 TypeScript/TSX files, zero errors and warnings. See the [default lint limitation](#client-checks-and-eslint-limitation).
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.

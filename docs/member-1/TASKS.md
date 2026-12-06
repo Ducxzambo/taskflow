@@ -9,7 +9,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | TV1-AUTH-01 | P0 | Auth backend: register/login/logout/me | IN_PROGRESS | Validation, bcrypt, JWT and active account checks; agreed contract; negative tests |
 | TV1-AUTH-02 | P0 | Shared authorization infrastructure | PROPOSED | Preserve request.auth.userId; enforce current system role; integrate safely with TV2/TV3 |
 | TV1-AUTH-03 | P0 | Auth frontend and protected routes | IN_REVIEW | Login/register, Auth Context, restore session, logout and role-aware routes |
-| TV1-USER-01 | P1 | Profile and password change | PROPOSED | Self-only updates, validated fields, current password verification |
+| TV1-USER-01 | P1 | Profile and password change | DONE | Self-only profile updates, current-password verification, conditional password writes and the real browser flow passed. Requester approved on 2026-12-06. |
 | TV1-ADMIN-01 | P1 | Admin user management | PROPOSED | Search/filter, lock/unlock, role changes; prevent unauthorized actions |
 | TV1-ADMIN-02 | P1 | Admin project management | PROPOSED | Agreed listing/deletion policy and integration with Member 2 |
 | TV1-TEST-01 | P0/P1 | Integration and security testing | PROPOSED | Recorded Postman/UI evidence and regression checks |
@@ -32,6 +32,10 @@ See the [test plan](TEST_PLAN.md#authentication-hardening-verification) for loca
 ## TV1-AUTH-03 demo status
 
 The requester approved the Login, Register and Account demo screens. The local browser flow passed against the real API. Role-aware feature routing and Project/Task integration remain pending. See [frontend verification](TEST_PLAN.md#frontend-authentication-verification).
+
+## TV1-USER-01 verification
+
+The Account page supports editing the full name and changing the password through the live API. Browser and PostgreSQL verification passed, along with all 37 Auth regression cases and 17 hardening checks. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
 
 ## Dependencies and order
 

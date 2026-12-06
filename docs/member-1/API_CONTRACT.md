@@ -16,6 +16,8 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
 | `GET /api/auth/me` | Authenticated | `Authorization: Bearer <token>` | 200 current active user, 401 invalid session or inactive account |
 | `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 empty response, 401 invalid session or inactive account |
+| `PATCH /api/users/me` | Authenticated | `fullName` | 200 updated safe user, 400 invalid input, 401 invalid session or inactive account |
+| `PATCH /api/users/me/password` | Authenticated | `currentPassword`, `newPassword` | 204 empty response, 400 invalid input or password, 401 invalid session or inactive account, 409 concurrent update, 429 rate limited |
 
 ### `POST /api/auth/login`
 
@@ -58,13 +60,25 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 - Register and Login return `415` with `{ success: false, message: "Unsupported request charset or encoding" }` when the JSON parser rejects the charset or content encoding. Malformed JSON returns `400` and bodies larger than 16 KB return `413` when admitted by the limiter.
 - See [authentication hardening verification](TEST_PLAN.md#authentication-hardening-verification).
 
+### `PATCH /api/users/me`
+
+- The server identifies the active account through `request.auth.userId`. Send only `fullName`, trimmed to 2–100 characters. Additional fields, including `id`, `email`, `role` and `status`, are rejected with `400`.
+- A `200` response contains `success: true`, `message: "Profile updated"` and `data` with the same five safe fields as `/auth/me`.
+
+### `PATCH /api/users/me/password`
+
+- Send `currentPassword` and `newPassword`. The current password is required and verified with bcrypt. The new password must differ, contain at least eight characters and fit within 72 UTF-8 bytes. The current password also has a 72-byte limit. The confirmation field is checked by the frontend.
+- A successful conditional write returns `204 No Content`. A concurrent write that replaces the verified hash returns `409`. Incorrect current passwords, reuse and invalid bodies return `400`.
+- The endpoint allows five admitted requests per 15 minutes per connection IP after authentication. Excess requests return `429` with `Retry-After`. It uses a separate, process-local limiter.
+- On success, the frontend clears the current tab session and redirects to Login. Previously issued JWTs remain usable while unexpired and the account is active under the stateless policy.
+
+Both User endpoints set `Cache-Control: no-store` and use a 16 KB JSON limit. Malformed JSON returns `400`, oversized bodies return `413`, and unsupported charset or content encoding returns `415`. Missing or invalid credentials and inactive accounts return `401` with `WWW-Authenticate: Bearer`. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
+
 ## Proposed endpoints
 All paths are relative to `/api`.
 
 | Method/path | Access | Input / purpose | Proposed result |
 | --- | --- | --- | --- |
-| PATCH /users/me | Authenticated | Allowed profile fields only | 200 updated safe user; 400/409 |
-| PATCH /users/me/password | Authenticated | Current and new password | Success status and field names TBD; invalid current password rejected |
 | GET /admin/users | ADMIN | Search/filter user list | 200 list; query and pagination TBD |
 | PATCH /admin/users/:id/status | ADMIN | Set ACTIVE/LOCKED | 200; self-lock rejected |
 | PATCH /admin/users/:id/role | ADMIN | Set USER/ADMIN | 200; self-demotion rejected |

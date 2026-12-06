@@ -15,6 +15,7 @@
 | D11 | 2026-12-06 | REQUESTER APPROVED | Retain the existing local demo JWT secret, PostgreSQL password and other credentials. Preserve `.env` and keep secret values out of source, commits, logs and test evidence. |
 | D12 | 2026-12-06 | REQUESTER APPROVED | Use the [TaskFlow Figma prototype](https://www.figma.com/proto/rMzrCxxDmNzxDNwzLZ70eP/Untitled?node-id=3-4&t=WIs3neD6x0l1wskO-1) as the required frontend design source. The team lead's reference image guided the Login, Register and Account screens, which the requester reviewed and approved. |
 | D13 | 2026-12-06 | REQUESTER APPROVED | Store the JWT in tab-scoped `sessionStorage` for the frontend demo. Restore the user through `/auth/me` after reload. Clear the token and auth state on logout even if the API is unavailable. This is an MVP decision and the shared session contract remains in draft. |
+| D14 | 2026-12-06 | REQUESTER APPROVED | Limit self-service profile editing to `fullName`. Change passwords only after verifying the current password, rejecting reuse and conditionally writing against the verified hash. Use a separate five-request, 15-minute per-peer-IP password-change window. Clear the current browser session after success. Other unexpired JWTs remain valid while the account remains active. |
 
 ## Decision rules
 Record the reason, affected files/contracts, alternatives and team approval for each new decision. Do not treat a proposal as an accepted team rule. See repository AGENTS.md for authoritative workflow and ownership.

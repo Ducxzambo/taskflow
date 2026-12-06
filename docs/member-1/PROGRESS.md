@@ -84,6 +84,13 @@ Backend typecheck and build: PASS.
 - Chrome verified registration, login, protected routing, session restore, session expiry, online and offline logout, and feedback for API and connection errors against `taskflow_local`. Desktop and mobile screenshots were captured. See [frontend verification](TEST_PLAN.md#frontend-authentication-verification).
 - Client typecheck, build and `git diff --check` passed. ESLint reported zero errors and warnings in a scoped check of nine TypeScript/TSX files. The default lint script remains limited by its existing config loader and file patterns.
 
+### Self-service profile and password
+
+- Implemented `PATCH /api/users/me` and `PATCH /api/users/me/password` with the authenticated caller ID and active-account checks. Profile writes accept `fullName` only and return the safe user DTO.
+- Password changes verify the current bcrypt hash, reject reuse and condition the write on the original hash and active state. The endpoint is limited to five requests per 15 minutes per connection IP. Both User routes apply `Cache-Control: no-store` and a 16 KB JSON limit.
+- Extended the approved Account page with profile editing and an account security card. A successful password change clears the current browser session and redirects to Login. An already issued unexpired JWT remains usable while its account is active under the stateless policy.
+- Verified the real Express and PostgreSQL flow in Chrome, including simultaneous writes returning one 204 and one 409. All 37 Auth regression cases and 17 hardening checks passed. Client and server typecheck and build passed. Scoped client ESLint reported zero errors and warnings across 11 TypeScript/TSX files. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
@@ -94,6 +101,7 @@ Backend typecheck and build: PASS.
 - Current user: implemented, tested and approved on 2026-12-06.
 - Logout: MVP backend implementation and local test results approved on 2026-12-06.
 - Authentication security hardening: implemented, tested and approved on 2026-12-06.
+- TV1-USER-01: DONE. Backend, Account UI and local verification approved on 2026-12-06.
 
 ## Open issues
 
@@ -107,7 +115,7 @@ Backend typecheck and build: PASS.
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
 2. Coordinate role-aware frontend routes and shared Project/Task integration under `TV1-AUTH-03`.
-3. Review the `TV1-USER-01` profile and password-change plan before implementation.
+3. Review the `TV1-AUTH-02` authorization plan, then the `TV1-ADMIN-01` user management plan for the local demo.
 
 ## Review record
 
@@ -124,3 +132,5 @@ The requester approved the MVP Logout implementation and all 37 test results on 
 The requester approved the authentication hardening implementation and test results on 2026-12-06 and authorized separate source and documentation commits. The existing local demo credentials and `.env` were retained as recorded in [decision D11](DECISIONS.md).
 
 The requester directly reviewed and approved the Login, Register and Account screens on 2026-12-06 and authorized separate frontend source and documentation commits.
+
+The requester approved the self-service profile and password implementation and verification on 2026-12-06 and authorized separate source and documentation commits.
