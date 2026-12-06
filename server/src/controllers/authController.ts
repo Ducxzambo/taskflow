@@ -4,6 +4,7 @@ import {
   loginSchema,
 } from "../validators/authValidator.js";
 import {
+  getCurrentUser,
   registerUser,
   loginUser,
   EmailAlreadyExistsError,
@@ -45,6 +46,7 @@ export const register: RequestHandler = async (
     next(error);
   }
 };
+
 export const login: RequestHandler = async (
   request,
   response,
@@ -79,4 +81,24 @@ export const login: RequestHandler = async (
 
     next(error);
   }
+};
+
+export const getMe: RequestHandler = async (request, response) => {
+  const userId = request.auth?.userId;
+  const user = userId === undefined ? null : await getCurrentUser(userId);
+
+  if (!user) {
+    response.set("WWW-Authenticate", "Bearer");
+    response.status(401).json({
+      success: false,
+      message: "Authentication required",
+    });
+    return;
+  }
+
+  response.status(200).json({
+    success: true,
+    message: "Current user retrieved",
+    data: user,
+  });
 };

@@ -108,3 +108,16 @@ export async function loginUser(input: LoginInput) {
     },
   };
 }
+
+export function getCurrentUser(userId: number) {
+  return prisma.user.findUnique({
+    where: { id: userId, status: UserStatus.ACTIVE },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      role: true,
+      status: true,
+    },
+  });
+}
