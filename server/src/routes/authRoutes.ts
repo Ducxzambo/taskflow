@@ -1,6 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { register } from "../controllers/authController.js";
-
+import { register, login } from "../controllers/authController.js";
 export const authRouter = express.Router();
 
 const handleJsonError: ErrorRequestHandler = (
@@ -35,4 +34,10 @@ authRouter.post(
   express.json({ limit: "16kb" }),
   handleJsonError,
   register
+);
+authRouter.post(
+  "/login",
+  express.json({ limit: "16kb" }),
+  handleJsonError,
+  login
 );
