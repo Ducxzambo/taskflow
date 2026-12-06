@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
+import { ProjectTaskDetailPage } from './features/tasks/ProjectTaskDetailPage'
 import { ProjectTaskListPage } from './features/tasks/ProjectTaskListPage'
 import './App.css'
 
@@ -133,6 +134,10 @@ function App({ authenticatedClient }: AppProps) {
         <Route
           path="/projects/:projectId/tasks"
           element={<ProjectTaskListPage authenticatedClient={authenticatedClient} />}
+        />
+        <Route
+          path="/projects/:projectId/tasks/:taskId"
+          element={<ProjectTaskDetailPage authenticatedClient={authenticatedClient} />}
         />
         <Route path="*" element={<StarterPage />} />
       </Routes>

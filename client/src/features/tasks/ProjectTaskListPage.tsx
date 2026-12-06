@@ -1,80 +1,37 @@
-import { isAxiosError, type AxiosInstance } from 'axios'
-import { useEffect, useState } from 'react'
+import type { AxiosInstance } from 'axios'
 import { useParams } from 'react-router-dom'
 import { ProjectTaskTable } from './ProjectTaskTable'
-import { listProjectTasks, type ProjectTask } from './projectTasksApi'
+import { TaskReadError } from './TaskReadError'
+import { isTaskRouteId, projectTasksPath, type ProjectTask } from './projectTasksApi'
+import { useTaskRequest } from './useTaskRequest'
 import './projectTaskList.css'
 
-type TaskListResult = {
-  client: AxiosInstance
-  projectId: string
-  attempt: number
-  outcome: { tasks: ProjectTask[] } | { errorStatus: number | undefined }
-}
-
 function ProjectTaskResults({ client, projectId }: { client: AxiosInstance; projectId: string }) {
-  const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<TaskListResult | null>(null)
+  const { outcome, retry } = useTaskRequest<ProjectTask[]>(client, projectTasksPath(projectId))
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const request = { client, projectId, attempt }
-
-    async function load() {
-      try {
-        const tasks = await listProjectTasks(client, projectId, controller.signal)
-        if (!controller.signal.aborted) {
-          setResult({ ...request, outcome: { tasks } })
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          const errorStatus = isAxiosError(error) ? error.response?.status : undefined
-          setResult({ ...request, outcome: { errorStatus } })
-        }
-      }
-    }
-
-    void load()
-    return () => controller.abort()
-  }, [client, projectId, attempt])
-
-  if (result?.client !== client || result.projectId !== projectId || result.attempt !== attempt) {
+  if (!outcome) {
     return <p className="project-task-message" role="status">Loading tasks…</p>
   }
 
-  if ('errorStatus' in result.outcome) {
-    const { errorStatus } = result.outcome
-    if (errorStatus === 401) {
-      return <p className="project-task-message" role="alert">Sign in again to view tasks.</p>
-    }
-    if (errorStatus === 404) {
-      return <p className="project-task-message" role="alert">This project is unavailable.</p>
-    }
-
-    return (
-      <div className="project-task-message">
-        <p role="alert">Could not load tasks.</p>
-        <button className="project-task-retry" type="button" onClick={() => setAttempt(attempt + 1)}>
-          Try again
-        </button>
-      </div>
-    )
+  if ('errorStatus' in outcome) {
+    return <TaskReadError status={outcome.errorStatus} resource="list" onRetry={retry} />
   }
 
-  if (result.outcome.tasks.length === 0) {
+  if (outcome.data.length === 0) {
     return <p className="project-task-message" role="status">No tasks in this project.</p>
   }
 
-  return <ProjectTaskTable tasks={result.outcome.tasks} />
+  return <ProjectTaskTable projectId={projectId} tasks={outcome.data} />
 }
 
 type ProjectTaskListPageProps = {
   authenticatedClient?: AxiosInstance
+  onSignOut?: () => void
 }
 
-export function ProjectTaskListPage({ authenticatedClient }: ProjectTaskListPageProps) {
+export function ProjectTaskListPage({ authenticatedClient, onSignOut }: ProjectTaskListPageProps) {
   const { projectId } = useParams()
-  const validProjectId = projectId && /^[1-9][0-9]*$/.test(projectId) && Number(projectId) <= 2_147_483_647
+  const validProjectId = isTaskRouteId(projectId)
 
   let contents = <p className="project-task-message" role="alert">Invalid project ID.</p>
   if (validProjectId) {
@@ -86,9 +43,12 @@ export function ProjectTaskListPage({ authenticatedClient }: ProjectTaskListPage
   return (
     <main className="project-tasks-page">
       <div className="project-tasks-content">
-        <header className="project-tasks-header">
-          {validProjectId && <p>Project #{projectId}</p>}
-          <h1 id="project-tasks-heading">Tasks</h1>
+        <header className="project-tasks-header project-tasks-header--with-actions">
+          <div>
+            {validProjectId && <p>Project #{projectId}</p>}
+            <h1 id="project-tasks-heading">Tasks</h1>
+          </div>
+          {onSignOut && <button className="session-sign-out" type="button" onClick={onSignOut}>Sign out</button>}
         </header>
         <div className="project-tasks-panel">{contents}</div>
       </div>

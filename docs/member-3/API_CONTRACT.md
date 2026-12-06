@@ -2,7 +2,7 @@
 
 ## Status
 
-The M3-01 read endpoint is implemented for review. Shared interfaces still need confirmation under [D-06](DECISIONS.md#pending-approval). The other endpoints below remain proposals.
+The requester approved the M3-01 task list. The M3-02 detail endpoint is implemented for review. Shared interfaces still need confirmation under [D-06](DECISIONS.md#pending-approval). The remaining endpoints below are proposals.
 
 ## Proposed endpoints
 
@@ -11,7 +11,7 @@ Paths are relative to `/api`. `projectId` and `taskId` are supplied as route par
 | Task | Method and path | Request and response proposals | Authorization to confirm |
 | --- | --- | --- | --- |
 | M3-01, M3-10–12 | `GET /projects/{projectId}/tasks` | The [M3-01 read contract](#m3-01-project-task-list-proposal) is implemented. Search, filter and sort are planned as separate slices. | Project read permission. |
-| M3-02 | `GET /projects/{projectId}/tasks/{taskId}` | `200` with task detail fields approved for the caller. | Task belongs to project and caller can read it. |
+| M3-02 | `GET /projects/{projectId}/tasks/{taskId}` | `200` with the [task detail object](#m3-02-project-task-details). | Task belongs to project and caller can read it. |
 | M3-03 | `POST /projects/{projectId}/tasks` | Create DTO with required creation fields and agreed defaults. `201` with created task detail. | Approved create role for the project. |
 | M3-04, M3-06–09 | `PATCH /projects/{projectId}/tasks/{taskId}` | Allowlisted patch fields as each slice lands. `200` with updated task detail. | Task belongs to project. Check permission for each changed field and validate assignment eligibility and transitions as applicable. |
 | M3-05 | `DELETE /projects/{projectId}/tasks/{taskId}` | `204` on successful deletion under approved retention semantics. | Task belongs to project and caller may delete it. |
@@ -76,3 +76,10 @@ Acceptance checks use data from two projects. Verify that owners and members see
 ### Frontend integration
 
 The read-only page is available at `/projects/:projectId/tasks`. Pass the session's authenticated Axios instance to `App` as `authenticatedClient`. The instance's base URL includes `/api`. The page uses that instance to load tasks and cancels its request when the project or client changes. The default entry point has no session provider and displays a sign-in message until one is connected.
+
+## M3-02 Project Task Details
+
+- `GET /api/projects/{projectId}/tasks/{taskId}` returns `{ success: true, data: { id, title, status, priority, deadline } }` with `Cache-Control: private, no-store`. The deadline is an ISO 8601 UTC timestamp or `null`.
+- The endpoint authenticates first, validates both IDs as positive integers in the Prisma `Int` range, and fetches the task using its ID, project ID and the caller's owner or membership relationship in the same query.
+- Invalid IDs return `400`. Missing or invalid authentication returns `401`. A missing task, mismatched project/task pair or inaccessible project returns the same `404` with `Task not found`.
+- Each task title links to `/projects/:projectId/tasks/:taskId`. The detail route uses the same authenticated Axios client as the list and links back to the project's task list.

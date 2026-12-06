@@ -1,14 +1,8 @@
-import type { ProjectTask } from './projectTasksApi'
+import { Link } from 'react-router-dom'
+import { TaskDeadline, TaskPriority, TaskStatus } from './ProjectTaskFields'
+import { projectTasksPath, type ProjectTask } from './projectTasksApi'
 
-const priorityLabels = { LOW: 'Thấp', MEDIUM: 'Vừa', HIGH: 'Cao' }
-const statusLabels = { TODO: 'Cần làm', IN_PROGRESS: 'Đang làm', DONE: 'Hoàn thành' }
-const deadlineFormat = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit',
-  month: '2-digit',
-  year: '2-digit',
-})
-
-export function ProjectTaskTable({ tasks }: { tasks: ProjectTask[] }) {
+export function ProjectTaskTable({ projectId, tasks }: { projectId: string; tasks: ProjectTask[] }) {
   return (
     <>
       <table className="project-task-table" aria-labelledby="project-tasks-heading">
@@ -29,24 +23,12 @@ export function ProjectTaskTable({ tasks }: { tasks: ProjectTask[] }) {
         <tbody>
           {tasks.map((task) => (
             <tr key={task.id}>
-              <th scope="row">{task.title}</th>
-              <td>
-                <span className="project-task-badge" data-priority={task.priority} lang="vi">
-                  {priorityLabels[task.priority]}
-                </span>
-              </td>
-              <td>
-                <span className="project-task-badge" data-status={task.status} lang="vi">
-                  {statusLabels[task.status]}
-                </span>
-              </td>
-              <td className="project-task-table__date">
-                {task.deadline ? (
-                  <time dateTime={task.deadline}>{deadlineFormat.format(new Date(task.deadline))}</time>
-                ) : (
-                  'No date'
-                )}
-              </td>
+              <th scope="row">
+                <Link className="project-task-title-link" to={projectTasksPath(projectId, task.id)}>{task.title}</Link>
+              </th>
+              <td><TaskPriority priority={task.priority} /></td>
+              <td><TaskStatus status={task.status} /></td>
+              <td className="project-task-table__date"><TaskDeadline deadline={task.deadline} /></td>
             </tr>
           ))}
         </tbody>

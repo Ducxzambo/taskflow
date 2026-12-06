@@ -8,14 +8,16 @@ export type ProjectTask = {
   deadline: string | null
 }
 
-export async function listProjectTasks(
-  client: AxiosInstance,
-  projectId: string,
-  signal: AbortSignal,
-): Promise<ProjectTask[]> {
-  const response = await client.get<{ success: true; data: ProjectTask[] }>(
-    `projects/${projectId}/tasks`,
-    { signal },
-  )
-  return response.data.data
+export function isTaskRouteId(value: string | undefined): value is string {
+  return value !== undefined && /^[1-9][0-9]*$/.test(value) && Number(value) <= 2_147_483_647
+}
+
+export function projectTasksPath(projectId: string, taskId?: string | number): string {
+  const path = `/projects/${projectId}/tasks`
+  return taskId === undefined ? path : `${path}/${taskId}`
+}
+
+export async function getTaskData<T>(client: AxiosInstance, path: string, signal: AbortSignal): Promise<T> {
+  const { data } = await client.get<{ success: true; data: T }>(path, { signal })
+  return data.data
 }
