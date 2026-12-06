@@ -7,6 +7,7 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 - `GET /api/health`: existing code returns 200 with `{ success: true, message: "TaskFlow API is running", database: "connected" }` if DB query succeeds, otherwise 503. Runtime tests pending.
 - Protected requests: `Authorization: Bearer <token>`. Existing `authenticate` verifies HS256 and claims (`sub` is a positive integer encoded as a string, `exp` required), checks ACTIVE user status, and attaches `request.auth.userId`. Missing/invalid token or inactive user returns 401 with `WWW-Authenticate: Bearer`.
 - Observed error response shape: `{ success: false, message: string }`. Existing fallback is 404 and central unexpected-error handler is 500.
+- Admin routes compose `authenticate` and `requireAdmin`. `requireAdmin` reads the current role and status for `request.auth.userId` on each request. Missing authentication or an inactive account returns 401 with `WWW-Authenticate: Bearer`. An authenticated active non-admin receives 403. The browser guard refreshes `/auth/me` to align navigation with the server role.
 
 ## Implemented endpoints
 

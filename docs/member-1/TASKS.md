@@ -7,7 +7,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | TV1-DOC-01 | P0 | Initialize member context and plans | PROPOSED | Seven documents reviewed; no unapproved contract changes |
 | TV1-SETUP-01 | P0 | Verify existing project foundation | IN_PROGRESS | Local env, Prisma validate/generate, client/server build and typecheck, health API and frontend integration verified |
 | TV1-AUTH-01 | P0 | Auth backend: register/login/logout/me | IN_PROGRESS | Validation, bcrypt, JWT and active account checks; agreed contract; negative tests |
-| TV1-AUTH-02 | P0 | Shared authorization infrastructure | PROPOSED | Preserve request.auth.userId; enforce current system role; integrate safely with TV2/TV3 |
+| TV1-AUTH-02 | P0 | Shared authorization infrastructure | IN_REVIEW | Requester approved the database-backed guard and browser verification. Production Admin routing and Project/Task integration remain pending. |
 | TV1-AUTH-03 | P0 | Auth frontend and protected routes | IN_REVIEW | Login/register, Auth Context, restore session, logout and role-aware routes |
 | TV1-USER-01 | P1 | Profile and password change | DONE | Self-only profile updates, current-password verification, conditional password writes and the real browser flow passed. Requester approved on 2026-12-06. |
 | TV1-ADMIN-01 | P1 | Admin user management | PROPOSED | Search/filter, lock/unlock, role changes; prevent unauthorized actions |

@@ -95,6 +95,7 @@ Backend typecheck and build: PASS.
 
 - TV1-SETUP-01: IN_PROGRESS
 - TV1-AUTH-01: IN_PROGRESS
+- TV1-AUTH-02: IN_REVIEW. The requester approved the authorization implementation and local test results. The production Admin route will consume the approved guard in TV1-ADMIN-01.
 - TV1-AUTH-03: IN_REVIEW. Demo screens are approved. Role-aware feature routing and shared module integration are pending.
 - Registration: implemented, tested and committed locally.
 - Login: implemented, tested and approved on 2026-12-06.
@@ -115,7 +116,7 @@ Backend typecheck and build: PASS.
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
 2. Coordinate role-aware frontend routes and shared Project/Task integration under `TV1-AUTH-03`.
-3. Review the `TV1-AUTH-02` authorization plan, then the `TV1-ADMIN-01` user management plan for the local demo.
+3. Integrate the approved `TV1-AUTH-02` guards with `TV1-ADMIN-01` for the local demo.
 
 ## Review record
 
@@ -134,3 +135,5 @@ The requester approved the authentication hardening implementation and test resu
 The requester directly reviewed and approved the Login, Register and Account screens on 2026-12-06 and authorized separate frontend source and documentation commits.
 
 The requester approved the self-service profile and password implementation and verification on 2026-12-06 and authorized separate source and documentation commits.
+
+The requester approved the database-backed authorization middleware and browser guard on 2026-12-06 and authorized separate source and documentation commits. The same JWT returned 403 as a regular user, 200 after promotion, 403 after demotion and 401 after locking. The test fixture was restored to `USER` and `ACTIVE`. See [authorization verification](TEST_PLAN.md#admin-authorization-verification).

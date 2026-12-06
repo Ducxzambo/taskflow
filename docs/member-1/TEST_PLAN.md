@@ -15,7 +15,7 @@ Status: IN_PROGRESS. Local authentication, hardening and frontend browser eviden
 | A05 | Stateless Logout and subsequent protected request | 204, 401 without Bearer, and an unexpired JWT still works while the account is ACTIVE | Backend O01-O09 and browser Logout and refresh checks PASS. See [frontend verification](#frontend-authentication-verification). |
 | U01 | Update own full name and reject forbidden fields | Safe profile returned, name persists and supplied identity or privileges cannot change | PASS in API and Chrome |
 | U02 | Password verification, reuse, concurrency and authentication after change | Wrong or reused password rejected. One concurrent write succeeds. Old password fails and new password works. | PASS in API and Chrome |
-| AD01 | USER calls /admin/*; ADMIN calls approved routes | 403 for USER; ADMIN allowed per policy | NOT RUN |
+| AD01 | USER calls an admin-protected route; ADMIN calls the same route | 403 for USER; ADMIN allowed per policy | PASS via the isolated authorization harness. Production Admin route verification is part of TV1-ADMIN-01. |
 | AD02 | Admin self-lock/self-demote and valid user role change | Self-actions rejected; new role enforced | NOT RUN |
 | AD03 | Admin project deletion and unknown ID | Agreed cascade policy; 404 unknown | NOT RUN |
 | I01 | User outside project accesses Project/Task | Denied by TV2/TV3 resource rules | NOT RUN |
@@ -188,6 +188,15 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 
 - Auth regression: **37/37 PASS**. Authentication hardening rerun: **17/17 PASS**.
 - Client and server typecheck and build, `git diff --check`, and whitespace checks for new files: PASS. Scoped client ESLint: 11 TypeScript/TSX files, zero errors and warnings. See the [default lint limitation](#client-checks-and-eslint-limitation).
+
+## Admin authorization verification
+
+- Date and task: 2026-12-06, `TV1-AUTH-02`, `feature/authentication-frontend`, working-tree changes based on `012c6c4`.
+- An isolated Express route ran `authenticate` followed by `requireAdmin` against PostgreSQL `taskflow_local`. Chrome loaded a test-only route composed with the real `AuthProvider` and `RequireAdmin`. The temporary test routes were removed after the run.
+- Missing or invalid credentials and missing server-side auth context returned 401 with the Bearer challenge. Client-supplied role and user ID values did not grant access to an active `USER`.
+- The same JWT returned 403 for `USER`, 200 after promotion to `ADMIN`, 403 after demotion, and 401 after locking. The fixture was restored to `USER` and `ACTIVE`.
+- Chrome redirected anonymous users to Login and active users without permission to Account. It checked the latest role on entry, exited the privileged view after a focus-triggered refresh detected demotion, and cleared the local token after locking. Connection failure kept the privileged view hidden until a successful retry.
+- Client/server typecheck and build, `git diff --check`, scoped client ESLint (12 TypeScript/TSX files, zero errors and warnings), 37 Auth regression cases, 17 hardening checks, and Chrome Auth and profile regressions all passed.
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.
