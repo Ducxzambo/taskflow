@@ -1,7 +1,7 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 ## Completed work
 
@@ -49,12 +49,21 @@ Last updated: 2026-12-04
 
 Backend typecheck and build: PASS.
 
+### User login
+
+- Endpoint: `POST /api/auth/login` on `feature/authentication`.
+- Validates credentials with Zod, verifies passwords with bcrypt and rejects inactive accounts. Unknown email, incorrect password and locked accounts return the same `401` response.
+- Issues an HS256 JWT with a string user ID in `sub` and a one-hour lifetime. The response includes the token and the safe user fields.
+- Passed 10 Login checks, eight Register regression checks, `npm run typecheck`, `npm run build` and `git diff --check`. See [test evidence](TEST_PLAN.md#local-auth-verification).
+- Verified the Login JWT through the existing authentication middleware. The isolated test account was restored to `ACTIVE` and logged in successfully again.
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
 - TV1-AUTH-01: IN_PROGRESS
 - Registration: implemented, tested and committed locally.
-- Login, logout and current-user endpoints: pending.
+- Login: implemented, tested and approved on 2026-12-06.
+- Current-user and logout endpoints: pending.
 
 ## Open issues
 
@@ -67,18 +76,14 @@ Backend typecheck and build: PASS.
 
 ## Next actions
 
-1. Implement POST /api/auth/login.
-2. Validate login credentials using Zod.
-3. Verify passwords using bcrypt.compare().
-4. Reject locked accounts.
-5. Generate JWT tokens compatible with existing authMiddleware.
-6. Test successful and unsuccessful login requests.
-7. Implement GET /api/auth/me and logout.
-8. Integrate frontend authentication.
+1. Review the `GET /api/auth/me` plan, then implement and verify the endpoint after approval.
+2. Agree on logout behavior and implement and verify `POST /api/auth/logout`.
+3. Integrate frontend authentication.
 
 ## Review record
 
 Registration commit: ae87fb6
 Commit message: feat(auth): implement user registration
 Eight manual registration checks passed.
-Authentication backend remains IN_PROGRESS.
+
+The requester approved the Login implementation and test results on 2026-12-06 and authorized separate source and documentation commits. Authentication backend remains `IN_PROGRESS`.

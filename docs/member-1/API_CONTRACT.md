@@ -1,20 +1,40 @@
 # Member 1 API contract
 
-Status: DRAFT - review with Members 2 and 3 before implementation. Existing repository contracts take precedence. Endpoint list below follows the Member 1 work plan, not a claim that the endpoints exist.
+Status: DRAFT for team review. Existing repository contracts take precedence. The Login section records verified local behavior. Proposed endpoints and unresolved contract details are pending team agreement.
 
 ## Observed shared interfaces
 - Base API prefix: `/api`.
 - `GET /api/health`: existing code returns 200 with `{ success: true, message: "TaskFlow API is running", database: "connected" }` if DB query succeeds, otherwise 503. Runtime tests pending.
 - Protected requests: `Authorization: Bearer <token>`. Existing `authenticate` verifies HS256 and claims (`sub` is a positive integer encoded as a string, `exp` required), checks ACTIVE user status, and attaches `request.auth.userId`. Missing/invalid token or inactive user returns 401 with `WWW-Authenticate: Bearer`.
-- Observed error response shape: `{ success: false, message: string }`. Existing fallback is 404 and central unexpected-error handler is 500. Validation error mapping must be agreed and implemented.
+- Observed error response shape: `{ success: false, message: string }`. Existing fallback is 404 and central unexpected-error handler is 500.
+
+## Implemented endpoints
+
+| Method/path | Access | Input | Observed result |
+| --- | --- | --- | --- |
+| `POST /api/auth/register` | Public | `fullName`, `email`, `password` | 201 safe user, 409 duplicate email, 400 invalid input or malformed JSON, 413 oversized request |
+| `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request |
+
+### `POST /api/auth/login`
+
+- Send `Content-Type: application/json` with `email` and `password`. The email is trimmed, lowercased and checked for a valid format. The password must be a non-empty string of at most 72 UTF-8 bytes. Extra fields are rejected. The JSON body limit is 16 KB (16,384 bytes).
+- A `200` response contains `success: true`, `message: "Login successful"` and `data: { token, user }`. The `user` fields are `id`, `fullName`, `email`, `role` and `status`.
+- The current implementation issues an HS256 JWT with the user ID encoded as a string in `sub` and an `exp` one hour after issue. Use `Authorization: Bearer <token>` for authenticated requests. The team still needs to agree on the final token lifetime and session policy.
+
+| Status | Condition | `message` when `success` is `false` |
+| --- | --- | --- |
+| 400 | Invalid Login input | `Invalid login data` |
+| 400 | Malformed JSON | `Invalid JSON format` |
+| 401 | Unknown email, wrong password or inactive account | `Invalid email or password` |
+| 413 | JSON body exceeds 16 KB | `Request body too large` |
+
+See [local test evidence](TEST_PLAN.md#local-auth-verification).
 
 ## Proposed endpoints
 All paths are relative to `/api`.
 
 | Method/path | Access | Input / purpose | Proposed result |
 | --- | --- | --- | --- |
-| POST /auth/register | Public | fullName, email, password | 201 safe user; 409 duplicate email; 400 invalid input |
-| POST /auth/login | Public | email, password | 200 token and safe user; 401 invalid credentials or inactive account |
 | POST /auth/logout | Authenticated | End client session | 200 or 204 TBD |
 | GET /auth/me | Authenticated | Current identity | 200 safe user; 401 invalid session |
 | PATCH /users/me | Authenticated | Allowed profile fields only | 200 updated safe user; 400/409 |
@@ -28,5 +48,5 @@ All paths are relative to `/api`.
 ## Security and unresolved details
 - Never expose passwordHash, passwords or signing secrets. Registration must not grant ADMIN from client input. Derive identity from the verified token, not request body IDs. System roles must be checked server-side against current database data.
 - Proposed validation: fullName 2-100 characters, valid normalized email, password at least 8 characters and at most 72 UTF-8 bytes. Confirm with approved functional specification.
-- 401 means unauthenticated; 403 means authenticated but forbidden. Verify locked-account behavior against existing middleware (401). Resource permissions remain with TV2/TV3.
-- Agree exact DTOs, token lifetime, browser storage, logout semantics, pagination, profile email editing and JSON parsing/error handling before implementation. Stateless logout alone does not revoke an already issued JWT; any revocation design needs review.
+- 401 means unauthenticated; 403 means authenticated but forbidden. The middleware returned 401 for a locked account in the local test harness. Resource permissions remain with TV2/TV3.
+- Agree on the final DTOs, token lifetime, browser storage, logout semantics, pagination, profile email editing and error handling for proposed endpoints. Stateless logout alone does not revoke an already issued JWT; any revocation design needs review.

@@ -17,6 +17,17 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | TV1-AI-01 | P2 | Shared AI provider configuration | PROPOSED | Core Task Management verified first; approved provider, server-only secrets and safe error handling |
 | TV1-DEPLOY-01 | P2 | Public deployment | PROPOSED | MVP stable, security review and end-to-end public verification |
 
+## TV1-AUTH-01 endpoint status
+
+| Endpoint | Status | Evidence or next step |
+| --- | --- | --- |
+| `POST /api/auth/register` | Implemented and verified | Commit `ae87fb6`. Eight registration regression checks passed. |
+| `POST /api/auth/login` | DONE | Implementation and test results approved on 2026-12-06. Ten login checks passed, including compatibility with the existing middleware. |
+| `GET /api/auth/me` | PROPOSED | Endpoint plan pending approval. |
+| `POST /api/auth/logout` | PROPOSED | Logout and token revocation semantics pending agreement. |
+
+See the [test plan](TEST_PLAN.md) for local verification evidence. The parent task remains `IN_PROGRESS`.
+
 ## Dependencies and order
 Documentation -> setup verification -> authentication contract/backend -> frontend authentication -> profile -> admin -> integration/testing -> guide/deployment. Shared AI work starts only after core Task Management is verified and the team approves the provider.
 
