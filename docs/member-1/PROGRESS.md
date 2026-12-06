@@ -91,6 +91,14 @@ Backend typecheck and build: PASS.
 - Extended the approved Account page with profile editing and an account security card. A successful password change clears the current browser session and redirects to Login. An already issued unexpired JWT remains usable while its account is active under the stateless policy.
 - Verified the real Express and PostgreSQL flow in Chrome, including simultaneous writes returning one 204 and one 409. All 37 Auth regression cases and 17 hardening checks passed. Client and server typecheck and build passed. Scoped client ESLint reported zero errors and warnings across 11 TypeScript/TSX files. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
 
+### Admin Project Management
+
+- Implemented `GET /api/admin/projects` and `GET /api/admin/projects/:id` on `feature/authentication-frontend`. Both require an active ADMIN account and use PostgreSQL data for project owners, membership and task counts, task status, deadlines and progress.
+- Added Admin list and detail screens with project name search, 20-item pagination, statistics and responsive layouts. Verified 14/14 API and PostgreSQL checks and 7/7 Chrome checks. All 37 authentication regression and 17 hardening checks, client and server typecheck and build, and `git diff --check` passed.
+- The requester withdrew D16, restored Admin project deletion to scope and approved confirmed hard deletion. The Admin detail page now offers a confirmation dialog with the project name, membership count and task count. On success, the list reloads the current search and all four statistics.
+- `DELETE /api/admin/projects/:id` rechecks and locks the acting account in the deletion transaction, verifies the actual database dependencies and deletes only the chosen project. Local checks verified both cascades, rollback, simultaneous requests and preservation of user accounts and unrelated project data. The checked-in Prisma schema omits explicit cascade actions, and this branch has no checked-in Prisma migrations. Confirm the schema and downstream dependencies with Members 2 and 3 before deploying deletion to another environment.
+- The requester approved the complete local implementation and results on 2026-12-06. Deletion verification passed 10 API/PostgreSQL checks and six Chrome checks. See [project management verification](TEST_PLAN.md#admin-project-management-verification).
+
 ## Current status
 
 - TV1-SETUP-01: IN_PROGRESS
@@ -104,6 +112,7 @@ Backend typecheck and build: PASS.
 - Authentication security hardening: implemented, tested and approved on 2026-12-06.
 - TV1-USER-01: DONE. Backend, Account UI and local verification approved on 2026-12-06.
 - TV1-ADMIN-01: DONE. The requester signed in as ADMIN, verified the Admin User UI and approved implementation and test results on 2026-12-06.
+- TV1-ADMIN-02: DONE. Local implementation and verification approved. Deployment schema alignment remains part of integration.
 
 ## Open issues
 
@@ -117,7 +126,7 @@ Backend typecheck and build: PASS.
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
 2. Coordinate role-aware frontend routes and shared Project/Task integration under `TV1-AUTH-03`.
-3. Review `TV1-ADMIN-02` project oversight and agree on the deletion policy with the project and task owners before implementing it.
+3. Coordinate deployment foreign-key and dependency checks with the Project and Task owners before enabling Admin deletion outside the verified local database.
 
 ## Review record
 

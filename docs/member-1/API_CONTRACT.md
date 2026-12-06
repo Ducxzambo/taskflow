@@ -22,6 +22,9 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | `GET /api/admin/users` | ADMIN | Optional `q`, `role`, `status`, `page` | 200 paginated safe user list and database statistics |
 | `PATCH /api/admin/users/:id/status` | ADMIN | `status: ACTIVE` or `LOCKED` | 200 updated safe user, 403 self-lock, 404 unknown user, 409 last-admin protection or concurrent update |
 | `PATCH /api/admin/users/:id/role` | ADMIN | `role: USER` or `ADMIN` | 200 updated safe user, 403 self-demotion, 404 unknown user, 409 last-admin protection or concurrent update |
+| `GET /api/admin/projects` | ADMIN | Optional `q` and `page` | 200 paginated projects and global statistics, 400 invalid query, 401 invalid session or inactive account, 403 active non-admin |
+| `GET /api/admin/projects/:id` | ADMIN | Positive integer project ID | 200 project detail, 400 invalid ID, 401 invalid session or inactive account, 403 active non-admin, 404 unknown project |
+| `DELETE /api/admin/projects/:id` | ADMIN | Positive integer project ID, no body | 204 empty response, 400 invalid ID, 401 invalid session or inactive account, 403 active non-admin, 404 unknown project, 409 dependency or transaction conflict |
 
 ### `POST /api/auth/login`
 
@@ -86,13 +89,22 @@ Both User endpoints set `Cache-Control: no-store` and use a 16 KB JSON limit. Ma
 - Changes recheck the caller and target in a serializable transaction. Self-locking and self-demotion return 403. Missing users return 404. Removing the last active ADMIN or a conflicting concurrent update returns 409. A previously issued JWT uses the current account state and role on the next Admin request.
 - See [Admin User verification](TEST_PLAN.md#admin-user-management-verification).
 
-## Proposed endpoints
-All paths are relative to `/api`.
+### Admin Project Management
 
-| Method/path | Access | Input / purpose | Proposed result |
-| --- | --- | --- | --- |
-| GET /admin/projects | ADMIN | Administrative project listing | 200 list; scope/DTO TBD |
-| DELETE /admin/projects/:id | ADMIN | Delete project under agreed policy | Success status TBD; 404 missing; coordinate cascade with Member 2 |
+- Both endpoints apply `authenticate`, `requireAdmin` and `Cache-Control: no-store`. A `401` includes the Bearer challenge. A `200` returns `{ success: true, data }`.
+- The list accepts a case-insensitive, literal project name substring `q` of up to 100 characters after trimming and an integer `page` from 1 to 100,000, defaulting to 1. Only `q` and `page` are accepted. Results are ordered by descending project ID with 20 projects per page.
+- List `data` contains `projects`, `total`, `page`, `pageSize` and `stats`. `total` counts matches. `stats` contains global `totalProjects`, `totalMemberships`, `totalTasks` and `completedTasks` counts independent of the search.
+- Each project summary contains `id`, `name`, `owner: { id, fullName }`, `memberCount`, `taskCount`, `completedTasks` and `progress`. `memberCount` counts membership rows. `progress` is the whole-number percentage of tasks in `DONE` and is `0` when the project has no tasks.
+- Detail adds `taskStats: { todo, inProgress, done, overdue }`, `recentTasks` and `upcomingTasks`. An overdue task has a deadline before the request's reference time and is still open. Recent tasks are the latest 10 by descending task ID. Upcoming tasks are the next three open tasks with deadlines at or after the reference time, ordered by deadline and then ID. Task entries expose `id`, `title`, `status`, `priority` and nullable `deadline` only.
+
+### `DELETE /api/admin/projects/:id`
+
+- The requester approved this endpoint and its local verification on 2026-12-06. An active ADMIN can delete a project owned by another user. Member 2's separate owner-scoped endpoint keeps its existing authorization policy.
+- Reuse `authenticate`, `requireAdmin`, `Cache-Control: no-store` and positive integer project ID validation. Derive the actor from `request.auth.userId` and verify the current role and status inside the deletion transaction. The request takes no body. The Admin UI must confirm the project name and explain the permanent loss of its memberships and tasks before sending the request.
+- Return `204 No Content` after the transaction commits, `400` for an invalid ID, `401` with the Bearer challenge for an invalid session or inactive actor, `403` for an active non-admin, `404` for a missing project and `409` for a concurrent transaction or dependency conflict that prevents deletion.
+- Delete the target project by ID in one transaction. On a verified deployment, PostgreSQL `ON DELETE CASCADE` removes only memberships and tasks linked to that project. The owner and other user accounts, other projects and their records are preserved. A database failure rolls back the entire operation.
+- The transaction verifies the actual foreign keys and rejects incompatible dependencies with `409` before deleting any row. `taskflow_local` has both cascade constraints. The current Prisma schema omits explicit cascade actions. Confirm the database dependencies in each target deployment with the schema and task owners. Schema changes or alternative cleanup require separate review.
+- See [project management verification](TEST_PLAN.md#admin-project-management-verification).
 
 ## Security and unresolved details
 - Never expose passwordHash, passwords or signing secrets. Registration must not grant ADMIN from client input. Derive identity from the verified token, not request body IDs. System roles must be checked server-side against current database data.

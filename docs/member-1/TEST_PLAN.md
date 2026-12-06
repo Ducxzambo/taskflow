@@ -217,5 +217,28 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 - Auth regression: **37/37 PASS**. Authentication hardening: **17/17 PASS**. The Chrome profile and password regression also passed.
 - Client and server typecheck and build, repository whitespace checks, and scoped client ESLint across 16 TypeScript/TSX files all passed. ESLint reported zero errors and warnings. The [default lint limitation](#client-checks-and-eslint-limitation) remains documented.
 
+## Admin project management verification
+
+- Date and task: 2026-12-06, `TV1-ADMIN-02`, `feature/authentication-frontend`.
+- Environment: real Express API, PostgreSQL `taskflow_local`, and Chrome at 1440 px and 390 px. The deletion suite used isolated, labelled fixtures; existing demo data and user accounts were preserved.
+- Read coverage: 14 API/PostgreSQL checks and seven Chrome checks passed. Verified access, validation, literal case-insensitive name search, 20-row pagination, global statistics, owner and membership data, only approved response fields, status counts, overdue and upcoming tasks, progress, empty projects, loading, retry and responsive layout.
+
+| Deletion checks | Expected and observed | Result |
+| --- | --- | --- |
+| Missing and invalid session | `401`, Bearer challenge and `Cache-Control: no-store` | PASS |
+| Active USER, including the owner | `403`; spoofed identity headers had no effect | PASS |
+| Invalid and missing IDs | `400` and `404` respectively | PASS |
+| Concurrent demotion or locking | In-transaction recheck returned `403` or `401`; no project mutation | PASS |
+| Simulated dependency mismatch | `409` before calling the delete operation | PASS |
+| Injected failure after real PostgreSQL cascade | Transaction rolled back the project, memberships and tasks | PASS |
+| Successful deletion and repeat | `204` with no body; target and linked rows removed; `404` on repeat; all four counts updated | PASS |
+| Two concurrent ADMIN requests | One `204` and one `404`; a single deletion | PASS |
+| Preservation | Existing project, control project and user accounts preserved | PASS |
+| Chrome confirmation and cancellation | Correct name and counts, irreversible action warning, red action, default focus on Cancel; Cancel and Escape sent no DELETE | PASS |
+| Chrome access, mobile and error handling | USER could not open the Admin detail page; 390 px dialog fit; connection failure showed feedback and preserved the fixture | PASS |
+| Chrome success path and final copy | Filter retained, deleted row removed, four statistics refreshed; dialog distinguished lost project access from user account deletion | PASS |
+
+All 37 authentication regression checks, 17 hardening checks, client and server typecheck and build, and whitespace checks passed. Cascade constraints were verified on `taskflow_local`. The project and task owners must verify the deployed foreign keys and dependencies before enabling deletion in another environment.
+
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.
