@@ -6,6 +6,8 @@ The combined application integrates Member 1 authentication, account and adminis
 
 Task details also support author-owned comments and field-change history. The shared header contains an assignment notification inbox with unread filtering, pagination and read marking. New assignments and updates record their events transactionally. Apply `20261207000200_task_collaboration` through the normal migration command before using these screens against an existing database.
 
+Project Tasks and My Tasks include a **Show calendar** view with month/week navigation and selected-day deadlines. Dates use the browser's timezone and respect the current filters. Task details include an attachment panel for PNG/JPEG/WebP/PDF files, with a 5 MB/file and ten files/task limit. Current project participants can upload/download; uploaders and project owners can delete. Apply `20261207000300_task_attachments` through the normal migration command before using attachments against an existing database. Files are stored in PostgreSQL with their metadata and cascade with task/project deletion, including admin deletion.
+
 ## Local setup
 
 Use Node.js compatible with Vite 8 and PostgreSQL. Verification used Node.js 24 and PostgreSQL 19 on Windows.

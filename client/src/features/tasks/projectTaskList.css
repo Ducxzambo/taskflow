@@ -256,6 +256,32 @@
 .task-feed-meta time, .task-feed-meta span { color: var(--task-muted); font-size: .85rem; }
 .task-comment-text { white-space: pre-wrap; }
 .project-task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-attachments { padding-block: 24px; border-top: 1px solid var(--task-divider); }
+.task-attachment-form { display: grid; gap: 12px; margin-block: 16px; }
+.task-attachment-form input { max-width: 100%; min-width: 0; font: inherit; }
+.task-attachment-form button { justify-self: start; }
+.task-attachment-name { overflow-wrap: anywhere; }
+.deadline-calendar { padding: 16px; min-width: 0; }
+.deadline-calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.deadline-calendar-toolbar label { display: grid; gap: 6px; }
+.deadline-calendar-toolbar input { min-height: 44px; padding: 8px; max-width: 100%; border: 1px solid #b5becb; border-radius: 6px; font: inherit; background: white; color: #202534; }
+.deadline-calendar h2 { margin-block: 24px 8px; }
+.deadline-calendar-hint { color: var(--task-muted); line-height: 1.6; }
+.deadline-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.deadline-calendar-weekday { text-align: center; padding: 12px 0; font-size: .8rem; color: var(--task-muted); }
+.project-tasks-content .deadline-calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; min-height: 82px; padding: 10px 2px; border: 1px solid #d9deea; border-radius: 8px; background: white; color: #202534; }
+.deadline-calendar-day[aria-current='date'] time { text-decoration: underline; text-underline-offset: 4px; font-weight: 750; }
+.project-tasks-content .deadline-calendar-day[aria-pressed='true'] { border: 2px solid var(--task-accent, #5143b8); background: #f0effb; color: #393075; }
+.project-tasks-content .deadline-calendar-day--outside { background: #f5f6f9; color: #626878; }
+.deadline-calendar-count { border-radius: 12px; padding: 2px 8px; font-size: .75rem; background: #eeedf9; color: #484080; }
+.deadline-calendar-agenda { margin-top: 24px; }
+.task-create-actions button[aria-pressed='true'] { border: 1px solid var(--task-accent, #5143b8); background: #f0effb; color: #393075; }
+@media (max-width: 560px) {
+  .deadline-calendar { padding: 12px 4px; }
+  .calendar-desktop-label { display: none; }
+  .project-tasks-content .deadline-calendar-day { min-height: 64px; }
+  .deadline-calendar-count { padding-inline: 5px; }
+}
 
 .task-filters { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; align-items: end; }
 .task-filters label { display: grid; gap: 6px; flex: 1 1 150px; min-width: 0; }

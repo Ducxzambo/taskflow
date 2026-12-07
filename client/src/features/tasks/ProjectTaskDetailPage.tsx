@@ -7,6 +7,7 @@ import { useTaskRequest } from './useTaskRequest'
 import './projectTaskList.css'
 import { TaskActions } from './TaskActions'
 import { TaskDiscussion } from './TaskDiscussion'
+import { TaskAttachments } from './TaskAttachments'
 
 function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) {
   const { outcome, retry } = useTaskRequest<ProjectTask>(client, path)
@@ -30,6 +31,7 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
         <div><dt>Due date</dt><dd><TaskDeadline deadline={task.deadline} /></dd></div>
       </dl>
       <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={retry} />
+      <TaskAttachments key={path + '/attachments'} client={client} path={path} />
       <TaskDiscussion key={path} client={client} path={path} />
     </article>
   )

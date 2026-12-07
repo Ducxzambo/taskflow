@@ -1,5 +1,11 @@
 # Member 3 decisions
 
+## Attachment and calendar implementation decision on 2026-12-07
+
+The requester requested image/PDF attachments and week/month deadline calendars. The first attachment version uses existing Prisma/PostgreSQL persistence for both metadata and bytes, without new dependencies or public file storage. This keeps file deletion atomic with task/project deletion, at the cost of database and backup growth. Limits are 5 MB per file and ten files per task. Project participants upload/download; uploaders and project owners delete. Signature/type/extension checks and forced downloads reduce unsafe rendering, without claiming malware scanning.
+
+The requester explicitly approved the additive attachment migration, exact admin cascade whitelist extension and local deployment after the initial automatic approval review rejection. A targeted patch extends the verified tables/edges without relaxing other dependency checks. The complete integration suite passes, including rejection of unknown dependencies targeting attachments. The local migration preserves existing records. The calendar uses existing authorized lists and browser-local dates, Monday-based weeks, month/week controls and selected-day agendas.
+
 ## Combined delivery authorization on 2026-12-07
 
 The requester authorized all Member 3 work before combined review and retained local commit authorization. The functional specification governs owner writes, assigned-member status changes and unrestricted transitions among the three statuses. Existing nullable deadlines and past-date acceptance are retained.

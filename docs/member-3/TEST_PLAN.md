@@ -1,5 +1,14 @@
 # Member 3 test plan
 
+## Attachment and calendar verification on 2026-12-07
+
+- `npm.cmd --prefix server test`: 14 passing tests, including safe filenames, extension/signature/size validation, leap-day coverage, Monday weeks across a year boundary, day-31 navigation and browser-local day grouping.
+- Client lint, client/server builds and typechecks, Prisma generate/validate and disposable migration execution passed. Prisma Client regeneration required restarting only the verified TaskFlow backend watcher because the Windows query engine DLL was open.
+- 137 HTTP checks and three membership-removal overlaps against disposable PostgreSQL passed authenticated upload/download/delete, PNG upload, outsider/mismatched-project/mismatched-task isolation, uploader/owner delete rights, metadata without bytes, exact PDF bytes and download headers, Unicode names, empty/oversize/type mismatch rejection, exact 5 MB acceptance, concurrent ten-file enforcement, revoked membership and task cascades.
+- Chrome passed upload through the real file input, a byte-exact browser download and delete confirmation; My Tasks and project calendars passed 42/7-day views, date navigation, due-task links and empty weeks. A 375px calendar screenshot had no horizontal overflow and at least 44px-high day buttons. Final evidence is retained under ignored `server/work/browser-h92efM`.
+- After explicit shared-boundary approval, `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed the complete suite, including the original Member 2 suite. Admin deletion cascaded attachment bytes and metadata; an unknown inbound foreign key to attachments still caused `409` and preserved the project/file. The earlier integration failure is resolved.
+- `npm.cmd --prefix server run db:migrate` applied `20261207000300_task_attachments` to the approved local database; six migrations are applied. Counts remained nine users, seven projects, fourteen memberships and 24 tasks. Live backend health, Alice demo login, private attachment access, PDF upload, byte-exact download and cleanup passed. Only the temporary test attachment was created/deleted, and the attachment count returned to zero. No pre-existing data was changed and credentials/tokens were not printed.
+
 ## Local deployment verification on 2026-12-07
 
 After explicit requester approval, Prisma Migrate deployed the collaboration migration to the local application database. Existing row counts remained nine users, seven projects, fourteen memberships and 24 tasks. Prisma queried all three collaboration tables successfully. The restarted backend returned connected health, and the Alice demo account signed in successfully. Authenticated comments, activity and unread-notification GET endpoints each returned `200` with empty initial feeds. Credential and token values remained private.

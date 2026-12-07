@@ -49,6 +49,7 @@ model User {
   activities    TaskActivity[]
   notifications Notification[] @relation("NotificationRecipient")
   sentNotifications Notification[] @relation("NotificationActor")
+  attachments TaskAttachment[]
 
   @@map("users")
 }
@@ -97,6 +98,7 @@ model Task {
   comments TaskComment[]
   activities TaskActivity[]
   notifications Notification[]
+  attachments TaskAttachment[]
 
   @@index([projectId, id])
   @@index([assigneeId])
@@ -146,4 +148,20 @@ model Notification {
   @@index([recipientId, readAt, id])
   @@index([taskId])
   @@map("notifications")
+}
+
+model TaskAttachment {
+  id Int @id @default(autoincrement())
+  taskId Int
+  uploaderId Int?
+  filename String
+  contentType String
+  size Int
+  data Bytes
+  createdAt DateTime @default(now())
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader User? @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, id])
+  @@map("task_attachments")
 }

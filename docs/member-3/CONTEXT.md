@@ -1,8 +1,12 @@
 # Member 3 context
 
+## Attachments and scheduling checkpoint on 2026-12-07
+
+Deadline calendars are implemented in project tasks and My Tasks. Attachment routes and task-detail UI use database-backed bytes, 5 MB/file and ten files/task. The requester approved shared admin/schema integration and local migration. All six migrations are deployed locally; live upload/download/cleanup and unchanged existing row counts were verified. M3-25 and M3-26 are IN_REVIEW. See PROGRESS.md and API_CONTRACT.md for the extension boundaries and test result.
+
 ## Combined application checkpoint
 
-The task branch integrates `origin/develop` at `6c1ee70`, including all three members' core modules. Projects, members, dashboards and tasks share authentication, database schema and navigation. The combined integration command and evidence are recorded in README.md and TEST_PLAN.md. AI and application database deployment remain pending.
+The task branch integrates `origin/develop` at `6c1ee70`, including all three members' core modules. Projects, members, dashboards and tasks share authentication, database schema and navigation. The combined integration command and evidence are recorded in README.md and TEST_PLAN.md. The application database is migrated through the attachment extension. The shared AI provider remains pending.
 
 ## Current implementation on 2026-12-07
 

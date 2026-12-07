@@ -1,5 +1,15 @@
 # Member 3 progress
 
+## Attachments and deadline calendars on 2026-12-07
+
+M3-26 is implemented for review in both project tasks and My Tasks. Month/week views show task counts by local deadline date; selected days list authorized tasks with detail links. Existing filters apply. Navigation includes previous/next/today and a date input, with responsive native buttons.
+
+M3-25 is IN_REVIEW with upload/list/download/delete routes, a task-detail attachment panel and an additive Prisma migration. Bytes are stored in PostgreSQL. Uploads allow PNG/JPEG/WebP/PDF with matching filename/type/signature, maximum 5 MB each and ten files per task, serialized under existing membership/task locks. Downloading always checks current project scope and forces download. Uploaders and project owners can delete.
+
+Fourteen unit tests, client/server builds, client lint/typechecks, Prisma validation/generation and disposable migration execution passed. The complete integration suite passed 137 HTTP checks and three membership-removal overlaps, including upload/download/delete, unauthorized and revoked access, byte-exact downloads, size limits and concurrent capacity enforcement. Chrome passed file transfer, month/week navigation, selected-date links, My Tasks and mobile overflow checks. The original Member 2 suite passed with attachment records present at admin deletion and an extra check proving unknown attachment dependencies still block deletion.
+
+After the requester explicitly approved shared integration and local migration, the admin whitelist was extended with a targeted patch and `20261207000300_task_attachments` was deployed. All six migrations are applied. Existing counts remained nine users, seven projects, fourteen memberships and 24 tasks; collaboration counts remained zero. The running local backend passed connected health, demo login, unauthenticated attachment rejection, authenticated list, temporary PDF upload, byte-exact download and cleanup. The test attachment was removed and the attachment count returned to zero. Credentials stayed private. The earlier approval/integration blocker is resolved.
+
 ## Local collaboration migration approved on 2026-12-07
 
 The requester explicitly approved applying the collaboration migration to the local application database. `20261207000200_task_collaboration` was deployed successfully. Counts before and after remained nine users, seven projects, fourteen memberships and 24 tasks. The three new tables initially contained zero records.

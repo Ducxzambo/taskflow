@@ -70,6 +70,13 @@ Dates are relative to the initial seed day. Website Launch initially has 3 compl
 4. Remove the shared member from Delete Sandbox. Confirm the assignment-clearing activity as the owner. The removed member loses comment/history access and that project's inbox entries disappear.
 5. Delete a sandbox task or project and confirm its comments, activity and notifications are removed with it.
 
+## Attachments and deadline calendar checks
+
+1. Sign in as Alice and open a task in Delete Sandbox. Upload a small PNG/JPEG/WebP or PDF from Attachments, download it and compare its contents. Files may be up to 5 MB; each task may have ten files.
+2. Sign in as a current sandbox member. Confirm download access, upload another file and delete that own upload. Another member cannot delete Alice's file; Alice as project owner can delete either. An outsider or a removed member cannot list or download files, including through a copied API URL.
+3. In project Tasks choose Show calendar. Select Month or Week, navigate to a seeded deadline date or use Go to date, then select a day and open a task. Try status/search filters and an empty date. Repeat in My Tasks to see only that account's accessible assigned deadlines.
+4. Use a sandbox task for deletion checks. Confirm its attachment metadata and bytes disappear with task/project deletion. Do not delete the shared website/mobile fixtures for this demonstration.
+
 ## Automated regression commands
 
 ```powershell

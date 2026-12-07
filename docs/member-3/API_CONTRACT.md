@@ -1,5 +1,22 @@
 # Task API contract
 
+## Task attachments extension (2026-12-07)
+
+The requester approved shared schema/admin integration and local deployment on 2026-12-07. The local application database includes migration `20261207000300_task_attachments`. Routes reuse authenticated project owner/member scope; administrators require the same relationship. Inaccessible tasks/files return `404` without contents, invalid route IDs or filenames return `400`, and unauthenticated requests return `401`. Each response uses `Cache-Control: private, no-store`.
+
+| Method | Route under `/api` | Input and result |
+| --- | --- | --- |
+| GET | `/projects/:projectId/tasks/:taskId/attachments` | Returns `{success:true,data:{items}}`. Each item has `id`, `filename`, `contentType`, `size`, `createdAt`, nullable `uploaderId` and `uploader:{fullName}`, plus `canDelete`. Binary data is excluded. The task limit bounds this list to ten items. |
+| POST | Same collection route | Raw binary body, exact `Content-Type` of `image/png`, `image/jpeg`, `image/webp` or `application/pdf`, and query `filename` (trimmed 1–150 characters, safe filename). Extension and signature must match. No multipart encoding or uploader/task identity fields are accepted. Returns `201` with metadata. Empty/mismatched files return `400`; unsupported media/compression returns `415`; bodies over 5,242,880 bytes return `413`; a full task returns `409`. |
+| GET | Same collection route plus `/:attachmentId` | Returns authorized binary contents with matching content type/length, `Content-Disposition: attachment` using an encoded Unicode filename, and `X-Content-Type-Options: nosniff`. Never a public URL. |
+| DELETE | Same item route | Current uploader or project owner only, otherwise `403` for an accessible file. Returns `204`. |
+
+Upload authorization runs before parsing the bounded binary body and is revalidated inside the write transaction. Uploads and deletion coordinate with membership removal and task writes through their existing locks. Bytes and metadata are stored together in PostgreSQL; task/project deletion cascades them atomically. User deletion sets uploader to null. Signature checks are not document decoding or malware scanning. Downloads are forced rather than displayed inline.
+
+## Deadline calendar extension (2026-12-07)
+
+No new API or database fields. Project calendars consume the existing authorized project task list; My Tasks consumes only currently assigned accessible tasks. Search/status/priority/assignee filters apply before grouping. Dates are grouped from the full deadline timestamp using browser-local year/month/day, never UTC string slicing. Weeks begin Monday; month mode displays six complete weeks. Selecting a date lists all matching due tasks with detail links. Undated tasks are counted separately. Calendar navigation is read-only and does not change deadlines.
+
 ## Collaboration extension on 2026-12-07
 
 The requester approved task comments, activity history and an in-app assignment inbox. The extension uses the existing JWT session, owner/member task read predicate and private no-store response policy.
