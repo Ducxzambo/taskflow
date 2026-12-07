@@ -2,7 +2,7 @@
 
 ## Status
 
-The project, member and dashboard endpoints are implemented on `feature/project-management` and typecheck/build successfully. The current local authentication adapter reads `x-user-id`; the production contract must use the shared JWT middleware from Member 1. Error envelope and final auth context remain pending under D2-08 and D2-09.
+The project, membership and dashboard endpoints are integrated on `feature/tv2-integration`. All routes use the shared TV1 Bearer session and derive the active user ID from `request.auth.userId`.
 
 All paths below use the `/api` prefix.
 
@@ -12,7 +12,7 @@ All paths below use the `/api` prefix.
 | --- | --- | --- | --- |
 | `GET /projects` | Optional `search`, `status`, `sort=createdAt\|name`, `direction=asc\|desc` query parameters | `200` with accessible project summaries | Authenticated caller; owner or member scope |
 | `POST /projects` | `{ name, description?, status? }` | `201` with created project summary | Authenticated caller becomes Owner |
-| `GET /projects/{projectId}` | Positive integer path ID | `200` with project detail and task status summaries | Owner or member |
+| `GET /projects/{projectId}` | Positive integer path ID | `200` with project details, member and task counts, and the viewer's `isOwner` flag | Owner or member |
 | `PUT /projects/{projectId}` | Allowlisted project fields: `name`, `description`, `status` | `200` with updated project | Owner only |
 | `DELETE /projects/{projectId}` | No body | `204` after deletion | Owner only |
 
@@ -28,7 +28,8 @@ All paths below use the `/api` prefix.
 
 | Method and path | Response | Authorization |
 | --- | --- | --- |
-| `GET /projects/{projectId}/dashboard` | `{ totalTasks, completedTasks, incompleteTasks, overdueTasks, progress }` | Owner or member |
+| `GET /projects/{projectId}/dashboard` | Counts, progress, recent tasks and upcoming deadlines | Owner or member |
+| `GET /dashboard` | Counts, progress and `projectCount` across accessible projects | Authenticated caller |
 
 `progress` is an integer percentage. With no tasks, it is `0`. `overdueTasks` counts tasks with a past deadline and a status other than `DONE`.
 
@@ -37,9 +38,9 @@ All paths below use the `/api` prefix.
 - Validate path IDs as positive integers before querying Prisma.
 - Validate project name, description, status and email with Zod.
 - Do not return `passwordHash`, JWT secrets or database credentials.
-- Candidate statuses are `400` for invalid input, `401` for missing/invalid authentication, `403` for a confirmed forbidden action, `404` for missing or concealed resources and `409` for duplicate membership.
-- Final error envelope and the `403`/`404` disclosure policy must be aligned with Member 1 and Member 3 before declaring the shared contract stable.
+- Successful JSON responses use `{ success: true, data }`. Deletions return `204`. Errors use `{ success: false, message }`.
+- Return `400` for invalid input, `401` for missing/invalid authentication or a locked account, `404` for missing or inaccessible projects, and `409` for duplicate membership or conflicting membership writes.
 
 ## Integration notes
 
-The implemented client currently sends `x-user-id` through `client/src/api/http.ts` and defaults to user `1` for local development. Replace this with the shared authenticated Axios context before merging into `develop`.
+The UI uses the TV1 `AuthProvider` and makes authenticated requests through `requestWithSession`. It uses the same-origin `/api` base URL as login, accounts and administration. Role-based Admin endpoints remain separate.

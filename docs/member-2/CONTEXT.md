@@ -6,7 +6,7 @@ Chu Quoc Ban owns the Project and Membership modules, project-level authorizatio
 
 ## Repository baseline and current implementation
 
-The checkout is `D:\OJT\taskflow`, on branch `feature/project-management`. The implementation checkpoint is commit `3735b90` (`feat: add project management`). The branch started from the team's `develop` baseline at `02aec65`.
+The integration branch `feature/tv2-integration` starts from `origin/develop` at `0e0eb07`. That baseline includes Member 1's authentication, account and administration features from PR #6.
 
 The current code includes:
 
@@ -14,9 +14,9 @@ The current code includes:
 - Express and TypeScript project, member and dashboard routes.
 - Prisma schema for `User`, `Project`, `ProjectMember` and `Task`.
 - Project CRUD, project search/filter/sort, member add/remove and project dashboard calculations.
-- Zod validation and a temporary `x-user-id` request header for local integration.
+- Zod validation and the shared TV1 authenticated session.
 
-`npm run typecheck` and `npm run build` pass in the current checkout. Prisma Client generation passes. PostgreSQL migration and end-to-end HTTP verification are still pending because `server/.env` and a local database have not been configured in this branch.
+The [TV2 specification](FUNCTIONAL_SPECIFICATION.md) describes the integrated behavior. The [test plan](TEST_PLAN.md#actual-verification-evidence) records builds, database migrations and authenticated API verification.
 
 ## Functional source of truth
 
@@ -35,11 +35,11 @@ The implementation follows the team's Functional Specification, Implementation G
 
 | ID | Owner | Needed by Member 2 | State |
 | --- | --- | --- | --- |
-| DEP-01 | Member 1 | JWT authentication, trusted caller identity, locked-account handling and shared auth errors | The current local header adapter is temporary; JWT integration is pending. |
+| DEP-01 | Member 1 | JWT authentication, trusted caller identity, locked-account handling and shared auth errors | The frontend reuses `AuthProvider`. TV2 endpoints use the shared `authenticate` middleware. |
 | DEP-02 | Member 1 | User table, user status and role semantics | The minimal schema exists; the final shared user/auth model must be confirmed. |
 | DEP-03 | Member 3 | Task relation, task status and deadline data used by Dashboard | The current schema includes Task; task implementation remains Member 3's scope. |
 | DEP-04 | Team | Shared API prefix, error envelope, validation convention and route registration | Current routes work locally; shared conventions remain to be confirmed. |
-| DEP-05 | Team | PostgreSQL database, migration review and seed data | Schema is present; local migration has not yet been applied in this checkout. |
+| DEP-05 | Team | PostgreSQL database, migration review and seed data | Both migrations passed on a disposable database. The target database requires a schema and history check before deployment. |
 
 ## Business and security constraints
 
@@ -50,6 +50,6 @@ The implementation follows the team's Functional Specification, Implementation G
 - Do not commit `.env`, `node_modules`, generated build output or real secrets.
 - Preserve the team's feature-branch and Pull Request workflow. Do not use FPT-related keywords in repository, branch or commit names.
 
-## Open integration boundary
+## Integration boundary
 
-The current middleware reads `x-user-id` only to make the project module locally testable. Before integration, replace it with Member 1's verified JWT context, preferably `request.auth.userId`, and reuse the shared error handler. Do not keep the header as a production authentication mechanism.
+Project routes use the signed-in user's validated `request.auth.userId`. Admin oversight remains under TV1. TV3 owns the Task module and its integration. The Dashboard reads persisted task records through the shared Prisma models.

@@ -2,6 +2,9 @@ import { authRouter } from "./routes/authRoutes.js";
 import { userRouter } from "./routes/userRoutes.js";
 import { adminUserRouter } from "./routes/adminUserRoutes.js";
 import { adminProjectRouter } from "./routes/adminProjectRoutes.js";
+import { workspaceDashboard } from "./controllers/dashboardController.js";
+import { authenticate } from "./middlewares/authMiddleware.js";
+import { projectErrors, projectRoutes } from "./routes/projectRoutes.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { prisma } from "./config/database.js";
@@ -35,6 +38,8 @@ apiRouter.use("/auth", authRouter);
 apiRouter.use("/users", userRouter);
 apiRouter.use("/admin/users", adminUserRouter);
 apiRouter.use("/admin/projects", adminProjectRouter);
+apiRouter.use("/projects", projectRoutes, projectErrors);
+apiRouter.get("/dashboard", authenticate, workspaceDashboard);
 app.use("/api", apiRouter);
 app.use((_request, response) => {
   response.status(404).json({ success: false, message: "Route not found" });
