@@ -61,3 +61,11 @@ For future runs record the task ID, branch or commit, date, command, outcome and
 ## Lint repair on 2026-12-07
 
 The default client npm run lint command reproduced the missing-jiti failure. The configuration now uses an ESM .mjs file, applies TypeScript ESLint to TS/TSX and applies the React rules to TSX. The same default command passes across the client. No configuration-loader dependency was added.
+
+## Coordinated database verification on 2026-12-07
+
+- npm run test:db initializes a dedicated PostgreSQL cluster under server/work. It applies the baseline, inserts legacy fixtures, applies the project/membership migration and the description migration, then checks preserved data, owner membership backfill, foreign keys, assignment clearing and cascade isolation.
+- The description migration is applied twice to verify compatibility with a previously applied additive description change.
+- The test uses PostgreSQL standalone mode without a listening network service. It fails on database errors or a missing completion marker. The test script retains its isolated cluster for inspection.
+- Root npm test passes 9 tests. Root npm run lint, npm run typecheck and npm run build pass.
+- Prisma generation and schema validation pass. Application database connection, live HTTP, browser interaction and concurrent membership removal remain blocked by the execution environment or unverified.

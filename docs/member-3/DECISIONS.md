@@ -44,3 +44,9 @@ The requester authorized the backend prerequisites from Members 1 and 2 for this
 The requester approved M3-02 and the proposed M3-03 scope. Implementation uses owner-only creation, TODO initial status, optional description, optional active owner/member assignment, required priority and nullable ISO deadline from the draft TaskFlow specification. The form selects MEDIUM initially. Past deadlines are accepted because the specification does not prohibit them.
 
 The shared Prisma change is supplied as an additive SQL proposal for Member 2 coordination. It has not been applied to the application database. Assigned creation currently uses a PostgreSQL task-table lock to coordinate with Member 2's clear-assignments-before-removal transaction. This trades concurrent task-write throughput for consistent assignment state and requires integration testing.
+
+## Database ownership confirmation on 2026-12-07
+
+The requester confirmed that they own the database work and authorized resolution of the database issues. The existing Member 2 baseline and project/membership migrations are preserved from c2de0e4. Task description is added by a separate migration. This supersedes the standalone task-creation.sql proposal and the outstanding database-owner approval dependency.
+
+No migration was applied to the application database because the read-only connection probe failed. The migration chain was verified using PostgreSQL standalone mode with disposable fixtures.

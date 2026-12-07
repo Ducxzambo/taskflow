@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-- Current task: `M3-02` — Project Task Details (`IN_REVIEW`).
+- Current task: `M3-03` — Task Creation (`IN_REVIEW` pending live HTTP and browser verification).
 - Latest review: The requester approved the M3-01 task list and the [M3-02 scope](API_CONTRACT.md#m3-02-project-task-details) on 2026-12-04.
 - Last completed task: `M3-01` — Project Task List API and read-only page.
 - Task details are reachable from the task list and directly at `/projects/:projectId/tasks/:taskId` when the application receives an authenticated client.
@@ -51,3 +51,13 @@ Live HTTP, Prisma-backed creation, membership-removal races and browser interact
 The integrated login preserves validated internal task deep links through reauthentication. A regression test rejects external and malformed return paths. The source changes to Member 1's AuthPage and AccountLayout are limited to the return destination and task navigation integration.
 
 The default client lint command fails because jiti is absent. The scoped checks use the native TypeScript configuration flag and pass. M3-03 remains IN_REVIEW until the shared migration, live persistence, HTTP and browser checks pass.
+
+## Database owner authorization and repair on 2026-12-07
+
+The requester confirmed ownership of database work and authorized resolution of the outstanding database and verification issues. Database coordination approval is satisfied for this continuation.
+
+The shared schema and the two existing migrations were imported from cached Member 2 migration commit c2de0e4. A third migration adds the nullable task description. The previous task-creation.sql proposal is superseded by this coordinated migration history.
+
+The root npm test, npm run lint, npm run typecheck and npm run build commands pass. npm run test:db passes against PostgreSQL 19 standalone mode, with legacy fixtures inserted before the membership migration. Checks cover preserved tasks and memberships, owner membership backfill, assignee foreign keys, task description preservation, sequential membership-removal assignment clearing and project cascade isolation. This does not verify concurrent transactions.
+
+A read-only connection probe loaded the application database configuration without displaying its contents and failed with a connection initialization error. A filesystem probe opened the original Git index for writing without changing its contents and was denied. No application migration or original-checkout update was possible. These are execution-environment restrictions, separate from the database-owner authorization already received. Live HTTP, Prisma-backed persistence and browser verification remain pending.
