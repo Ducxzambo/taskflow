@@ -2,6 +2,8 @@
 
 TaskFlow uses React and TypeScript with Express, Prisma and PostgreSQL. The task workspace supports project task creation, details, editing, assignment, status, priority, deadlines, deletion, search, filters, sorting, My Tasks and Kanban.
 
+The combined application integrates Member 1 authentication, account and administration, Member 2 project and membership management with dashboards, and Member 3 Task Management. The integration includes `origin/develop` at `6c1ee70`.
+
 ## Local setup
 
 Use Node.js compatible with Vite 8 and PostgreSQL. Verification used Node.js 24 and PostgreSQL 19 on Windows.
@@ -30,7 +32,7 @@ npm.cmd --prefix server run dev
 npm.cmd --prefix client run dev
 ```
 
-Open `http://localhost:5173`. Vite forwards `/api` to `http://localhost:5000`. Set `TASKFLOW_API_TARGET` in the client process when the API uses another address. Register a user or sign in with an existing account. Open `/tasks`, enter an accessible project ID, or use `/projects/:projectId/tasks`. Project creation and membership management are owned by Member 2 and must provide the project data used by these screens.
+Open `http://localhost:5173`. Vite forwards `/api` to `http://localhost:5000`. Set `TASKFLOW_API_TARGET` in the client process when the API uses another address. Register a user or sign in with an existing account. Open Projects from Account, create a project, add registered users through Members, then open Tasks from the project tabs. Dashboard task titles link to their task details. My Tasks lists the caller's assigned work across accessible projects.
 
 ## Permissions and behavior
 
@@ -49,15 +51,16 @@ npm.cmd run lint
 npm.cmd run build
 npm.cmd run test:db
 npm.cmd run test:http
+npm.cmd run test:integration
 ```
 
-`test:db` uses an isolated PostgreSQL cluster in standalone mode. `test:http` starts its own isolated cluster on a free loopback port. Both retain test files under ignored `server/work`. Set `POSTGRES_BIN` if PostgreSQL executables are outside `C:/Program Files/PostgreSQL/19/bin`.
+`test:db` uses an isolated PostgreSQL cluster in standalone mode. `test:http` starts its own isolated cluster on a free loopback port and runs the original Member 2 integration suite against a second isolated database. `test:integration` builds the server first and runs that combined suite. Both retain test files under ignored `server/work`. Set `POSTGRES_BIN` if PostgreSQL executables are outside `C:/Program Files/PostgreSQL/19/bin`.
 
 To include the browser smoke test, install Chrome locally and run the following. Set `CHROME_BIN` for a custom executable path. The browser test uses port 5197 for its Vite instance.
 
 ```powershell
 $env:TASKFLOW_BROWSER_TEST = '1'
-npm.cmd run test:http
+npm.cmd run test:integration
 ```
 
 The scripts use disposable fixtures and stop their database process on completion. Application database migration and deployment remain separate from the automated test commands.

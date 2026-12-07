@@ -21,7 +21,10 @@ export function isTaskRouteId(value: string | undefined): value is string {
 
 export function taskReturnPath(value: unknown): string {
   if (value === '/tasks' || value === '/tasks/me') return value
+  if (value === '/projects' || value === '/dashboard') return value
   if (typeof value !== 'string') return '/account'
+  const project = /^\/projects\/([1-9][0-9]*)(?:\/members)?$/.exec(value)
+  if (project && isTaskRouteId(project[1])) return value
   const match = /^\/projects\/([1-9][0-9]*)\/tasks(?:\/([1-9][0-9]*))?$/.exec(value)
   return match && isTaskRouteId(match[1]) && (match[2] === undefined || isTaskRouteId(match[2]))
     ? value : '/account'

@@ -30,6 +30,8 @@ const validInput = { title: "Prepare release", priority: "MEDIUM" as const };
 
 test("sign-in returns only to validated internal task routes", () => {
   assert.equal(taskReturnPath("/tasks"), "/tasks");
+  assert.equal(taskReturnPath("/projects"), "/projects");
+  assert.equal(taskReturnPath("/projects/1/members"), "/projects/1/members");
   assert.equal(taskReturnPath("/projects/1/tasks/2"), "/projects/1/tasks/2");
   for (const path of ["https://example.test", "//example.test", "/projects/2147483648/tasks", "/projects/1/tasks/0", undefined]) {
     assert.equal(taskReturnPath(path), "/account");

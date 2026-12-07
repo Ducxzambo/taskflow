@@ -10,6 +10,7 @@ import { RequireAdmin } from './features/auth/RequireAdmin'
 import { useAuth } from './features/auth/authContext'
 import { TaskWorkspace } from './features/tasks/TaskWorkspace'
 import { taskReturnPath } from './features/tasks/projectTasksApi'
+import { ProjectDetailPage, ProjectListPage, WorkspaceDashboardPage } from './features/projects/ProjectWorkspace'
 import './features/auth/auth.css'
 
 function ProtectedRoutes() {
@@ -61,6 +62,10 @@ function AuthenticationRoutes() {
         <Route path="/tasks/me" element={<TaskWorkspace />} />
         <Route path="/projects/:projectId/tasks/:taskId?" element={<TaskWorkspace />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/dashboard" element={<WorkspaceDashboardPage />} />
+        <Route path="/projects" element={<ProjectListPage />} />
+        <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
+        <Route path="/projects/:projectId/members" element={<ProjectDetailPage section="members" />} />
         <Route element={<RequireAdmin />}>
           <Route path="/admin/users" element={<AdminUsersPage />} />
           <Route path="/admin/projects" element={<AdminProjectsPage />} />

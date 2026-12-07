@@ -1,5 +1,9 @@
 # Task API contract
 
+## Three-member integration
+
+The application includes Member 2 project/member/dashboard APIs from `origin/develop` at `6c1ee70`. All modules use Member 1 JWT authentication and the same Prisma client. Project/member/dashboard contracts remain in `docs/member-2/API_CONTRACT.md`. Task endpoints and their error mappings remain as specified below. Membership removal shares the task/membership locking protocol with task writes, using fresh Read Committed reads after locks are acquired.
+
 ## Combined delivery contract on 2026-12-07
 
 The requester authorized all remaining core Member 3 functions for combined review. The endpoints in this section are implemented and supersede their earlier proposed rows.

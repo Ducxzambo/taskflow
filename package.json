@@ -7,6 +7,7 @@
     "test": "npm --prefix server test",
     "test:db": "npm --prefix server run test:db",
     "test:http": "npm --prefix server run test:http",
+    "test:integration": "npm --prefix server run build && npm --prefix server run test:http",
     "lint": "npm --prefix client run lint",
     "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
     "build": "npm --prefix server run build && npm --prefix client run build"

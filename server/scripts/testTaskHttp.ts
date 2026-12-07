@@ -48,8 +48,6 @@ try {
   const owner = await prisma.user.create({ data: { fullName: "Owner", email: "owner@example.test", passwordHash } });
   const member = await prisma.user.create({ data: { fullName: "Member", email: "member@example.test", passwordHash } });
   const outsider = await prisma.user.create({ data: { fullName: "Outside", email: "outside@example.test", passwordHash } });
-  const project = await prisma.project.create({ data: { name: "Task QA", ownerId: owner.id, members: { create: { userId: member.id } } } });
-  const other = await prisma.project.create({ data: { name: "Other", ownerId: outsider.id } });
   server = await new Promise<Server>(resolve => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
   const httpAddress = server.address();
   assert(httpAddress && typeof httpAddress !== "string");
@@ -69,6 +67,9 @@ try {
   const ownerToken = await login(owner.email);
   const memberToken = await login(member.email);
   const outsideToken = await login(outsider.email);
+  const project = await request('/projects', 201, ownerToken, 'POST', { name: 'Task QA' });
+  const other = await request('/projects', 201, outsideToken, 'POST', { name: 'Other' });
+  await request(`/projects/${project.id}/members`, 201, ownerToken, 'POST', { email: member.email });
   const path = `/projects/${project.id}/tasks`;
   const task = await request(path, 201, ownerToken, "POST", { title: "Release QA", priority: "HIGH", assigneeId: member.id });
   const detail = `${path}/${task.id}`;
@@ -89,25 +90,24 @@ try {
   assert.equal((await request(path + "?search=RELEASE&status=IN_PROGRESS&priority=LOW&sort=deadline", 200, memberToken)).length, 1);
   assert.equal((await request(path + "?search=missing", 200, memberToken)).length, 0);
   assert.equal((await request(path + "?sort=createdAt&direction=desc", 200, ownerToken)).length, 1);
-  await prisma.$transaction(async tx => {
-    await tx.projectMember.deleteMany({ where: { projectId: project.id, userId: member.id } });
-    await tx.task.updateMany({ where: { projectId: project.id, assigneeId: member.id }, data: { assigneeId: null } });
-  });
+  const dashboard = await request(`/projects/${project.id}/dashboard`, 200, memberToken);
+  assert.equal(dashboard.totalTasks, 1);
+  assert.equal(dashboard.completedTasks, 0);
+  await request(`/projects/${project.id}/members/${member.id}`, 204, ownerToken, 'DELETE');
   await request(detail, 404, memberToken, "PATCH", { status: "DONE" });
   assert.equal((await request("/tasks/me", 200, memberToken)).length, 0);
   assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "DONE" })).deadline, null);
   // Exercise assignment/removal overlap using the shared removal transaction order.
   for (let i = 0; i < 3; i++) {
     await prisma.task.update({ where: { id: task.id }, data: { assigneeId: null } });
-    await prisma.projectMember.create({ data: { projectId: project.id, userId: member.id } });
-    const [{ status }] = await Promise.all([
+    await request(`/projects/${project.id}/members`, 201, ownerToken, 'POST', { email: member.email });
+    const [{ status }, removal] = await Promise.all([
       fetch(base + detail, { method: "PATCH", headers: { Authorization: `Bearer ${ownerToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ assigneeId: member.id }) }),
-      prisma.$transaction(async tx => {
-        await tx.projectMember.deleteMany({ where: { projectId: project.id, userId: member.id } });
-        await tx.task.updateMany({ where: { projectId: project.id, assigneeId: member.id }, data: { assigneeId: null } });
-      }),
+      fetch(base + `/projects/${project.id}/members/${member.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${ownerToken}` } }),
     ]);
     assert([200, 400].includes(status), `Unexpected concurrent assignment response: ${status}`);
+    assert([204, 409].includes(removal.status), `Unexpected member removal response: ${removal.status}`);
+    if (removal.status === 409) await request(`/projects/${project.id}/members/${member.id}`, 204, ownerToken, 'DELETE');
     assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).assigneeId, null);
   }
   await request(detail, 204, ownerToken, "DELETE");
@@ -117,6 +117,19 @@ try {
     const { verifyTaskBrowser } = await import("./taskBrowser.js");
     await verifyTaskBrowser(base, project.id, owner.email, password);
   }
+  const tv2Database = 'taskflow_tv2_test_combined';
+  run('psql', [...options, '-c', `CREATE DATABASE ${tv2Database}`]);
+  const tv2Options = [...options];
+  tv2Options[tv2Options.indexOf('-d') + 1] = tv2Database;
+  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at']) {
+    run('psql', [...tv2Options, '-f', `prisma/migrations/${migration}/migration.sql`]);
+  }
+  const tv2 = spawnSync(process.execPath, ['--test', 'test/tv2.integration.mjs'], {
+    windowsHide: true, encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, TASKFLOW_TV2_TEST_DATABASE_URL: `postgresql://taskflowqa@127.0.0.1:${port}/${tv2Database}` },
+  });
+  assert.equal(tv2.status, 0, tv2.error?.message ?? tv2.stdout + tv2.stderr);
+  console.log('Member 2 original integration suite passed with the combined schema and application.');
   console.log(`${checks} HTTP assertions and 3 membership-removal overlaps passed on PostgreSQL.`);
 } finally {
   if (server) await new Promise<void>(resolve => server!.close(() => resolve()));

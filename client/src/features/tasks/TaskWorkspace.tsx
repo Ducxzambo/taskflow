@@ -32,7 +32,8 @@ export function TaskWorkspace() {
 
   return <>
     <nav className="project-tasks-content" aria-label="Task navigation">
-      <Link to="/account">Account</Link> · <Link to="/tasks">Open a project</Link> · <Link to="/tasks/me">My Tasks</Link>
+      <Link to="/account">Account</Link> · <Link to="/projects">Projects</Link> · <Link to="/dashboard">Dashboard</Link> · <Link to="/tasks/me">My Tasks</Link>
+      {projectId && <> · <Link to={'/projects/' + projectId}>Project overview</Link> · <Link to={'/projects/' + projectId + '/members'}>Members</Link></>}
     </nav>
     {location.pathname === '/tasks/me' ? <MyTasksPage client={client} /> : projectId ? taskId
       ? <ProjectTaskDetailPage authenticatedClient={client} onSignOut={() => void signOut()} />

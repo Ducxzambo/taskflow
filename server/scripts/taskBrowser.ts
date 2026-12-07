@@ -47,6 +47,20 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await set('input[type=password]', password);
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Create task')", "owner actions");
+    await click('Projects');
+    await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'New project')", 'project workspace');
+    await click('New project');
+    await set('.project-form input', 'Browser integration project');
+    await click('Save project');
+    await until("!!document.querySelector('.project-tabs')", 'created project');
+    projectId = await evaluate("Number(location.pathname.split('/')[2])");
+    await click('Members');
+    await until("!!document.querySelector('.project-member-form input')", 'membership form');
+    await set('.project-member-form input', 'member@example.test');
+    await click('Add member');
+    await until("document.querySelector('.project-member-list')?.textContent.includes('member@example.test')", 'new member');
+    await click('Tasks');
+    await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Create task')", 'project task link');
     await click("Create task");
     await until("!!document.querySelector('#task-title-input')", "create form");
     await set("#task-title-input", "Browser task");
@@ -62,6 +76,11 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await set("#task-assignee-input", "1");
     await click("Save changes");
     await until("document.querySelector('#task-title')?.textContent === 'Browser task edited' && !document.querySelector('#task-title-input')", "saved detail");
+    await click('Project overview');
+    await until("[...document.querySelectorAll('.project-stat dd')].some(value => value.textContent === '1')", 'dashboard task count');
+    await until("[...document.querySelectorAll('.project-table a')].some(link => link.textContent === 'Browser task edited')", 'dashboard task link');
+    await click('Browser task edited');
+    await until("!!document.querySelector('#task-title')", 'dashboard to task');
     await click("My Tasks");
     await until("document.querySelector('h1')?.textContent === 'My Tasks'", "my tasks");
     await until("[...document.querySelectorAll('li a')].some(link => link.textContent === 'Browser task edited')", "assigned task");
@@ -87,6 +106,6 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click("Delete task");
     await click("Confirm delete");
     await until(`location.pathname === '/projects/${projectId}/tasks' && document.body.textContent.includes('No tasks in this project.')`, "deletion");
-    console.log("Chrome passed create/edit/assign/status, My Tasks, title filter, mobile Kanban, delete cancellation and confirmation.");
+    console.log("Chrome passed shared login, project creation, member invitation, project-to-task navigation, create/edit/assign/status, dashboard counts and task links, My Tasks, title filter, mobile Kanban, and deletion.");
   } finally { ws?.close(); chrome.kill(); vite.kill(); }
 }

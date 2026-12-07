@@ -29,7 +29,8 @@ export function AccountLayout({ area, page, children }: { area: string; page: st
         <nav aria-label="Tài khoản">
           <p className="tf-nav-group">CÁ NHÂN</p>
           <NavLink to="/account" className={navClass}><AuthIcon name="user" size={19} /> Hồ sơ</NavLink>
-          <NavLink to="/tasks" className={navClass}><AuthIcon name="folder" size={19} /> Công việc</NavLink>
+          <NavLink to="/projects" className={navClass}><AuthIcon name="folder" size={19} /> Dự án của tôi</NavLink>
+          <NavLink to="/tasks/me" className={navClass}><AuthIcon name="folder" size={19} /> Công việc của tôi</NavLink>
           {isAdmin && <NavLink to="/admin/users" className={navClass}><AuthIcon name="shield" size={19} /> Quản trị</NavLink>}
           {isAdmin && <NavLink to="/admin/projects" className={navClass}><AuthIcon name="folder" size={19} /> Dự án</NavLink>}
         </nav>

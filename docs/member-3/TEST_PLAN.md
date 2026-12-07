@@ -1,5 +1,13 @@
 # Member 3 test plan
 
+## Three-member integration verification on 2026-12-07
+
+- `npm.cmd run test:integration` builds the combined Express application, starts disposable PostgreSQL, and tests project creation, membership addition/removal, task writes and dashboard reads through the mounted APIs.
+- Passed 34 HTTP assertions and three assignment/removal overlaps using the real Member 2 member-removal endpoint. The real endpoint exposed a stale Serializable snapshot that the earlier fixture transaction did not reproduce. The fix locks tasks and membership before reads and uses Read Committed with a project row lock.
+- The original `server/test/tv2.integration.mjs` passed against a separate empty disposable database on the combined schema. Its checks include registration/login, project CRUD/filtering, owner/member isolation, membership cleanup, dashboard totals, admin project access/deletion, logout and locked-account rejection.
+- `$env:TASKFLOW_BROWSER_TEST = '1'; npm.cmd run test:integration` passed Chrome for sign-in, project creation, member addition, opening Tasks from the project, task writes, dashboard totals and task links, My Tasks, title filtering, mobile Kanban and confirmed deletion.
+- Unit tests, migration checks, client lint, both package typechecks/builds and strict checking of the integration scripts passed. The application database was not migrated.
+
 ## Combined task verification on 2026-12-07
 
 - `npm.cmd test` passed nine validator/service/controller regression tests. Client lint, both package typechecks and production builds passed. Strict TypeScript checks of the HTTP and browser scripts passed.

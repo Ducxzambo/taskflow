@@ -1,5 +1,13 @@
 # Member 3 progress
 
+## Three-member integration on 2026-12-07
+
+Integrated `origin/develop` at `6c1ee70` into `feature/task-management`, preserving Member 3 task APIs, UI and additive migrations. The application now mounts Member 2 projects, members and dashboard beside Member 1 authentication, accounts and administration. Shared navigation links Account, Projects, Members, Tasks, My Tasks and Dashboard. Validated project deep links survive sign-in.
+
+Real concurrent API tests exposed a stale-snapshot assignment issue in the Member 2 removal transaction. Membership removal now obtains the same task/membership locks as task writes before reading, and uses Read Committed with a project row lock. Assignment validation and removal therefore serialize with fresh reads.
+
+The combined suite passed 34 HTTP checks and three concurrent assignment/removal overlaps. Member 2's original integration suite passed against the merged compiled application and schema. Chrome passed shared login, project creation, membership addition, project-to-task links, task editing and assignment, dashboard counts and task links, My Tasks, filtering, mobile Kanban and deletion. Typecheck, lint, build, unit and migration checks passed. Application database deployment and AI remain pending.
+
 ## Combined delivery on 2026-12-07
 
 The requester authorized completion of all Member 3 functions before a combined review and confirmed that the team has not started the shared AI functionality. M3-03 through M3-15 and M3-20 through M3-21 are `IN_REVIEW`. M3-16 through M3-19 await DEP-04 and remain `BLOCKED`.
