@@ -4,11 +4,17 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --import tsx --test test/*.test.ts",
+    "test:db": "node --import tsx scripts/testMigrations.ts",
+    "test:http": "node --import tsx scripts/testTaskHttp.ts",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate deploy",
+    "test:tv2": "node --test test/tv2.integration.mjs"
   },
   "keywords": [],
   "author": "",
@@ -33,5 +39,15 @@
     "prisma": "6.19.3",
     "tsx": "^4.23.15",
     "typescript": "5.9"
+  },
+  "overrides": {
+    "@prisma/config@6.19.3": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "3.22.1"
+    },
+    "nodemon": {
+      ".": "$nodemon",
+      "minimatch": "11.0.9"
+    }
   }
 }
