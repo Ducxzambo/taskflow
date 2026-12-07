@@ -1,20 +1,14 @@
-#root:has(> .project-workspace) {
-  width: 100%;
-  border: 0;
-}
 .project-workspace {
-  --project-ink: #222631;
-  --project-muted: #5d6473;
-  --project-line: #e4e6ee;
-  --project-accent: #5147b6;
-  display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
-  min-height: 100vh;
+  --project-ink: var(--tf-ink);
+  --project-muted: var(--tf-muted);
+  --project-line: var(--tf-line);
+  --project-accent: var(--tf-purple);
+  display: block;
   color-scheme: light;
-  background: #f7f8fb;
+  background: var(--tf-bg);
   color: var(--project-ink);
   text-align: left;
-  font: 15px/1.5 system-ui, 'Segoe UI', sans-serif;
+  font: inherit;
   letter-spacing: normal;
 }
 .project-workspace *, .project-workspace *::before, .project-workspace *::after { box-sizing: border-box; }
@@ -24,19 +18,11 @@
 .project-workspace h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
 .project-workspace h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
 .project-workspace p { margin: 0; overflow-wrap: anywhere; }
-.project-sidebar { background: white; border-right: 1px solid var(--project-line); padding: 28px 16px; }
-.project-brand { display: flex; gap: 10px; align-items: center; font-size: 1.25rem; font-weight: 750; padding: 0 8px; }
-.project-brand span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--project-accent); color: white; }
-.project-sidebar nav { margin-top: 36px; }
-.project-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
-.project-sidebar nav a { display: block; padding: 11px 12px; border-radius: 8px; color: var(--project-muted); }
-.project-sidebar nav a[aria-current] { background: #eeecfa; color: #4d43ab; font-weight: 650; }
-.project-top, .project-heading, .project-title, .project-actions {
+.project-heading, .project-title, .project-actions {
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
 }
-.project-top { justify-content: space-between; min-height: 66px; padding: 12px 28px; background: white; border-bottom: 1px solid var(--project-line); overflow-wrap: anywhere; }
-.project-top a, .project-description, .project-meta { color: var(--project-muted); }
-.project-content { max-width: 1380px; margin: auto; padding: 32px 28px; display: grid; gap: 22px; }
+.project-description, .project-meta { color: var(--project-muted); }
+.project-content { max-width: 1280px; padding: 38px 32px; display: grid; gap: 22px; }
 .project-heading { justify-content: space-between; }
 .project-title { margin-bottom: 8px; }
 .project-panel { background: white; border: 1px solid var(--project-line); border-radius: 12px; padding: 19px 22px; min-width: 0; }
@@ -48,7 +34,7 @@
   font: inherit; color: var(--project-ink); background: white;
 }
 .project-workspace textarea { min-height: 90px; resize: vertical; }
-.project-workspace button { padding: 8px 12px; border: 1px solid var(--project-line); border-radius: 8px; font: inherit; font-weight: 650; cursor: pointer; }
+.project-workspace button { min-height: 44px; padding: 8px 14px; background: var(--tf-surface); color: var(--project-ink); border: 1px solid var(--project-line); border-radius: 8px; font: inherit; font-weight: 650; cursor: pointer; }
 .project-workspace button:disabled { opacity: 0.63; cursor: wait; }
 .project-workspace :focus-visible { outline: 2px solid var(--project-accent); outline-offset: 3px; }
 .project-workspace .project-primary { color: white; background: var(--project-accent); border-color: var(--project-accent); }
@@ -94,11 +80,7 @@
   .project-stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .project-workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .project-sidebar { border-right: 0; border-bottom: 1px solid var(--project-line); padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-  .project-sidebar nav { margin: 0; flex-direction: row; flex-wrap: wrap; }
-  .project-top { min-height: 50px; }
-  .project-top, .project-content { padding-left: 16px; padding-right: 16px; }
+  .project-content { padding-left: 16px; padding-right: 16px; }
 }
 @media (max-width: 475px) {
   .project-filters { grid-template-columns: 1fr; }

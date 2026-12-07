@@ -12,8 +12,8 @@ type AssignedTask = ProjectTask & { projectId: number; project: { name: string }
 export function MyTasksPage({ client }: { client: AxiosInstance }) {
   const [params] = useSearchParams()
   const { outcome, retry } = useTaskRequest<AssignedTask[]>(client, '/tasks/me?' + params.toString())
-  return <main className="project-tasks-content">
-    <h1>My Tasks</h1><TaskFilters />
+  return <section className="project-tasks-page project-tasks-content">
+    <h1>My Tasks</h1><div className="project-panel"><TaskFilters /></div>
     {!outcome ? <p role="status">Loading assigned tasks…</p>
       : 'errorStatus' in outcome ? <TaskReadError status={outcome.errorStatus} resource="list" onRetry={retry} />
       : outcome.data.length === 0 ? <p role="status">No matching assigned tasks.</p>
@@ -21,5 +21,5 @@ export function MyTasksPage({ client }: { client: AxiosInstance }) {
           <Link to={projectTasksPath(String(task.projectId), task.id)}>{task.title}</Link>
           <p>{task.project.name}</p><TaskStatus status={task.status} /> <TaskDeadline deadline={task.deadline} />
         </li>)}</ul>}
-  </main>
+  </section>
 }

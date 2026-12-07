@@ -1,5 +1,11 @@
 # Member 3 progress
 
+## Shared frontend layout on 2026-12-07
+
+The requester reported inconsistent frontend layouts. Project, dashboard and task screens now reuse Member 1's AccountLayout through a shared WorkspaceShell, including the sidebar, breadcrumbs, avatar and sign-out. Task forms, actions and surfaces use the existing workspace colors and controls. The legacy `/tasks` entry redirects to the project list. A mobile Menu disclosure exposes the same navigation for users and admins.
+
+Client typecheck, lint and build passed. Chrome verified the shared shell and a single main landmark, desktop task rendering, mobile menu navigation through Account and My Tasks, and the existing project/task lifecycle. The combined backend suite still passed 34 HTTP checks, three membership overlaps and Member 2's original integration suite. The change is `IN_REVIEW`.
+
 ## Three-member integration on 2026-12-07
 
 Integrated `origin/develop` at `6c1ee70` into `feature/task-management`, preserving Member 3 task APIs, UI and additive migrations. The application now mounts Member 2 projects, members and dashboard beside Member 1 authentication, accounts and administration. Shared navigation links Account, Projects, Members, Tasks, My Tasks and Dashboard. Validated project deep links survive sign-in.

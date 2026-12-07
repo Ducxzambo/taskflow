@@ -35,11 +35,11 @@ export function TaskActions({ client, projectId, task, onSaved }: {
     {error && <p role="alert">{error}</p>}
     {options.canCreate && (editing
       ? <CreateTaskForm task={task} client={client} projectId={projectId} options={options} onCancel={() => setEditing(false)} onCreated={() => { setEditing(false); onSaved() }} />
-      : <div className="task-create-actions"><button onClick={() => setEditing(true)}>Edit task</button><button onClick={() => setDeleting(true)}>Delete task</button></div>)}
+      : <div className="task-create-actions"><button className="project-primary" onClick={() => setEditing(true)}>Edit task</button><button className="project-danger" onClick={() => setDeleting(true)}>Delete task</button></div>)}
     {!editing && canChangeStatus && <TaskStatusControl client={client} projectId={projectId} task={task} onSaved={onSaved} />}
     {deleting && <div role="group" aria-label="Confirm task deletion">
       <p>Delete “{task.title}”? This permanently removes the task.</p>
-      <button disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Confirm delete'}</button>
+      <button className="project-danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Confirm delete'}</button>
       <button disabled={busy} onClick={() => setDeleting(false)}>Cancel</button>
     </div>}
   </section>

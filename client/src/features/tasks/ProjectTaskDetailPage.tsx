@@ -49,7 +49,7 @@ export function ProjectTaskDetailPage({ authenticatedClient, onSignOut }: Projec
   }
 
   return (
-    <main className="project-tasks-page">
+    <section className="project-tasks-page">
       <div className="project-tasks-content">
         <header className="project-tasks-header project-tasks-header--with-actions">
           <div>
@@ -60,6 +60,6 @@ export function ProjectTaskDetailPage({ authenticatedClient, onSignOut }: Projec
         </header>
         <div className="project-tasks-panel">{contents}</div>
       </div>
-    </main>
+    </section>
   )
 }

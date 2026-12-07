@@ -39,16 +39,17 @@ function ProjectTasksContent({ client, projectId }: { client: AxiosInstance; pro
   const options = outcome && 'data' in outcome ? outcome.data : null
   return <>
     <TaskFilters />
-    <button type="button" aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Show table' : 'Show Kanban'}</button>
+    <div className="task-create-actions task-list-actions">
+      <button type="button" aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Show table' : 'Show Kanban'}</button>
+      {options?.canCreate && !creating && <button className="project-primary" type="button" onClick={() => { setCreated(null); setCreating(true) }}>Create task</button>}
+    </div>
     {outcome && 'errorStatus' in outcome && <div>
       <p role="alert">Task creation permissions could not be loaded.</p>
       <button type="button" onClick={retry}>Retry permissions</button>
     </div>}
-    {options?.canCreate && (creating
-      ? <CreateTaskForm client={client} projectId={projectId} options={options}
+    {options?.canCreate && creating && <CreateTaskForm client={client} projectId={projectId} options={options}
           onCancel={() => setCreating(false)}
-          onCreated={(task) => { setCreated(task); setCreating(false); setRevision((value) => value + 1) }} />
-      : <button type="button" onClick={() => { setCreated(null); setCreating(true) }}>Create task</button>)}
+          onCreated={(task) => { setCreated(task); setCreating(false); setRevision((value) => value + 1) }} />}
     {created && <p role="status">Task “{created.title}” created.</p>}
     <ProjectTaskResults key={revision} client={client} projectId={projectId} board={board} canManage={options?.canCreate ?? false} />
   </>
@@ -71,7 +72,7 @@ export function ProjectTaskListPage({ authenticatedClient, onSignOut }: ProjectT
   }
 
   return (
-    <main className="project-tasks-page">
+    <section className="project-tasks-page" aria-labelledby="project-tasks-heading">
       <div className="project-tasks-content">
         <header className="project-tasks-header project-tasks-header--with-actions">
           <div>
@@ -82,6 +83,6 @@ export function ProjectTaskListPage({ authenticatedClient, onSignOut }: ProjectT
         </header>
         <div className="project-tasks-panel">{contents}</div>
       </div>
-    </main>
+    </section>
   )
 }

@@ -1,5 +1,12 @@
 # Member 3 test plan
 
+## Shared frontend layout verification on 2026-12-07
+
+- Client typecheck, lint and production build passed. Strict TypeScript checking of the browser test passed.
+- Chrome passed the combined project/member/task flow while asserting that task screens use AccountLayout and contain one main landmark. Desktop and full-height mobile screenshots were inspected.
+- The 375px test opened Menu, navigated to Account and then My Tasks, returned to task details and Kanban, and confirmed no horizontal page overflow. The same sidebar/header layout is used by projects and dashboards.
+- The browser harness selects a free Vite port and permits its isolated process alongside an existing developer Vite process. The test backend uses disposable PostgreSQL. The suite passed 34 HTTP checks, three real membership-removal overlaps and the original Member 2 integration test.
+
 ## Three-member integration verification on 2026-12-07
 
 - `npm.cmd run test:integration` builds the combined Express application, starts disposable PostgreSQL, and tests project creation, membership addition/removal, task writes and dashboard reads through the mounted APIs.

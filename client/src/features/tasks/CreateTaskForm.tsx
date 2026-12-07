@@ -76,7 +76,7 @@ export function CreateTaskForm({ client, projectId, options, onCreated, onCancel
         </select>
         {error && <p role="alert">{error}</p>}
         <div className="task-create-actions">
-          <button type="submit">{saving ? 'Saving…' : task ? 'Save changes' : 'Create task'}</button>
+          <button className="project-primary" type="submit">{saving ? 'Saving…' : task ? 'Save changes' : 'Create task'}</button>
           <button type="button" onClick={onCancel}>Cancel</button>
         </div>
       </fieldset>

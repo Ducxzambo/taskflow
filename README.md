@@ -56,7 +56,7 @@ npm.cmd run test:integration
 
 `test:db` uses an isolated PostgreSQL cluster in standalone mode. `test:http` starts its own isolated cluster on a free loopback port and runs the original Member 2 integration suite against a second isolated database. `test:integration` builds the server first and runs that combined suite. Both retain test files under ignored `server/work`. Set `POSTGRES_BIN` if PostgreSQL executables are outside `C:/Program Files/PostgreSQL/19/bin`.
 
-To include the browser smoke test, install Chrome locally and run the following. Set `CHROME_BIN` for a custom executable path. The browser test uses port 5197 for its Vite instance.
+To include the browser smoke test, install Chrome locally and run the following. Set `CHROME_BIN` for a custom executable path. The browser test chooses a free loopback port for its isolated Vite instance and can run alongside an existing development server.
 
 ```powershell
 $env:TASKFLOW_BROWSER_TEST = '1'
