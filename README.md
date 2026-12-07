@@ -67,6 +67,8 @@ The scripts use disposable fixtures and stop their database process on completio
 
 ## Delivery and review
 
+Create local sample accounts, six projects and 24 tasks with `npm.cmd run db:seed`. The generated demo password is stored in ignored `server/.env.demo.local`. The [demo data checklist](docs/member-3/DEMO_DATA.md) lists accounts, roles and manual checks for all three members' implemented functions.
+
 - [Task API](docs/member-3/API_CONTRACT.md)
 - [Test evidence](docs/member-3/TEST_PLAN.md)
 - [Progress and pending work](docs/member-3/PROGRESS.md)

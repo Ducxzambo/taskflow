@@ -1,5 +1,12 @@
 # Member 3 test plan
 
+## Demo seed verification on 2026-12-07
+
+- The application database had all four migrations and contained one user, one project, one membership and no tasks before seeding.
+- `npm.cmd run db:seed` created eight accounts, six projects, thirteen memberships and 24 tasks. A second run reported zero created records. Existing data was preserved.
+- Twenty-three HTTP checks against a temporary Express listener backed by the application database passed. Coverage included seven active demo logins, rejection of the locked demo login, project isolation, admin access, exclusion of locked assignees, empty/completed projects and the initial dashboard/My Tasks counts documented in DEMO_DATA.md. No demo credential or token values were printed.
+- Strict TypeScript checking of `server/scripts/seedDemo.ts` passed. Credentials and the record manifest are ignored by Git.
+
 ## Shared frontend layout verification on 2026-12-07
 
 - Client typecheck, lint and production build passed. Strict TypeScript checking of the browser test passed.

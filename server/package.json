@@ -14,6 +14,7 @@
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
+    "db:seed": "node --import tsx scripts/seedDemo.ts",
     "test:tv2": "node --test test/tv2.integration.mjs"
   },
   "keywords": [],

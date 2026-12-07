@@ -1,5 +1,13 @@
 # Member 3 progress
 
+## Local demo dataset on 2026-12-07
+
+The requester authorized sample data for functional checks. The local database was reachable and all four migrations were applied. Seeding added eight accounts, six projects, thirteen memberships and 24 tasks alongside one existing account and project. Running the seed again created zero additional records.
+
+The seed uses a generated password saved to ignored `server/.env.demo.local`, hashes credentials with bcrypt, and preserves existing records and edits. A local manifest tracks IDs. The data covers both admin accounts, two independent project owners, single/shared project members, an outsider and a locked account, plus all task statuses, priorities and deadline categories. DEMO_DATA.md records the manual check matrix.
+
+Twenty-three read-only HTTP checks passed against the seeded application database, including all seven active demo logins, locked-account rejection, admin access, cross-project isolation, My Tasks counts and dashboard totals. Strict TypeScript checking of the seed script passed.
+
 ## Shared frontend layout on 2026-12-07
 
 The requester reported inconsistent frontend layouts. Project, dashboard and task screens now reuse Member 1's AccountLayout through a shared WorkspaceShell, including the sidebar, breadcrumbs, avatar and sign-out. Task forms, actions and surfaces use the existing workspace colors and controls. The legacy `/tasks` entry redirects to the project list. A mobile Menu disclosure exposes the same navigation for users and admins.
