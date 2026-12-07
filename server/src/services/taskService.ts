@@ -52,9 +52,12 @@ export async function taskCreationOptions(projectId: number, userId: number) {
 
 export async function createProjectTask(projectId: number, userId: number, input: CreateTaskInput) {
   return prisma.$transaction(async (transaction) => {
-    // Member 2 clears assignments before deleting membership in one transaction.
-    // Serialize with that task update so removal also sees a task created here.
-    if (input.assigneeId != null) {
+    // Take the task table lock before the project row in both creation paths.
+    // Unassigned creation takes the same lock PostgreSQL would take on insert.
+    if (input.assigneeId == null) {
+      await transaction.$executeRaw`LOCK TABLE "tasks" IN ROW EXCLUSIVE MODE`;
+    } else {
+      // Serialize assignee validation with the task update in membership removal.
       await transaction.$executeRaw`LOCK TABLE "tasks" IN SHARE ROW EXCLUSIVE MODE`;
     }
     // Keep project deletion and ownership changes outside the creation window.

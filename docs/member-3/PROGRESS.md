@@ -2,10 +2,10 @@
 
 ## Current checkpoint
 
-- Current task: `M3-03` — Task Creation (`IN_REVIEW` pending live HTTP and browser verification).
-- Latest review: The requester approved the M3-01 task list and the [M3-02 scope](API_CONTRACT.md#m3-02-project-task-details) on 2026-12-04.
-- Last completed task: `M3-01` — Project Task List API and read-only page.
-- Task details are reachable from the task list and directly at `/projects/:projectId/tasks/:taskId` when the application receives an authenticated client.
+- Current task: `M3-03` — Task Creation (`IN_REVIEW`).
+- Latest review: The requester approved M3-02 and continuation of [M3-03](API_CONTRACT.md#m3-03-creation-contract) on 2026-12-07.
+- Last completed task: `M3-02` — Project Task Details.
+- Task details are reachable from the task list or directly at `/projects/:projectId/tasks/:taskId` after signing in through the shared session provider.
 - Completed checkpoints: Phase 0 repository audit and Phase 1 persistent context.
 - Phase 1 deliverables: root `AGENTS.md` and the seven Member 3 context documents.
 - Checkpoint updates: `TASKS.md` and `PROGRESS.md` record the approval and the next task's status.
@@ -26,9 +26,9 @@ Earlier browser checks with intercepted API responses covered the read-only task
 
 The 2026-12-07 M3-02 verification passed client and server typechecks and builds, scoped TypeScript lint, and 14 HTTP checks against PostgreSQL 19. See the [test plan](TEST_PLAN.md#actual-verification-evidence).
 
-## Integration and next review
+## Integration prerequisites at M3-02 review
 
-The local `origin/develop` ref contains Member 1's authentication and administration. The task branch currently exposes the existing `App.authenticatedClient` prop. Integration needs to mount the task routes alongside the existing Express routers and connect the task pages to Member 1's `requestWithSession` interface. The full browser sign-in flow using the shared provider still needs verification.
+At M3-02 review, the task branch exposed `App.authenticatedClient`. The next slice needed to mount the task routes alongside Member 1's Express routers and connect the task pages to `requestWithSession`.
 
 M3-03 requires review of the create contract and Member 2's shared Task schema. The current integration baseline lacks `description` and `assigneeId`. The draft specification and the candidate project branches provide inputs for review under [D-01 through D-06](DECISIONS.md#pending-approval).
 
@@ -61,3 +61,9 @@ The shared schema and the two existing migrations were imported from cached Memb
 The root npm test, npm run lint, npm run typecheck and npm run build commands pass. npm run test:db passes against PostgreSQL 19 standalone mode, with legacy fixtures inserted before the membership migration. Checks cover preserved tasks and memberships, owner membership backfill, assignee foreign keys, task description preservation, sequential membership-removal assignment clearing and project cascade isolation. This does not verify concurrent transactions.
 
 A read-only connection probe loaded the application database configuration without displaying its contents and failed with a connection initialization error. A filesystem probe opened the original Git index for writing without changing its contents and was denied. No application migration or original-checkout update was possible. These are execution-environment restrictions, separate from the database-owner authorization already received. Live HTTP, Prisma-backed persistence and browser verification remain pending.
+
+## M3-03 integration verification on 2026-12-07
+
+The development server proxies `/api` so the shared authentication and task pages can reach Express. Both task creation paths acquire locks in the same order to avoid a lock cycle between assigned and unassigned creation.
+
+Test, migration checks, lint, typecheck, build, Prisma generation and schema validation passed. Twenty-four HTTP checks and a Chrome smoke test passed against an isolated PostgreSQL 19 database. The [test plan](TEST_PLAN.md#live-m3-03-verification-on-2026-12-07) records the verified behavior. The application database was not changed. Concurrent membership removal remains an integration review item. M3-03 remains `IN_REVIEW`.
