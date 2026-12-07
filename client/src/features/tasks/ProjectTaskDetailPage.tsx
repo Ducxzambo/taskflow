@@ -20,6 +20,7 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
   return (
     <article className="project-task-detail" aria-labelledby="task-title">
       <h2 id="task-title">{task.title}</h2>
+      {task.description && <p className="project-task-description">{task.description}</p>}
       <dl className="project-task-detail__fields">
         <div><dt>Priority</dt><dd><TaskPriority priority={task.priority} /></dd></div>
         <div><dt>Status</dt><dd><TaskStatus status={task.status} /></dd></div>

@@ -38,6 +38,7 @@ model User {
   status        UserStatus      @default(ACTIVE)
   ownedProjects Project[]
   memberships   ProjectMember[]
+  assignedTasks Task[]          @relation("TaskAssignee")
 
   @@map("users")
 }
@@ -67,6 +68,9 @@ model ProjectMember {
 model Task {
   id        Int        @id @default(autoincrement())
   title     String
+  description String?
+  assigneeId Int?
+  assignee User? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   status    TaskStatus
   priority  Priority
   deadline  DateTime?
@@ -74,5 +78,6 @@ model Task {
   project   Project    @relation(fields: [projectId], references: [id])
 
   @@index([projectId, id])
+  @@index([assigneeId])
   @@map("tasks")
 }

@@ -242,3 +242,11 @@
     padding-inline: 12px;
   }
 }
+.task-create { padding: 1rem; }
+.task-create fieldset { display: grid; gap: .65rem; border: 0; padding: 0; min-width: 0; }
+.task-create input, .task-create textarea, .task-create select {
+  box-sizing: border-box; width: 100%; padding: .65rem; font: inherit;
+  color: #202534; background: #fff; border: 1px solid #b5becb; border-radius: 6px;
+}
+.task-create-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.project-task-description { white-space: pre-wrap; overflow-wrap: anywhere; }

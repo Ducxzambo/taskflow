@@ -83,3 +83,16 @@ The read-only page is available at `/projects/:projectId/tasks`. Pass the sessio
 - The endpoint authenticates first, validates both IDs as positive integers in the Prisma `Int` range, and fetches the task using its ID, project ID and the caller's owner or membership relationship in the same query.
 - Invalid IDs return `400`. Missing or invalid authentication returns `401`. A missing task, mismatched project/task pair or inaccessible project returns the same `404` with `Task not found`.
 - Each task title links to `/projects/:projectId/tasks/:taskId`. The detail route uses the same authenticated Axios client as the list and links back to the project's task list.
+
+## M3-03 creation contract
+
+The requester approved continuation on 2026-12-07. Implementation is ready for integration review in the Codex checkout.
+
+- GET /api/projects/{projectId}/tasks/options authenticates and validates the project ID. Accessible projects return canCreate and assignees. Members receive canCreate=false and an empty array. Owners receive active eligible users with id and fullName. Owners are eligible without a duplicate membership record.
+- POST /api/projects/{projectId}/tasks authenticates before bounded JSON parsing. Only owners can create. A missing or inaccessible project returns 404. A member write returns 403. Invalid route IDs, unknown body fields and invalid task data return 400.
+- The body requires a trimmed title of 1–150 characters and priority LOW, MEDIUM or HIGH. Description is optional or null, with a 2,000-character limit. Deadline accepts an ISO 8601 timestamp with timezone or null. Past deadlines are allowed. Assignee ID accepts a positive Prisma Int or null and is revalidated as an active owner or current member. Status and project ID cannot be supplied in the body.
+- Creation persists TODO and returns 201, a Location header and task detail. The detail projection adds description and assigneeId. List projections retain their existing fields.
+- Optional fields default to null. The form initially selects MEDIUM priority. Browser datetime-local input is converted to UTC before submission.
+- Schema additions are nullable Task.description and Task.assigneeId with the named TaskAssignee relation and index. The additive task-creation.sql proposal supports the mapped read schema and Member 2's existing nullable assignee column. Member 2 must coordinate it into the shared migration history.
+- Assigned creation locks the task table while validating and inserting, then locks the project row. This coordinates with Member 2's transaction that clears assignments before deleting membership. The table lock serializes assigned creation with task writes across projects. PostgreSQL concurrency testing and a narrower shared locking protocol remain integration review items.
+- The UI loads permissions, offers creation to owners, retains input on errors, disables repeated submission while saving, and reloads the list after confirmed success. An ambiguous network outcome asks the user to inspect the list before retrying.

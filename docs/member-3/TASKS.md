@@ -10,8 +10,8 @@ Statuses are `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `BLOCKED` and `DONE`. `BLOCKED`
 | --- | --- | --- | --- | --- |
 | M3-00 | P0 | DONE | Approved Phase 0 audit | Repository instructions and seven Member 3 documents reflect the baseline, link to each other and record open decisions and verification evidence. |
 | M3-01 | P0 | DONE | M3-00, DEP-01, DEP-02, DEP-03, DEP-05 | Project task list API and page show only accessible project tasks, handle loading/empty/error states and deny cross-project reads. |
-| M3-02 | P0 | IN_REVIEW | M3-01 | Task detail API and page open a task from the list. Missing or mismatched project/task IDs follow the agreed error contract and disclose no task contents. |
-| M3-03 | P0 | TODO | M3-01, DEP-02, DEP-03 | Create API and form persist valid data under the selected project. Invalid input and unauthorized requests cause no write. Initial field defaults follow the approved spec. |
+| M3-02 | P0 | DONE | M3-01 | Task detail API and page open a task from the list. Missing or mismatched project/task IDs follow the agreed error contract and disclose no task contents. |
+| M3-03 | P0 | IN_REVIEW | M3-01, DEP-02, DEP-03 | Create API and form persist valid data under the selected project. Invalid input and unauthorized requests cause no write. Initial field defaults follow the approved spec. |
 | M3-04 | P0 | TODO | M3-02, M3-03 | Edit API and form update approved editable fields. Invalid and unauthorized edits leave stored fields unchanged. |
 | M3-05 | P0 | TODO | M3-02, M3-03 | Delete API and UI use the approved deletion semantics. The UI reflects a successful deletion and a denied request leaves the task intact. |
 | M3-06 | P0 | TODO | M3-04, DEP-03 | Assignment API and control accept eligible assignees. Ineligible and out-of-project assignees are rejected server-side. |

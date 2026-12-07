@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AccountPage } from './features/auth/AccountPage'
 import { AdminUsersPage } from './features/admin/AdminUsersPage'
 import { AdminProjectsPage } from './features/admin/AdminProjectsPage'
@@ -9,16 +9,24 @@ import { AuthProvider } from './features/auth/AuthProvider'
 import { RequireAdmin } from './features/auth/RequireAdmin'
 import { useAuth } from './features/auth/authContext'
 import { TaskWorkspace } from './features/tasks/TaskWorkspace'
+import { taskReturnPath } from './features/tasks/projectTasksApi'
 import './features/auth/auth.css'
 
 function ProtectedRoutes() {
   const { session } = useAuth()
-  return session.status === 'signedIn' ? <Outlet /> : <Navigate to="/login" replace />
+  const location = useLocation()
+  return session.status === 'signedIn' ? <Outlet /> : <Navigate to="/login" state={{ returnTo: location.pathname }} replace />
 }
 
 function GuestRoutes() {
   const { session } = useAuth()
-  return session.status === 'signedIn' ? <Navigate to="/account" replace /> : <Outlet />
+  const { state } = useLocation()
+  return session.status === 'signedIn' ? <Navigate to={taskReturnPath(state?.returnTo)} replace /> : <Outlet />
+}
+
+function LoginRoute() {
+  const { state } = useLocation()
+  return <AuthPage key="login" mode="login" returnTo={taskReturnPath(state?.returnTo)} />
 }
 
 function AuthenticationRoutes() {
@@ -45,7 +53,7 @@ function AuthenticationRoutes() {
   return (
     <Routes>
       <Route element={<GuestRoutes />}>
-        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/login" element={<LoginRoute />} />
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />
       </Route>
       <Route element={<ProtectedRoutes />}>

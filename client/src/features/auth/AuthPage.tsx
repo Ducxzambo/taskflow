@@ -81,7 +81,7 @@ function validate(fields: Fields, isRegister: boolean) {
   return errors
 }
 
-export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
+export function AuthPage({ mode, returnTo = '/account' }: { mode: 'login' | 'register'; returnTo?: string }) {
   const isRegister = mode === 'register'
   const { state } = useLocation()
   const registeredEmail = !isRegister && typeof state?.registeredEmail === 'string' ? state.registeredEmail : ''
@@ -124,7 +124,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         navigate('/login', { replace: true, state: { registeredEmail: email } })
       } else {
         await signIn({ email, password: fields.password })
-        navigate('/account', { replace: true })
+        navigate(returnTo, { replace: true })
       }
     } catch (error) {
       setFeedback({ kind: 'error', message: authErrorMessage(error, mode) })

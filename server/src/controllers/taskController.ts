@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
-import { findProjectTask, findProjectTasks } from "../services/taskService.js";
-import { taskDetailParams, taskProjectParams } from "../validators/taskValidator.js";
+import { createProjectTask, findProjectTask, findProjectTasks, taskCreationOptions } from "../services/taskService.js";
+import { createTaskBody, taskDetailParams, taskProjectParams } from "../validators/taskValidator.js";
 
 export const listProjectTasks: RequestHandler = async (request, response) => {
   const userId = request.auth?.userId;
@@ -46,4 +46,48 @@ export const getProjectTask: RequestHandler = async (request, response) => {
   }
 
   response.json({ success: true, data: task });
+};
+
+export const getTaskCreationOptions: RequestHandler = async (request, response) => {
+  const userId = request.auth?.userId;
+  if (userId === undefined) throw new Error("Task creation requires authentication middleware");
+  response.set("Cache-Control", "private, no-store");
+  const params = taskProjectParams.safeParse(request.params);
+  if (!params.success) {
+    response.status(400).json({ success: false, message: "Invalid project ID" });
+    return;
+  }
+  const options = await taskCreationOptions(params.data.projectId, userId);
+  if (!options) {
+    response.status(404).json({ success: false, message: "Project not found" });
+    return;
+  }
+  response.json({ success: true, data: options });
+};
+
+export const postProjectTask: RequestHandler = async (request, response) => {
+  const userId = request.auth?.userId;
+  if (userId === undefined) throw new Error("Task creation requires authentication middleware");
+  response.set("Cache-Control", "private, no-store");
+  const params = taskProjectParams.safeParse(request.params);
+  const body = createTaskBody.safeParse(request.body);
+  if (!params.success || !body.success) {
+    response.status(400).json({ success: false, message: "Invalid task data" });
+    return;
+  }
+  const result = await createProjectTask(params.data.projectId, userId, body.data);
+  switch (result.kind) {
+    case "missing":
+      response.status(404).json({ success: false, message: "Project not found" });
+      return;
+    case "forbidden":
+      response.status(403).json({ success: false, message: "Only the project owner can create tasks" });
+      return;
+    case "invalidAssignee":
+      response.status(400).json({ success: false, message: "Assignee must be an active project participant" });
+      return;
+    case "created":
+      response.location(`/api/projects/${params.data.projectId}/tasks/${result.task.id}`);
+      response.status(201).json({ success: true, data: result.task });
+  }
 };

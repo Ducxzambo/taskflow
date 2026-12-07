@@ -1,8 +1,26 @@
-import { Router } from "express";
-import { getProjectTask, listProjectTasks } from "../controllers/taskController.js";
+import { json, Router, type ErrorRequestHandler } from "express";
+import { getProjectTask, listProjectTasks, getTaskCreationOptions, postProjectTask } from "../controllers/taskController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 
 export const taskRoutes = Router();
 
 taskRoutes.get("/projects/:projectId/tasks", authenticate, listProjectTasks);
+taskRoutes.get("/projects/:projectId/tasks/options", authenticate, getTaskCreationOptions);
 taskRoutes.get("/projects/:projectId/tasks/:taskId", authenticate, getProjectTask);
+
+const taskJsonError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+  if (typeof error === "object" && error !== null && "type" in error) {
+    const statuses: Record<string, number> = {
+      "entity.parse.failed": 400, "entity.too.large": 413,
+      "charset.unsupported": 415, "encoding.unsupported": 415,
+    };
+    const status = statuses[String(error.type)];
+    if (status) {
+      response.status(status).json({ success: false, message: "Invalid task request body" });
+      return;
+    }
+  }
+  next(error);
+};
+
+taskRoutes.post("/projects/:projectId/tasks", authenticate, json({ limit: "16kb" }), taskJsonError, postProjectTask);

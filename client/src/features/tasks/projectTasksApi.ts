@@ -6,10 +6,25 @@ export type ProjectTask = {
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
   status: 'TODO' | 'IN_PROGRESS' | 'DONE'
   deadline: string | null
+  description?: string | null
+  assigneeId?: number | null
+}
+
+export type TaskCreationOptions = {
+  canCreate: boolean
+  assignees: { id: number; fullName: string }[]
 }
 
 export function isTaskRouteId(value: string | undefined): value is string {
   return value !== undefined && /^[1-9][0-9]*$/.test(value) && Number(value) <= 2_147_483_647
+}
+
+export function taskReturnPath(value: unknown): string {
+  if (value === '/tasks') return value
+  if (typeof value !== 'string') return '/account'
+  const match = /^\/projects\/([1-9][0-9]*)\/tasks(?:\/([1-9][0-9]*))?$/.exec(value)
+  return match && isTaskRouteId(match[1]) && (match[2] === undefined || isTaskRouteId(match[2]))
+    ? value : '/account'
 }
 
 export function projectTasksPath(projectId: string, taskId?: string | number): string {

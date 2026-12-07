@@ -48,3 +48,12 @@ Use fixtures for two projects and the roles defined by the approved permission m
 | M3-02 HTTP verification on 2026-12-07 | Prisma validation and 14 requests to the compiled application against isolated PostgreSQL 19. | Passed for owner and member reads, the response projection, ISO and null deadlines, sorted list regression, concealed `404` cases, invalid IDs, authentication before validation, locked users, and revoked membership. The task row count stayed unchanged. |
 
 For future runs record the task ID, branch or commit, date, command, outcome and actionable failure or blocker.
+
+## M3-03 evidence on 2026-12-07
+
+- Server npm test passes 9 tests covering payload limits, unknown fields, title normalization, timezone conversion, TODO and null defaults, denied writes, active-assignee selection, controller status mapping, Location, and propagated persistence failure. Database calls use fixtures. These checks do not establish PostgreSQL transaction behavior.
+- Both packages pass npm run typecheck and npm run build. Prisma generate and Prisma validate pass.
+- Strict test typecheck passes with tsc --noEmit --strict --skipLibCheck --esModuleInterop --target ES2022 --module NodeNext test/taskCreation.test.ts src/middlewares/authMiddleware.ts.
+- Scoped ESLint with TypeScript and React Hooks rules passes on the changed client and server task modules. The server has no lint script. The client repository lint configuration still targets JS/JSX and requires special handling for its TypeScript configuration on this machine.
+- task-creation.sql executes in PostgreSQL 19 standalone mode against the existing disposable cluster. Shared migrations and the application database were not modified.
+- Starting the disposable PostgreSQL server succeeds, but psql loopback access fails with permission error 10013. Live HTTP and Prisma persistence checks remain pending. Browser interaction and concurrent membership removal require verification before DONE.
