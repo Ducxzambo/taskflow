@@ -17,6 +17,12 @@ enum UserStatus {
   LOCKED
 }
 
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -38,41 +44,52 @@ model User {
   status        UserStatus      @default(ACTIVE)
   ownedProjects Project[]
   memberships   ProjectMember[]
+  assignedTasks Task[]          @relation("TaskAssignee")
 
   @@map("users")
 }
 
 model Project {
-  id      Int             @id @default(autoincrement())
-  name    String
-  ownerId Int
-  owner   User            @relation(fields: [ownerId], references: [id])
-  members ProjectMember[]
-  tasks   Task[]
+  id          Int             @id @default(autoincrement())
+  name        String
+  description String?
+  status      ProjectStatus   @default(ACTIVE)
+  ownerId     Int
+  owner       User            @relation(fields: [ownerId], references: [id])
+  members     ProjectMember[]
+  tasks       Task[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now()) @updatedAt
 
+  @@index([ownerId])
   @@map("projects")
 }
 
 model ProjectMember {
-  id        Int     @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   projectId Int
   userId    Int
-  project   Project @relation(fields: [projectId], references: [id])
-  user      User    @relation(fields: [userId], references: [id])
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+  joinedAt  DateTime @default(now())
 
   @@unique([projectId, userId])
+  @@index([userId])
   @@map("project_members")
 }
 
 model Task {
-  id        Int        @id @default(autoincrement())
-  title     String
-  status    TaskStatus
-  priority  Priority
-  deadline  DateTime?
-  projectId Int
-  project   Project    @relation(fields: [projectId], references: [id])
+  id         Int        @id @default(autoincrement())
+  title      String
+  status     TaskStatus
+  priority   Priority
+  deadline   DateTime?
+  projectId  Int
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assigneeId Int?
+  assignee   User?      @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
   @@index([projectId, id])
+  @@index([assigneeId])
   @@map("tasks")
 }

@@ -16,7 +16,7 @@
 
 | ID | Decision needed | Why it matters | Owner or reviewer |
 | --- | --- | --- | --- |
-| D2-08 | Replace the temporary `x-user-id` adapter with the exact JWT request context from Member 1. | Prevents an authentication mismatch during integration. | Member 1 and Member 2 |
+| D2-08 | Review the implementation that reuses TV1's browser session and `request.auth.userId` on `feature/tv2-integration`. | Integrates the modules without a separate caller identity or credential flow. | Member 1 and Member 2 |
 | D2-09 | Confirm the shared response envelope and error status mapping, including `403` versus concealed `404`. | All client pages and Member 3 task routes must handle errors consistently. | Member 1, Member 2 and Member 3 |
 | D2-10 | Confirm whether system Admins can oversee projects without a project relationship. | The specification separates system Admin from project Owner/Member permissions. | Member 1 and the team |
 | D2-11 | Confirm whether project list pagination is needed for the first release. | The current proposal returns the full accessible list. | Member 2 and the team |
