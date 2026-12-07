@@ -1,5 +1,9 @@
 # Member 2 database schema
 
+## Task timestamp handoff on 2026-12-07
+
+The requester authorized completion of the remaining task functions. Migration `20261207000100_task_created_at` adds nullable `Task.createdAt` and a database default for new rows. Legacy task creation dates remain null. Task APIs treat this field as server-managed and use it for date sorting. The migration was verified on disposable PostgreSQL and awaits application database deployment.
+
 ## Purpose
 
 This document records the database structures owned or coordinated by Member 2. The Prisma schema is the executable source; this file explains the relationships and constraints that other members depend on.

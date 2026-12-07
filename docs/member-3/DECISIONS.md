@@ -1,5 +1,11 @@
 # Member 3 decisions
 
+## Combined delivery authorization on 2026-12-07
+
+The requester authorized all Member 3 work before combined review and retained local commit authorization. The functional specification governs owner writes, assigned-member status changes and unrestricted transitions among the three statuses. Existing nullable deadlines and past-date acceptance are retained.
+
+Creation-date sorting adds a nullable timestamp. New records receive the database time. Legacy rows retain null because their original creation dates are unknown. Task writes use task and membership locks with transaction retries to maintain assignment eligibility. The throughput cost remains for review. The requester confirmed that the team has not started the shared AI provider, so M3-16 through M3-19 remain blocked under DEP-04.
+
 ## Approved checkpoints
 
 | Decision | Reason and trade-off | Impact |

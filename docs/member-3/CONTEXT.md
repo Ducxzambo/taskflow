@@ -1,5 +1,9 @@
 # Member 3 context
 
+## Current implementation on 2026-12-07
+
+Core Task Management, My Tasks, Kanban and reusable task forms/status controls are implemented for combined review. The root README contains setup and check commands. API_CONTRACT.md records the current routes. The requester confirmed that the team has not started the shared AI provider, so four AI features await DEP-04. Baseline findings below describe the earlier audit.
+
 ## Repository baseline
 
 The approved Phase 0 audit examined `main` at `90eaac0`. The locally cached `origin/develop` at `02aec65` had the same file tree. This baseline covers those local refs.

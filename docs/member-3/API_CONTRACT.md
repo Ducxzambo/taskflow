@@ -1,5 +1,18 @@
 # Task API contract
 
+## Combined delivery contract on 2026-12-07
+
+The requester authorized all remaining core Member 3 functions for combined review. The endpoints in this section are implemented and supersede their earlier proposed rows.
+
+- `PATCH /api/projects/{projectId}/tasks/{taskId}` accepts a nonempty strict subset of `title`, `description`, `priority`, `deadline`, `assigneeId`, and `status`. Creation validation applies to shared fields. Status accepts `TODO`, `IN_PROGRESS`, or `DONE`, with transitions between all three allowed. Nullable fields accept null to clear. Owners may edit all fields. An assigned current member may send only `status`. Success returns `200` with task details.
+- `DELETE /api/projects/{projectId}/tasks/{taskId}` is owner-only and permanently removes the task with `204`. The UI asks for confirmation. Repeating deletion returns `404`.
+- Missing, inaccessible or mismatched project/task pairs return `404`. Insufficient write rights for an accessible task return `403`. Invalid path, query or payload returns `400`. Authentication runs before parsing. Assignments require an active project participant, revalidated within the write transaction.
+- `GET /api/projects/{projectId}/tasks` supports optional `search` (case-insensitive title substring, maximum 150 characters), `status`, `priority`, `assigneeId` (positive integer or `unassigned`), `sort` (`id`, `deadline`, `createdAt`), and `direction` (`asc`, `desc`). Unknown or repeated query parameters are rejected. Filters combine with AND. Defaults preserve ID ascending order. Date sorts put null last and use ID ascending to break ties. List items additionally expose nullable `assigneeId` to guide status controls.
+- `GET /api/tasks/me` accepts the same queries and intersects them with the caller's assignment and current project access. Items additionally include `projectId` and `project.name`. Membership revocation removes the project from this result.
+- `createdAt` is nullable for legacy rows and defaults to the database time for new rows. It is never writable through this API. Lists remain unpaginated and large project behavior is a scaling review item.
+- Kanban reuses the list query and PATCH endpoint. Authorized status controls support keyboard interaction. Failed saves preserve the displayed server value.
+- All task routes use `Cache-Control: private, no-store`. AI endpoints await the shared provider under DEP-04. The requester confirmed that the team has not started that dependency.
+
 ## Status
 
 The requester approved the M3-01 task list and M3-02 detail. The M3-03 creation contract is implemented for review. The later endpoints remain proposals under [D-06](DECISIONS.md#pending-approval).

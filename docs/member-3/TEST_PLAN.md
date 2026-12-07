@@ -1,5 +1,14 @@
 # Member 3 test plan
 
+## Combined task verification on 2026-12-07
+
+- `npm.cmd test` passed nine validator/service/controller regression tests. Client lint, both package typechecks and production builds passed. Strict TypeScript checks of the HTTP and browser scripts passed.
+- `npm.cmd run test:db` passed the legacy fixture checks including the new nullable creation-date migration.
+- `npm.cmd run test:http` passed 26 HTTP assertions against isolated PostgreSQL. Coverage includes real login, assigned-member status updates, owner edits, rejected mixed-field member edits, unknown fields, out-of-project assignment, malformed dates, search/filter/sort, My Tasks, membership revocation, null clearing and permanent deletion.
+- Three concurrent assignment and membership-removal overlaps ended without a retained assignment to a removed member. Write transactions retry recognized PostgreSQL deadlocks and serialization failures.
+- `$env:TASKFLOW_BROWSER_TEST = '1'; npm.cmd run test:http` passed in Chrome headless. The flow created and edited a task, changed status and assignee, found it in My Tasks, filtered by title, switched to Kanban at 375px without horizontal page overflow, canceled deletion and then confirmed deletion.
+- Shared AI provider calls and application database deployment remain pending. Isolated database servers are stopped and their files remain under ignored `server/work`.
+
 ## Verification commands
 
 Run the commands from the listed directory once the dependencies and required project files are available.

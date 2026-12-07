@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskFlow — Member 3 demo</title>
+  <style>
+    :root { --ink:#18233a; --accent:#5143b8; --paper:#f5f6fb; --line:#d8deed; }
+    * { box-sizing:border-box; } body { margin:0; font:clamp(18px,2vw,28px)/1.5 system-ui,sans-serif; color:var(--ink); background:var(--paper); }
+    section { min-height:100svh; padding:clamp(32px,7vw,100px); display:flex; flex-direction:column; justify-content:center; border-bottom:1px solid var(--line); scroll-margin-top:0; }
+    h1 { font-size:clamp(48px,7vw,100px); line-height:1.05; margin:0 0 32px; letter-spacing:-.04em; }
+    h2 { font-size:clamp(32px,5vw,64px); line-height:1.12; margin:0 0 30px; } p,li { max-width:1000px; } li { margin-block:12px; }
+    .subtitle { color:var(--accent); font-weight:650; } a { color:var(--accent); } nav { position:fixed; bottom:16px; right:16px; display:flex; gap:8px; }
+    button { font:inherit; padding:8px 18px; border:1px solid var(--accent); border-radius:8px; background:white; color:var(--accent); cursor:pointer; }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:4px; } code { font-size:.85em; }
+    @media print { nav { display:none; } section { min-height:0; height:100vh; break-after:page; } }
+    @media (prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section><p class="subtitle">TaskFlow · Member 3</p><h1>From project tasks<br>to daily execution</h1><p>Task management, assigned work and a shared view of progress.</p><p>React · TypeScript · Express · Prisma · PostgreSQL</p></section>
+    <section><h2>Manage the full task lifecycle</h2><ul><li>Create tasks with priority, description, deadline and an eligible assignee.</li><li>Edit approved fields and move between To do, In progress and Done.</li><li>Search, combine filters and sort by deadline or creation date.</li><li>Confirm deletion before removing a task.</li></ul></section>
+    <section><h2>Permissions follow the project</h2><ul><li>Owners manage tasks in their projects.</li><li>Members read project tasks and update the status of assigned work.</li><li>Every task request authenticates and checks the project relationship on the server.</li><li>Membership removal removes access and clears assignments through the shared membership transaction.</li></ul></section>
+    <section><h2>Demo from the owner's workspace</h2><ol><li>Sign in and open an accessible project through <code>/tasks</code>.</li><li>Create a task and assign it to an active project participant.</li><li>Edit its deadline and priority, then search for the updated title.</li><li>Switch to Kanban and update its status.</li><li>Open My Tasks as the assignee, then demonstrate deletion confirmation as the owner.</li></ol></section>
+    <section><h2>Review with reproducible checks</h2><ul><li>Automated validation and service tests, typecheck, lint and production build.</li><li>PostgreSQL migration checks and HTTP authorization, filtering and persistence checks.</li><li>Chrome smoke test for task editing, assignment, My Tasks, mobile Kanban and deletion.</li><li>AI features await the shared backend provider. Application database deployment requires the team's migration handoff.</li></ul><p><a href="../../README.md">Setup and verification guide</a></p></section>
+  </main>
+  <nav aria-label="Slide navigation"><button type="button" id="previous">Previous</button><button type="button" id="next">Next</button></nav>
+  <script>
+    const slides = [...document.querySelectorAll('section')];
+    function move(direction) {
+      const current = slides.reduce((nearest, slide, index) => Math.abs(slide.getBoundingClientRect().top) < Math.abs(slides[nearest].getBoundingClientRect().top) ? index : nearest, 0);
+      slides[Math.max(0, Math.min(slides.length - 1, current + direction))].scrollIntoView();
+    }
+    document.querySelector('#previous').addEventListener('click', () => move(-1));
+    document.querySelector('#next').addEventListener('click', () => move(1));
+    document.addEventListener('keydown', event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); move(event.key === 'ArrowRight' ? 1 : -1); } });
+  </script>
+</body>
+</html>

@@ -1,8 +1,20 @@
 # Member 3 progress
 
+## Combined delivery on 2026-12-07
+
+The requester authorized completion of all Member 3 functions before a combined review and confirmed that the team has not started the shared AI functionality. M3-03 through M3-15 and M3-20 through M3-21 are `IN_REVIEW`. M3-16 through M3-19 await DEP-04 and remain `BLOCKED`.
+
+The implementation covers owner edits/deletion/assignment, assigned-member status updates, priority/deadline editing, title search, combined filters, date sorting, My Tasks and keyboard-operated Kanban. The creation form is reused for editing and the status control is shared between details and Kanban. The root README and five-slide HTML presentation provide setup, checks and demo steps.
+
+Writes recheck permissions and assignment eligibility inside transactions. Coarse task and membership locks protect data during membership removal and retry recognized deadlocks or serialization failures twice. These locks serialize task writes across projects and remain a throughput limitation for review.
+
+New tasks have a database-generated creation timestamp. The additive migration preserves null for unknown historical creation dates. Null dates sort last and IDs break ties. The migration passed on disposable PostgreSQL. Application database deployment remains pending.
+
+Tests, lint, typecheck and builds passed. The HTTP suite passed 26 assertions plus three assignment/removal overlaps. Chrome passed create/edit/assign/status, My Tasks, title filtering, mobile Kanban and delete confirmation. Earlier checkpoints below retain their original historical results.
+
 ## Current checkpoint
 
-- Current task: `M3-03` — Task Creation (`IN_REVIEW`).
+- Current task: Combined core Task Management delivery (`IN_REVIEW`).
 - Latest review: The requester approved M3-02 and continuation of [M3-03](API_CONTRACT.md#m3-03-creation-contract) on 2026-12-07.
 - Last completed task: `M3-02` — Project Task Details.
 - Task details are reachable from the task list or directly at `/projects/:projectId/tasks/:taskId` after signing in through the shared session provider.
