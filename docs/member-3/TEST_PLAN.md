@@ -1,5 +1,29 @@
 # Member 3 test plan
 
+## Shared frontend layout verification on 2026-12-07
+
+- Client typecheck, lint and production build passed. Strict TypeScript checking of the browser test passed.
+- Chrome passed the combined project/member/task flow while asserting that task screens use AccountLayout and contain one main landmark. Desktop and full-height mobile screenshots were inspected.
+- The 375px test opened Menu, navigated to Account and then My Tasks, returned to task details and Kanban, and confirmed no horizontal page overflow. The same sidebar/header layout is used by projects and dashboards.
+- The browser harness selects a free Vite port and permits its isolated process alongside an existing developer Vite process. The test backend uses disposable PostgreSQL. The suite passed 34 HTTP checks, three real membership-removal overlaps and the original Member 2 integration test.
+
+## Three-member integration verification on 2026-12-07
+
+- `npm.cmd run test:integration` builds the combined Express application, starts disposable PostgreSQL, and tests project creation, membership addition/removal, task writes and dashboard reads through the mounted APIs.
+- Passed 34 HTTP assertions and three assignment/removal overlaps using the real Member 2 member-removal endpoint. The real endpoint exposed a stale Serializable snapshot that the earlier fixture transaction did not reproduce. The fix locks tasks and membership before reads and uses Read Committed with a project row lock.
+- The original `server/test/tv2.integration.mjs` passed against a separate empty disposable database on the combined schema. Its checks include registration/login, project CRUD/filtering, owner/member isolation, membership cleanup, dashboard totals, admin project access/deletion, logout and locked-account rejection.
+- `$env:TASKFLOW_BROWSER_TEST = '1'; npm.cmd run test:integration` passed Chrome for sign-in, project creation, member addition, opening Tasks from the project, task writes, dashboard totals and task links, My Tasks, title filtering, mobile Kanban and confirmed deletion.
+- Unit tests, migration checks, client lint, both package typechecks/builds and strict checking of the integration scripts passed. The application database was not migrated.
+
+## Combined task verification on 2026-12-07
+
+- `npm.cmd test` passed nine validator/service/controller regression tests. Client lint, both package typechecks and production builds passed. Strict TypeScript checks of the HTTP and browser scripts passed.
+- `npm.cmd run test:db` passed the legacy fixture checks including the new nullable creation-date migration.
+- `npm.cmd run test:http` passed 26 HTTP assertions against isolated PostgreSQL. Coverage includes real login, assigned-member status updates, owner edits, rejected mixed-field member edits, unknown fields, out-of-project assignment, malformed dates, search/filter/sort, My Tasks, membership revocation, null clearing and permanent deletion.
+- Three concurrent assignment and membership-removal overlaps ended without a retained assignment to a removed member. Write transactions retry recognized PostgreSQL deadlocks and serialization failures.
+- `$env:TASKFLOW_BROWSER_TEST = '1'; npm.cmd run test:http` passed in Chrome headless. The flow created and edited a task, changed status and assignee, found it in My Tasks, filtered by title, switched to Kanban at 375px without horizontal page overflow, canceled deletion and then confirmed deletion.
+- Shared AI provider calls and application database deployment remain pending. Isolated database servers are stopped and their files remain under ignored `server/work`.
+
 ## Verification commands
 
 Run the commands from the listed directory once the dependencies and required project files are available.
@@ -41,5 +65,40 @@ Use fixtures for two projects and the roles defined by the approved permission m
 | Application QA | Lint, typecheck, build, tests and manual UI | Not run during the read-only audit or documentation authoring. No application result is reported. |
 | M3-01 backend prerequisites | `prisma validate`, `prisma generate`, `npm.cmd run typecheck`, `npm.cmd run build` in `server` | All passed with Prisma 6.19.3 and the locked server dependencies. |
 | M3-01 backend prerequisites | HTTP smoke test against a disposable PostgreSQL 19 instance | Applied the schema to the temporary instance and verified health, valid and rejected JWTs, locked accounts, owner/member access, admin membership rules, empty lists and access revocation. The smoke test mounted a test-only route and exercised the actual middleware and Prisma access predicate. The temporary database was stopped and removed. |
+| M3-01 task list API | `npm.cmd run typecheck`, `npm.cmd run build` and HTTP requests against the compiled application with disposable PostgreSQL 19 | Passed. Verified the mounted task list route, exact response fields, stable ordering, ISO and null deadlines, empty lists, invalid IDs, invalid or missing authentication, locked accounts, matching `404` for forbidden and missing projects, membership revocation, and unchanged task count. |
+| M3-01 task list UI | `npm.cmd run typecheck`, `npm.cmd run build` and Chrome with intercepted Axios responses | Passed. Verified the four table columns, deadline formatting, missing and expired sessions, loading and empty states, project unavailability, keyboard retry, replacement clients and layouts at 1440px, 768px, 375px and 320px. A real signed-in flow awaits the shared session provider. |
+| M3-01 task list UI lint | Repository lint script and scoped ESLint run with TypeScript and React Hooks rules | The repository script found no matching files. The scoped run passed on the changed TS/TSX files. |
+| M3-01 temporary login integration | Server and client typecheck/build, scoped lint, real HTTP and Chrome with disposable PostgreSQL 19 | Passed on 2026-12-04. Verified credential validation, JWT claims, sign-in from a task link, project selection, logout, session cleanup and project isolation. |
+| M3-02 task details | Server and client typecheck/build, scoped lint, HTTP and Chrome with disposable PostgreSQL 19 | Passed on 2026-12-04. Verified the detail response, owner/member access, membership revocation, concealed `404`, invalid IDs and authentication before validation. Browser checks covered login return, keyboard navigation, retry, reauthentication and layouts from 320px to 1440px. |
+| M3-02 verification on 2026-12-07 | Client and server `npm.cmd run typecheck` and `npm.cmd run build`. Scoped ESLint on the changed TS/TSX files. | Passed. The client lint script requires ESLint's native TypeScript config flag on this setup, and its configured selector covers JS/JSX. Root and server `npm.cmd test` still exit with the placeholder status. |
+| M3-02 HTTP verification on 2026-12-07 | Prisma validation and 14 requests to the compiled application against isolated PostgreSQL 19. | Passed for owner and member reads, the response projection, ISO and null deadlines, sorted list regression, concealed `404` cases, invalid IDs, authentication before validation, locked users, and revoked membership. The task row count stayed unchanged. |
 
 For future runs record the task ID, branch or commit, date, command, outcome and actionable failure or blocker.
+
+## M3-03 evidence on 2026-12-07
+
+- Server npm test passes 9 tests covering payload limits, unknown fields, title normalization, timezone conversion, TODO and null defaults, denied writes, active-assignee selection, controller status mapping, Location, and propagated persistence failure. Database calls use fixtures. These checks do not establish PostgreSQL transaction behavior.
+- Both packages pass npm run typecheck and npm run build. Prisma generate and Prisma validate pass.
+- Strict test typecheck passes with tsc --noEmit --strict --skipLibCheck --esModuleInterop --target ES2022 --module NodeNext test/taskCreation.test.ts src/middlewares/authMiddleware.ts.
+- Scoped ESLint with TypeScript and React Hooks rules passes on the changed client and server task modules. The server has no lint script. The client repository lint configuration still targets JS/JSX and requires special handling for its TypeScript configuration on this machine.
+- task-creation.sql executes in PostgreSQL 19 standalone mode against the existing disposable cluster. Shared migrations and the application database were not modified.
+- Starting the disposable PostgreSQL server succeeds, but psql loopback access fails with permission error 10013. Live HTTP and Prisma persistence checks remain pending. Browser interaction and concurrent membership removal require verification before DONE.
+
+## Lint repair on 2026-12-07
+
+The default client npm run lint command reproduced the missing-jiti failure. The configuration now uses an ESM .mjs file, applies TypeScript ESLint to TS/TSX and applies the React rules to TSX. The same default command passes across the client. No configuration-loader dependency was added.
+
+## Coordinated database verification on 2026-12-07
+
+- npm run test:db initializes a dedicated PostgreSQL cluster under server/work. It applies the baseline, inserts legacy fixtures, applies the project/membership migration and the description migration, then checks preserved data, owner membership backfill, foreign keys, assignment clearing and cascade isolation.
+- The description migration is applied twice to verify compatibility with a previously applied additive description change.
+- The test uses PostgreSQL standalone mode without a listening network service. It fails on database errors or a missing completion marker. The test script retains its isolated cluster for inspection.
+- Root npm test passes 9 tests. Root npm run lint, npm run typecheck and npm run build pass.
+- Prisma generation and schema validation pass. Application database connection, live HTTP, browser interaction and concurrent membership removal remain blocked by the execution environment or unverified.
+
+## Live M3-03 verification on 2026-12-07
+
+- `npm.cmd test`, `npm.cmd run test:db`, `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd --prefix server run db:generate` and `npm.cmd --prefix server run db:validate` passed on the integration checkout.
+- A smoke test ran the three SQL migrations on an isolated PostgreSQL 19 cluster and checked 24 requests against compiled Express and Prisma. These covered real login, owner and member options, assigned and unassigned persistence, defaults, offset conversion, list and detail reads, rejected writes, and paired concurrent assigned and unassigned creations.
+- Chrome headless used the Vite development proxy and the same backend to verify sign-in from a task link, the owner form and its default priority, creation, list refresh, detail navigation, sign-out, and the member view without a create action.
+- The isolated server was stopped. No application database migration was run, and concurrent membership removal has not been verified.

@@ -1,5 +1,11 @@
 # Member 3 decisions
 
+## Combined delivery authorization on 2026-12-07
+
+The requester authorized all Member 3 work before combined review and retained local commit authorization. The functional specification governs owner writes, assigned-member status changes and unrestricted transitions among the three statuses. Existing nullable deadlines and past-date acceptance are retained.
+
+Creation-date sorting adds a nullable timestamp. New records receive the database time. Legacy rows retain null because their original creation dates are unknown. Task writes use task and membership locks with transaction retries to maintain assignment eligibility. The throughput cost remains for review. The requester confirmed that the team has not started the shared AI provider, so M3-16 through M3-19 remain blocked under DEP-04.
+
 ## Approved checkpoints
 
 | Decision | Reason and trade-off | Impact |
@@ -38,3 +44,15 @@ The requester approved the [M3-01 proposal](API_CONTRACT.md#m3-01-project-task-l
 | D-03, D-04, D-06, D-07 — List contract | Member 3 with Member 1 and Member 2 | Check the reviewed route, list fields, enum values, nullable ISO 8601 deadline, envelope and default order against the shared schema and API conventions. Confirm whether the expected project size requires pagination in the first slice. Assignment, transitions and deadline write rules can be reviewed with their respective tasks. |
 
 The requester authorized the backend prerequisites from Members 1 and 2 for this slice. The implementation is ready for review. Confirm the shared token and error conventions, project access rules and migration plan before task list integration.
+
+## M3-03 continuation on 2026-12-07
+
+The requester approved M3-02 and the proposed M3-03 scope. Implementation uses owner-only creation, TODO initial status, optional description, optional active owner/member assignment, required priority and nullable ISO deadline from the draft TaskFlow specification. The form selects MEDIUM initially. Past deadlines are accepted because the specification does not prohibit them.
+
+The shared Prisma change is supplied as an additive SQL proposal for Member 2 coordination. It has not been applied to the application database. Assigned creation currently uses a PostgreSQL task-table lock to coordinate with Member 2's clear-assignments-before-removal transaction. This trades concurrent task-write throughput for consistent assignment state and requires integration testing.
+
+## Database ownership confirmation on 2026-12-07
+
+The requester confirmed that they own the database work and authorized resolution of the database issues. The existing Member 2 baseline and project/membership migrations are preserved from c2de0e4. Task description is added by a separate migration. This supersedes the standalone task-creation.sql proposal and the outstanding database-owner approval dependency.
+
+No migration was applied to the application database because the read-only connection probe failed. The migration chain was verified using PostgreSQL standalone mode with disposable fixtures.

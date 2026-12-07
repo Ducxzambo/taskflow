@@ -1,4 +1,5 @@
 import { authRouter } from "./routes/authRoutes.js";
+import { taskRoutes } from "./routes/taskRoutes.js";
 import { userRouter } from "./routes/userRoutes.js";
 import { adminUserRouter } from "./routes/adminUserRoutes.js";
 import { adminProjectRouter } from "./routes/adminProjectRoutes.js";
@@ -35,11 +36,12 @@ export const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: environment.CLIENT_URL }));
 apiRouter.use("/auth", authRouter);
+apiRouter.use(taskRoutes);
+apiRouter.use("/projects", projectRoutes, projectErrors);
+apiRouter.get("/dashboard", authenticate, workspaceDashboard);
 apiRouter.use("/users", userRouter);
 apiRouter.use("/admin/users", adminUserRouter);
 apiRouter.use("/admin/projects", adminProjectRouter);
-apiRouter.use("/projects", projectRoutes, projectErrors);
-apiRouter.get("/dashboard", authenticate, workspaceDashboard);
 app.use("/api", apiRouter);
 app.use((_request, response) => {
   response.status(404).json({ success: false, message: "Route not found" });

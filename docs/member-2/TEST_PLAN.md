@@ -1,5 +1,9 @@
 # Member 2 test plan
 
+## Combined application verification on 2026-12-07
+
+The original TV2 integration script passed with the three-member application and the task description/creation-date migrations. The combined suite additionally tested real project creation, membership changes, task edits and dashboard counts. Concurrent task assignment and member removal reproduced a stale-snapshot issue. After aligning the lock order and using Read Committed reads in removal, three concurrent API overlaps passed without retaining an assignment to a removed member. Chrome verified navigation from project creation and member addition into task management and back to dashboard task links.
+
 ## Verification commands
 
 Run each command in its listed directory after installing the locked dependencies.

@@ -1,4 +1,5 @@
 import { useCallback, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { read, type ProjectRequest } from './projectApi'
 import { useProjectData } from './useProjectData'
 
@@ -71,7 +72,7 @@ export function ProjectDashboard({ request, projectId, tabs }: { request: Projec
             <table className="project-table" aria-labelledby="project-recent-title">
               <thead><tr>{['Task title', 'Assignee', 'Priority', 'Status', 'Due date'].map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
               <tbody>{data.recentTasks.map((task) => <tr key={task.id}>
-                <th scope="row">{task.title}</th><td>{task.assignee?.fullName ?? 'Unassigned'}</td>
+                <th scope="row"><Link to={`/projects/${projectId}/tasks/${task.id}`}>{task.title}</Link></th><td>{task.assignee?.fullName ?? 'Unassigned'}</td>
                 <td>{task.priority.toLowerCase()}</td><td>{taskStatuses[task.status]}</td>
                 <td>{task.deadline ? dateFormat.format(new Date(task.deadline)) : '—'}</td>
               </tr>)}</tbody>
@@ -84,7 +85,7 @@ export function ProjectDashboard({ request, projectId, tabs }: { request: Projec
         {data.upcomingTasks.length === 0 && <p className="project-meta">No upcoming deadlines.</p>}
         <ul className="project-deadline-list">{data.upcomingTasks.map((task) => <li key={task.id}>
           <time dateTime={task.deadline ?? undefined}>{task.deadline && dateFormat.format(new Date(task.deadline))}</time>
-          <div><strong>{task.title}</strong><p className="project-meta">{task.assignee?.fullName ?? 'Unassigned'}</p></div>
+          <div><strong><Link to={`/projects/${projectId}/tasks/${task.id}`}>{task.title}</Link></strong><p className="project-meta">{task.assignee?.fullName ?? 'Unassigned'}</p></div>
         </li>)}</ul>
       </section>
     </div>

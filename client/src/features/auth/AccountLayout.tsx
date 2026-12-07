@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink, Link } from 'react-router-dom'
 import { AuthIcon } from './AuthIcon'
 import { TaskFlowBrand } from './AuthPage'
@@ -19,17 +19,21 @@ const navClass = ({ isActive }: { isActive: boolean }) => `tf-sidebar-link${isAc
 
 export function AccountLayout({ area, page, children }: { area: string; page: string; children: ReactNode }) {
   const { session, signOut } = useAuth()
+  const [navigationOpen, setNavigationOpen] = useState(false)
   if (session.status !== 'signedIn') return null
 
   const isAdmin = session.user.role === 'ADMIN'
   return (
     <div className="tf-account-layout">
-      <aside className={`tf-sidebar${isAdmin ? ' tf-sidebar-admin' : ''}`}>
+      <aside className={`tf-sidebar${isAdmin ? ' tf-sidebar-admin' : ''}`} data-navigation-open={navigationOpen}>
         <Link className="tf-brand-link" to="/account"><TaskFlowBrand /></Link>
-        <nav aria-label="Tài khoản">
+        <button type="button" className="tf-button tf-button-secondary tf-navigation-toggle" aria-expanded={navigationOpen} aria-controls="workspace-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>Menu</button>
+        <nav id="workspace-navigation" aria-label="Workspace" onClick={() => setNavigationOpen(false)}>
           <p className="tf-nav-group">CÁ NHÂN</p>
+          <NavLink to="/dashboard" className={navClass}><AuthIcon name="calendar" size={19} /> Tổng quan</NavLink>
           <NavLink to="/account" className={navClass}><AuthIcon name="user" size={19} /> Hồ sơ</NavLink>
           <NavLink to="/projects" className={navClass}><AuthIcon name="folder" size={19} /> Dự án của tôi</NavLink>
+          <NavLink to="/tasks/me" className={navClass}><AuthIcon name="folder" size={19} /> Công việc của tôi</NavLink>
           {isAdmin && <NavLink to="/admin/users" className={navClass}><AuthIcon name="shield" size={19} /> Quản trị</NavLink>}
           {isAdmin && <NavLink to="/admin/projects" className={navClass}><AuthIcon name="folder" size={19} /> Dự án</NavLink>}
         </nav>

@@ -9,31 +9,31 @@ Statuses are `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `BLOCKED` and `DONE`. `BLOCKED`
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
 | --- | --- | --- | --- | --- |
 | M3-00 | P0 | DONE | Approved Phase 0 audit | Repository instructions and seven Member 3 documents reflect the baseline, link to each other and record open decisions and verification evidence. |
-| M3-01 | P0 | BLOCKED | M3-00, DEP-01, DEP-02, DEP-03, DEP-05 | Project task list API and page show only accessible project tasks, handle loading/empty/error states and deny cross-project reads. |
-| M3-02 | P0 | TODO | M3-01 | Task detail API and page open a task from the list. Missing or mismatched project/task IDs follow the agreed error contract and disclose no task contents. |
-| M3-03 | P0 | TODO | M3-01, DEP-02, DEP-03 | Create API and form persist valid data under the selected project. Invalid input and unauthorized requests cause no write. Initial field defaults follow the approved spec. |
-| M3-04 | P0 | TODO | M3-02, M3-03 | Edit API and form update approved editable fields. Invalid and unauthorized edits leave stored fields unchanged. |
-| M3-05 | P0 | TODO | M3-02, M3-03 | Delete API and UI use the approved deletion semantics. The UI reflects a successful deletion and a denied request leaves the task intact. |
-| M3-06 | P0 | TODO | M3-04, DEP-03 | Assignment API and control accept eligible assignees. Ineligible and out-of-project assignees are rejected server-side. |
-| M3-07 | P0 | TODO | M3-04, DEP-02 | Status API and control accept permitted roles and transitions. Invalid enum values and forbidden transitions cause no write. |
-| M3-08 | P0 | TODO | M3-04, DEP-02 | Priority API and control persist approved values and reject unsupported values at the server boundary. |
-| M3-09 | P0 | TODO | M3-04, DEP-02 | Deadline API and control round-trip a valid deadline using the agreed representation. Invalid and boundary inputs follow the approved rules. |
-| M3-10 | P1 | TODO | M3-01, DEP-02 | Search on the task list returns matching accessible tasks using approved fields and handles empty results. |
-| M3-11 | P1 | TODO | M3-10, DEP-02 | Filter controls and query validation support the agreed filters and combine correctly with search. |
-| M3-12 | P1 | TODO | M3-11, DEP-02 | Sort controls order filtered results using approved fields, defaults and tie breakers. |
-| M3-15 | P1 | TODO | DEP-05, first consuming task plan | Deliver an assigned shared component through its first real screen and verify keyboard access and small-screen layout. If several components are assigned, scope each to its own review. |
-| M3-20 | P1 | TODO | M3-01 through M3-12, M3-15 if assigned | Root README documents the verified setup, commands and released features using example configuration. |
-| M3-21 | P1 | TODO | M3-20, approved demo scope | Presentation materials cover responsibilities, implemented features and a reproducible demo using reviewed flows. |
+| M3-01 | P0 | DONE | M3-00, DEP-01, DEP-02, DEP-03, DEP-05 | Project task list API and page show only accessible project tasks, handle loading/empty/error states and deny cross-project reads. |
+| M3-02 | P0 | DONE | M3-01 | Task detail API and page open a task from the list. Missing or mismatched project/task IDs follow the agreed error contract and disclose no task contents. |
+| M3-03 | P0 | IN_REVIEW | M3-01, DEP-02, DEP-03 | Create API and form persist valid data under the selected project. Invalid input and unauthorized requests cause no write. Initial field defaults follow the approved spec. |
+| M3-04 | P0 | IN_REVIEW | M3-02, M3-03 | Edit API and form update approved editable fields. Invalid and unauthorized edits leave stored fields unchanged. |
+| M3-05 | P0 | IN_REVIEW | M3-02, M3-03 | Delete API and UI use the approved deletion semantics. The UI reflects a successful deletion and a denied request leaves the task intact. |
+| M3-06 | P0 | IN_REVIEW | M3-04, DEP-03 | Assignment API and control accept eligible assignees. Ineligible and out-of-project assignees are rejected server-side. |
+| M3-07 | P0 | IN_REVIEW | M3-04, DEP-02 | Status API and control accept permitted roles and transitions. Invalid enum values and forbidden transitions cause no write. |
+| M3-08 | P0 | IN_REVIEW | M3-04, DEP-02 | Priority API and control persist approved values and reject unsupported values at the server boundary. |
+| M3-09 | P0 | IN_REVIEW | M3-04, DEP-02 | Deadline API and control round-trip a valid deadline using the agreed representation. Invalid and boundary inputs follow the approved rules. |
+| M3-10 | P1 | IN_REVIEW | M3-01, DEP-02 | Search on the task list returns matching accessible tasks using approved fields and handles empty results. |
+| M3-11 | P1 | IN_REVIEW | M3-10, DEP-02 | Filter controls and query validation support the agreed filters and combine correctly with search. |
+| M3-12 | P1 | IN_REVIEW | M3-11, DEP-02 | Sort controls order filtered results using approved fields, defaults and tie breakers. |
+| M3-15 | P1 | IN_REVIEW | DEP-05, first consuming task plan | Deliver an assigned shared component through its first real screen and verify keyboard access and small-screen layout. If several components are assigned, scope each to its own review. |
+| M3-20 | P1 | IN_REVIEW | M3-01 through M3-12, M3-15 if assigned | Root README documents the verified setup, commands and released features using example configuration. |
+| M3-21 | P1 | IN_REVIEW | M3-20, approved demo scope | Presentation materials cover responsibilities, implemented features and a reproducible demo using reviewed flows. |
 
 ## Advanced work
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
 | --- | --- | --- | --- | --- |
-| M3-13 | P2 | TODO | M3-01, M3-06, DEP-01, DEP-03 | My Tasks shows tasks assigned to the authenticated caller in accessible projects. A project the caller can no longer access disappears from results. |
-| M3-14 | P2 | TODO | M3-01, M3-07, DEP-02 | Kanban groups accessible tasks by approved status and reuses authorized status updates. Rejected moves leave the board consistent. |
-| M3-16 | P2 | TODO | M3-01 through M3-12, DEP-04 | AI Task Generator previews task suggestions. Invalid/provider-limited responses are handled. Confirmed creation reuses authorized task creation and validation. |
-| M3-17 | P2 | TODO | M3-16, M3-02 | AI Task Breakdown previews proposed steps for an accessible task. Any confirmed save uses the approved data model and rechecks permissions and validation. |
-| M3-18 | P2 | TODO | M3-16, M3-04 | AI Task Description previews suggested text. A confirmed edit uses the existing task edit flow and rechecks access and payload limits. |
-| M3-19 | P2 | TODO | M3-16, M3-08 | AI Priority Suggestion previews a valid enum value. A confirmed change uses the existing priority flow and rechecks permissions and validation. |
+| M3-13 | P2 | IN_REVIEW | M3-01, M3-06, DEP-01, DEP-03 | My Tasks shows tasks assigned to the authenticated caller in accessible projects. A project the caller can no longer access disappears from results. |
+| M3-14 | P2 | IN_REVIEW | M3-01, M3-07, DEP-02 | Kanban groups accessible tasks by approved status and reuses authorized status updates. Rejected moves leave the board consistent. |
+| M3-16 | P2 | BLOCKED | M3-01 through M3-12, DEP-04 | AI Task Generator previews task suggestions. Invalid/provider-limited responses are handled. Confirmed creation reuses authorized task creation and validation. |
+| M3-17 | P2 | BLOCKED | M3-16, M3-02 | AI Task Breakdown previews proposed steps for an accessible task. Any confirmed save uses the approved data model and rechecks permissions and validation. |
+| M3-18 | P2 | BLOCKED | M3-16, M3-04 | AI Task Description previews suggested text. A confirmed edit uses the existing task edit flow and rechecks access and payload limits. |
+| M3-19 | P2 | BLOCKED | M3-16, M3-08 | AI Priority Suggestion previews a valid enum value. A confirmed change uses the existing priority flow and rechecks permissions and validation. |
 
-An approval covers one task. Record actual verification in [Progress](PROGRESS.md) and [Test Plan](TEST_PLAN.md), then wait for review before marking it `DONE`.
+On 2026-12-07 the requester authorized completion of all Member 3 functionality before a combined review. AI tasks remain blocked by the missing shared provider under DEP-04. Record actual verification in [Progress](PROGRESS.md) and [Test Plan](TEST_PLAN.md), then wait for review before marking it `DONE`.

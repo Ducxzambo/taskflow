@@ -1,6 +1,6 @@
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useAuth } from '../auth/authContext'
+import { WorkspaceShell } from '../../components/WorkspaceShell'
 import { messageFor, read, statuses, useProjectRequest, type Project, type ProjectInput, type ProjectStatus } from './projectApi'
 import { useProjectData } from './useProjectData'
 import { ProjectMembers } from './ProjectMembers'
@@ -14,30 +14,6 @@ const blank: ProjectInput = { name: '', description: '', status: 'ACTIVE' }
 
 function Status({ value }: { value: ProjectStatus }) {
   return <span className={`project-status ${value.toLowerCase()}`}>{labels[value]}</span>
-}
-
-function WorkspaceShell({ current, children }: { current?: string; children: ReactNode }) {
-  const { signOut } = useAuth()
-  const isDashboard = useLocation().pathname.replace(/\/$/, '') === '/dashboard'
-  return (
-    <div className="project-workspace">
-      <aside className="project-sidebar">
-        <Link className="project-brand" to="/projects"><span aria-hidden="true">✓</span> TaskFlow</Link>
-        <nav aria-label="Workspace">
-          <Link to="/dashboard" aria-current={isDashboard ? 'page' : undefined}>Dashboard</Link>
-          <Link to="/projects" aria-current={!isDashboard ? 'location' : undefined}>Projects</Link>
-          <Link to="/account">Account</Link>
-        </nav>
-      </aside>
-      <div className="project-main">
-        <header className="project-top">
-          <nav aria-label="Breadcrumb">{isDashboard ? 'Dashboard' : <Link to="/projects">Projects</Link>}{current && <> <span aria-hidden="true"> › </span> {current}</>}</nav>
-          <button type="button" className="project-secondary" onClick={() => void signOut()}>Sign out</button>
-        </header>
-        <main className="project-content">{children}</main>
-      </div>
-    </div>
-  )
 }
 
 function ProjectForm({ project, onSave, onCancel }: {
@@ -155,6 +131,7 @@ function ProjectDetail({ projectId, section }: { projectId: string; section: 'ov
   const tabs = project && <nav className="project-tabs" aria-label="Project sections">
     <Link to={'/projects/' + project.id} aria-current={section === 'overview' ? 'page' : undefined}>Overview</Link>
     <Link to={'/projects/' + project.id + '/members'} aria-current={section === 'members' ? 'page' : undefined}>Members</Link>
+    <Link to={'/projects/' + project.id + '/tasks'}>Tasks</Link>
   </nav>
 
   async function removeProject() {

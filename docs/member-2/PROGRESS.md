@@ -1,5 +1,9 @@
 # Member 2 progress
 
+## Combined integration verification on 2026-12-07
+
+The requester authorized integration with Member 3. The combined task branch includes `origin/develop` at `6c1ee70`. Project tabs and dashboard task titles open Member 3 tasks using the same Member 1 session. The original TV2 integration suite and the combined HTTP/browser checks passed on disposable PostgreSQL. A concurrency fix aligns membership removal with the task write locking protocol and uses Read Committed reads after acquiring locks. Shared database deployment remains pending.
+
 ## Integration checkpoint
 
 - `feature/tv2-integration` consolidates the TV2 modules and migrations on `origin/develop` at `0e0eb07`.

@@ -81,6 +81,8 @@ model ProjectMember {
 model Task {
   id         Int        @id @default(autoincrement())
   title      String
+  createdAt  DateTime? @default(now())
+  description String?
   status     TaskStatus
   priority   Priority
   deadline   DateTime?

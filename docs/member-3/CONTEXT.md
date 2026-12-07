@@ -1,5 +1,13 @@
 # Member 3 context
 
+## Combined application checkpoint
+
+The task branch integrates `origin/develop` at `6c1ee70`, including all three members' core modules. Projects, members, dashboards and tasks share authentication, database schema and navigation. The combined integration command and evidence are recorded in README.md and TEST_PLAN.md. AI and application database deployment remain pending.
+
+## Current implementation on 2026-12-07
+
+Core Task Management, My Tasks, Kanban and reusable task forms/status controls are implemented for combined review. The root README contains setup and check commands. API_CONTRACT.md records the current routes. The requester confirmed that the team has not started the shared AI provider, so four AI features await DEP-04. Baseline findings below describe the earlier audit.
+
 ## Repository baseline
 
 The approved Phase 0 audit examined `main` at `90eaac0`. The locally cached `origin/develop` at `02aec65` had the same file tree. This baseline covers those local refs.

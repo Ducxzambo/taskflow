@@ -50,3 +50,7 @@ Run Prisma CLI commands from `server` with the intended PostgreSQL connection co
 - **Empty database:** run `npx prisma migrate deploy`, then `npx prisma migrate status`.
 - **Existing database exactly matching the baseline with no Prisma migration history:** verify a backup and compare the live schema to the baseline first. Run `npx prisma migrate resolve --applied 20261203000000_baseline`, then `npx prisma migrate deploy`.
 - **Different schema or existing migration history:** review the actual schema and history with the team before applying this migration or marking it as applied. An earlier prototype or a database created by `db push` may differ from the baseline.
+
+## Task extensions in the combined integration
+
+The shared Task schema also includes nullable description and createdAt from Member 3 migrations 20261207000000_task_description and 20261207000100_task_created_at. Unknown historical task creation timestamps remain null.

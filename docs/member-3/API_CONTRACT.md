@@ -1,17 +1,34 @@
 # Task API contract
 
+## Three-member integration
+
+The application includes Member 2 project/member/dashboard APIs from `origin/develop` at `6c1ee70`. All modules use Member 1 JWT authentication and the same Prisma client. Project/member/dashboard contracts remain in `docs/member-2/API_CONTRACT.md`. Task endpoints and their error mappings remain as specified below. Membership removal shares the task/membership locking protocol with task writes, using fresh Read Committed reads after locks are acquired.
+
+## Combined delivery contract on 2026-12-07
+
+The requester authorized all remaining core Member 3 functions for combined review. The endpoints in this section are implemented and supersede their earlier proposed rows.
+
+- `PATCH /api/projects/{projectId}/tasks/{taskId}` accepts a nonempty strict subset of `title`, `description`, `priority`, `deadline`, `assigneeId`, and `status`. Creation validation applies to shared fields. Status accepts `TODO`, `IN_PROGRESS`, or `DONE`, with transitions between all three allowed. Nullable fields accept null to clear. Owners may edit all fields. An assigned current member may send only `status`. Success returns `200` with task details.
+- `DELETE /api/projects/{projectId}/tasks/{taskId}` is owner-only and permanently removes the task with `204`. The UI asks for confirmation. Repeating deletion returns `404`.
+- Missing, inaccessible or mismatched project/task pairs return `404`. Insufficient write rights for an accessible task return `403`. Invalid path, query or payload returns `400`. Authentication runs before parsing. Assignments require an active project participant, revalidated within the write transaction.
+- `GET /api/projects/{projectId}/tasks` supports optional `search` (case-insensitive title substring, maximum 150 characters), `status`, `priority`, `assigneeId` (positive integer or `unassigned`), `sort` (`id`, `deadline`, `createdAt`), and `direction` (`asc`, `desc`). Unknown or repeated query parameters are rejected. Filters combine with AND. Defaults preserve ID ascending order. Date sorts put null last and use ID ascending to break ties. List items additionally expose nullable `assigneeId` to guide status controls.
+- `GET /api/tasks/me` accepts the same queries and intersects them with the caller's assignment and current project access. Items additionally include `projectId` and `project.name`. Membership revocation removes the project from this result.
+- `createdAt` is nullable for legacy rows and defaults to the database time for new rows. It is never writable through this API. Lists remain unpaginated and large project behavior is a scaling review item.
+- Kanban reuses the list query and PATCH endpoint. Authorized status controls support keyboard interaction. Failed saves preserve the displayed server value.
+- All task routes use `Cache-Control: private, no-store`. AI endpoints await the shared provider under DEP-04. The requester confirmed that the team has not started that dependency.
+
 ## Status
 
-The audited checkout has no implemented task endpoints. The requester reviewed the M3-01 read proposal. Shared interfaces still need confirmation under [D-06](DECISIONS.md#pending-approval). The other endpoints below remain proposals.
+The requester approved the M3-01 task list and M3-02 detail. The M3-03 creation contract is implemented for review. The later endpoints remain proposals under [D-06](DECISIONS.md#pending-approval).
 
 ## Proposed endpoints
 
-Paths are relative to the future API prefix. `projectId` and `taskId` are supplied as route parameters where shown. Their type and syntax follow the approved schema and route convention.
+Paths are relative to `/api`. `projectId` and `taskId` are supplied as route parameters where shown. Their type and syntax follow the schema and route convention for each slice.
 
 | Task | Method and path | Request and response proposals | Authorization to confirm |
 | --- | --- | --- | --- |
-| M3-01, M3-10–12 | `GET /projects/{projectId}/tasks` | See the [M3-01 proposal](#m3-01-project-task-list-proposal). Search, filter and sort are planned as separate slices. | Project read permission. |
-| M3-02 | `GET /projects/{projectId}/tasks/{taskId}` | `200` with task detail fields approved for the caller. | Task belongs to project and caller can read it. |
+| M3-01, M3-10–12 | `GET /projects/{projectId}/tasks` | The [M3-01 read contract](#m3-01-project-task-list-proposal) is implemented. Search, filter and sort are planned as separate slices. | Project read permission. |
+| M3-02 | `GET /projects/{projectId}/tasks/{taskId}` | `200` with the [task detail object](#m3-02-project-task-details). | Task belongs to project and caller can read it. |
 | M3-03 | `POST /projects/{projectId}/tasks` | Create DTO with required creation fields and agreed defaults. `201` with created task detail. | Approved create role for the project. |
 | M3-04, M3-06–09 | `PATCH /projects/{projectId}/tasks/{taskId}` | Allowlisted patch fields as each slice lands. `200` with updated task detail. | Task belongs to project. Check permission for each changed field and validate assignment eligibility and transitions as applicable. |
 | M3-05 | `DELETE /projects/{projectId}/tasks/{taskId}` | `204` on successful deletion under approved retention semantics. | Task belongs to project and caller may delete it. |
@@ -28,7 +45,7 @@ Paths are relative to the future API prefix. `projectId` and `taskId` are suppli
 
 ## M3-01 Project Task List proposal
 
-The requester approved this read-only proposal on 2026-12-02. It is based on draft Functional Specification 02, sections 1, 3 and 4, and Technical Guide 03, section 5. The backend prerequisites are available for review. See the [review checklist](DECISIONS.md#m3-01-approval-checklist).
+The requester approved this read-only proposal on 2026-12-02. It is based on draft Functional Specification 02, sections 1, 3 and 4, and Technical Guide 03, section 5. The endpoint has passed HTTP verification on disposable PostgreSQL. See the [review checklist](DECISIONS.md#m3-01-approval-checklist).
 
 ### Request and access
 
@@ -52,7 +69,7 @@ The repository has a minimal schema for the read slice. Member 2 owns the shared
 
 ### Response
 
-For `200`, return `{ "success": true, "data": TaskListItem[] }` with items ordered by `id` ascending for consistent display. An accessible project without tasks returns `{ "success": true, "data": [] }`. The initial proposal returns the full list without pagination. Confirm the expected project size before approving that choice.
+For `200`, the endpoint returns `{ "success": true, "data": TaskListItem[] }` with items ordered by `id` ascending. An accessible project without tasks returns `{ "success": true, "data": [] }`. The initial implementation returns the full list without pagination for review. Confirm the expected project size before rollout. The endpoint sets `Cache-Control: private, no-store` on list responses.
 
 | `TaskListItem` field | JSON type and proposed values |
 | --- | --- |
@@ -62,13 +79,37 @@ For `200`, return `{ "success": true, "data": TaskListItem[] }` with items order
 | `priority` | `LOW`, `MEDIUM` or `HIGH` |
 | `deadline` | ISO 8601 UTC timestamp string or `null` |
 
-The proposal uses the `{ "success": false, "message": "..." }` envelope from Technical Guide 03. Confirm the mapping with the shared error handler's owners.
+Error responses use the `{ "success": false, "message": "..." }` envelope from Technical Guide 03. Confirm the mapping with the shared error handler's owners.
 
 | HTTP status | Proposed condition |
 | --- | --- |
 | `400` | Authenticated caller supplies an invalid project ID. |
 | `401` | Authentication is missing, invalid or expired. |
-| `404` | Project is missing or inaccessible. Both cases return the same generic message. |
+| `404` | Project is missing or inaccessible. Both cases return `Project not found`. |
 | `500` | Unexpected failure. The centralized handler returns a generic message. |
 
 Acceptance checks use data from two projects. Verify that owners and members see only tasks from the requested project, an admin without a project relationship receives the same response as a nonmember, and missing and inaccessible projects share an error response. Verify an invalid ID, missing authentication and an empty project. The page must show loading, empty and error states.
+
+### Frontend integration
+
+The page is available at `/projects/:projectId/tasks`. Task pages use the shared session provider and preserve validated task URLs during sign-in. The client loads tasks through `/api` and cancels requests when the project or client changes. The Vite development server forwards `/api` to `TASKFLOW_API_TARGET`, which defaults to `http://localhost:5000`.
+
+## M3-02 Project Task Details
+
+- `GET /api/projects/{projectId}/tasks/{taskId}` returns `{ success: true, data: { id, title, status, priority, deadline } }` with `Cache-Control: private, no-store`. The deadline is an ISO 8601 UTC timestamp or `null`.
+- The endpoint authenticates first, validates both IDs as positive integers in the Prisma `Int` range, and fetches the task using its ID, project ID and the caller's owner or membership relationship in the same query.
+- Invalid IDs return `400`. Missing or invalid authentication returns `401`. A missing task, mismatched project/task pair or inaccessible project returns the same `404` with `Task not found`.
+- Each task title links to `/projects/:projectId/tasks/:taskId`. The detail route uses the same authenticated Axios client as the list and links back to the project's task list.
+
+## M3-03 creation contract
+
+The requester approved continuation on 2026-12-07. The API and form are implemented for review.
+
+- GET /api/projects/{projectId}/tasks/options authenticates and validates the project ID. Accessible projects return canCreate and assignees. Members receive canCreate=false and an empty array. Owners receive active eligible users with id and fullName. Owners are eligible without a duplicate membership record.
+- POST /api/projects/{projectId}/tasks authenticates before bounded JSON parsing. Only owners can create. A missing or inaccessible project returns 404. A member write returns 403. Invalid route IDs, unknown body fields and invalid task data return 400.
+- The body requires a trimmed title of 1–150 characters and priority LOW, MEDIUM or HIGH. Description is optional or null, with a 2,000-character limit. Deadline accepts an ISO 8601 timestamp with timezone or null. Past deadlines are allowed. Assignee ID accepts a positive Prisma Int or null and is revalidated as an active owner or current member. Status and project ID cannot be supplied in the body.
+- Creation persists TODO and returns 201, a Location header and task detail. The detail projection adds description and assigneeId. List projections retain their existing fields.
+- Optional fields default to null. The form initially selects MEDIUM priority. Browser datetime-local input is converted to UTC before submission.
+- The coordinated schema uses Member 2's project membership migration for nullable `Task.assigneeId`, its `TaskAssignee` relation and index. A separate additive migration adds nullable `Task.description` to the same migration history.
+- Both creation paths acquire their task table lock before the project row lock. Assigned creation uses a stronger table lock while it validates and inserts, serializing it with task writes across projects. Concurrent assigned and unassigned creation was checked. Coordination with the membership-removal transaction and a narrower shared locking protocol remain integration review items.
+- The UI loads permissions, offers creation to owners, retains input on errors, disables repeated submission while saving, and reloads the list after confirmed success. An ambiguous network outcome asks the user to inspect the list before retrying.
