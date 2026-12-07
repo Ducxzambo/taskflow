@@ -34,6 +34,8 @@ For the integration suite, create an empty disposable local database named `task
 
 ## Actual verification evidence
 
+On 2026-12-07, the M2-12 update on `feature/tv2-integration` passed the client build. Browser checks on the disposable PostgreSQL fixture covered project search, the Overview KPI cards and progress, roster navigation, the Members layout at 390 px, and the TF sidebar mark on the rebuilt Projects page.
+
 On 2026-12-07, the consolidated `feature/tv2-integration` branch was checked against PR #6's baseline at `0e0eb07`.
 
 | Check | Result |

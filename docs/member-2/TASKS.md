@@ -18,7 +18,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `BLOCKED` and `DONE`. One task 
 | M2-09 | P0 | IN_REVIEW | M2-01, DEP-05 | Apply and review the shared Prisma migration on an empty and a baseline PostgreSQL fixture. Verify data preservation, Owner membership backfill and foreign keys before deployment. |
 | M2-10 | P1 | IN_REVIEW | M2-02–M2-09 | Verify the integrated API against disposable PostgreSQL and review the browser flow using the test plan. |
 | M2-11 | P1 | IN_REVIEW | M2-09, M2-10 | Review the TV2 functional specification, ERD and migration handoff. |
-| M2-12 | P1 | IN_REVIEW | M2-08, M2-10 | Review the responsive Projects, Members and Dashboard layout. |
+| M2-12 | P1 | DONE | M2-08, M2-10 | Review the responsive Projects, Members and Dashboard layout. |
 
 ## Handoff order
 
