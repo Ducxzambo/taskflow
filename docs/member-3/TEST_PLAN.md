@@ -57,3 +57,7 @@ For future runs record the task ID, branch or commit, date, command, outcome and
 - Scoped ESLint with TypeScript and React Hooks rules passes on the changed client and server task modules. The server has no lint script. The client repository lint configuration still targets JS/JSX and requires special handling for its TypeScript configuration on this machine.
 - task-creation.sql executes in PostgreSQL 19 standalone mode against the existing disposable cluster. Shared migrations and the application database were not modified.
 - Starting the disposable PostgreSQL server succeeds, but psql loopback access fails with permission error 10013. Live HTTP and Prisma persistence checks remain pending. Browser interaction and concurrent membership removal require verification before DONE.
+
+## Lint repair on 2026-12-07
+
+The default client npm run lint command reproduced the missing-jiti failure. The configuration now uses an ESM .mjs file, applies TypeScript ESLint to TS/TSX and applies the React rules to TSX. The same default command passes across the client. No configuration-loader dependency was added.
