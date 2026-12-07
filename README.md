@@ -4,6 +4,8 @@ TaskFlow uses React and TypeScript with Express, Prisma and PostgreSQL. The task
 
 The combined application integrates Member 1 authentication, account and administration, Member 2 project and membership management with dashboards, and Member 3 Task Management. The integration includes `origin/develop` at `6c1ee70`.
 
+Task details also support author-owned comments and field-change history. The shared header contains an assignment notification inbox with unread filtering, pagination and read marking. New assignments and updates record their events transactionally. Apply `20261207000200_task_collaboration` through the normal migration command before using these screens against an existing database.
+
 ## Local setup
 
 Use Node.js compatible with Vite 8 and PostgreSQL. Verification used Node.js 24 and PostgreSQL 19 on Windows.

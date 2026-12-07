@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import { projectReadWhere } from "./projectAccess.js";
+import { recordTaskChanges } from './taskEventService.js';
 
 const memberSelect = {
   userId: true,
@@ -66,10 +67,17 @@ export async function removeMember(projectId: number, ownerId: number, memberId:
       if (memberId === ownerId) return "owner";
       const result = await transaction.projectMember.deleteMany({ where: { projectId, userId: memberId } });
       if (result.count === 0) return "member";
+      const assignedTasks = await transaction.task.findMany({
+        where: { projectId, assigneeId: memberId },
+        select: { id: true, status: true, priority: true, deadline: true, assigneeId: true },
+      });
       await transaction.task.updateMany({
         where: { projectId, assigneeId: memberId },
         data: { assigneeId: null },
       });
+      for (const task of assignedTasks) {
+        await recordTaskChanges(transaction, task.id, ownerId, task, { ...task, assigneeId: null });
+      }
       return "removed";
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {

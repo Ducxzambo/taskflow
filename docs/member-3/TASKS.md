@@ -25,6 +25,16 @@ Statuses are `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `BLOCKED` and `DONE`. `BLOCKED`
 | M3-20 | P1 | IN_REVIEW | M3-01 through M3-12, M3-15 if assigned | Root README documents the verified setup, commands and released features using example configuration. |
 | M3-21 | P1 | IN_REVIEW | M3-20, approved demo scope | Presentation materials cover responsibilities, implemented features and a reproducible demo using reviewed flows. |
 
+## Collaboration extension
+
+The requester approved these three functions together on 2026-12-07, including their shared schema, API and layout integration scope.
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-22 | P1 | IN_REVIEW | Task details and project access | Current project participants post comments and edit/delete their own comments. Feeds are paginated, text is escaped, and revoked membership prevents reads and writes. |
+| M3-23 | P1 | IN_REVIEW | Task updates and coordinated schema | Status, assignee, deadline and priority changes record actor, timestamp and before/after values atomically. Membership removal records assignment clearing. Denied and no-op writes produce no events. |
+| M3-24 | P1 | IN_REVIEW | Shared session/layout and task assignment | Initial and changed assignments create recipient notifications atomically. The shared header shows unread counts, unread filtering, pagination, task links and read actions. Current project access scopes every notification operation. |
+
 ## Advanced work
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |

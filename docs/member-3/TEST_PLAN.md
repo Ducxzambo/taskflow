@@ -1,5 +1,14 @@
 # Member 3 test plan
 
+## Collaboration verification on 2026-12-07
+
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 84 HTTP assertions and three assignment/removal overlaps on isolated PostgreSQL. The expected simulated notification failure returns `500` and logs a generic Prisma error before rollback assertions pass.
+- Checks include trimmed comment creation, author-only edit/delete, mismatched task/comment pairs, oversized/unknown fields, bounded pagination without duplicates, activity before/after values and actor identity, no-op suppression, recipient isolation, unread filtering/read marking, hidden feeds after membership removal and cascade cleanup.
+- A disposable PostgreSQL trigger rejected notification insertion. Task fields, activity counts and existing notifications remained consistent through transaction rollback.
+- Chrome passed escaped comment rendering, posting/editing/deletion, history after task updates, the shared notification dropdown, read marking and unread filtering. At 375px the dropdown stayed in the viewport and Escape restored the closed state. Existing project, member, task, dashboard, My Tasks and Kanban flows passed.
+- Member 2's original integration suite passed with an added project-deletion fixture containing all three collaboration record types. The admin dependency verifier accepts the coordinated cascade graph.
+- `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd run test:db` and strict TypeScript checks of the integration scripts passed.
+
 ## Demo seed verification on 2026-12-07
 
 - The application database had all four migrations and contained one user, one project, one membership and no tasks before seeding.

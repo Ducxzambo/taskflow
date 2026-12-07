@@ -1,6 +1,7 @@
 import { json, Router, type ErrorRequestHandler } from "express";
 import { getProjectTask, listProjectTasks, getTaskCreationOptions, postProjectTask, listMyTasks, changeProjectTask } from "../controllers/taskController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
+import { changeComment, getTaskFeed, getNotifications, readNotification } from '../controllers/collaborationController.js';
 
 export const taskRoutes = Router();
 
@@ -27,3 +28,10 @@ taskRoutes.post("/projects/:projectId/tasks", authenticate, json({ limit: "16kb"
 taskRoutes.patch("/projects/:projectId/tasks/:taskId", authenticate, json({ limit: "16kb" }), taskJsonError, changeProjectTask);
 taskRoutes.delete("/projects/:projectId/tasks/:taskId", authenticate, changeProjectTask);
 taskRoutes.get("/tasks/me", authenticate, listMyTasks);
+taskRoutes.get('/projects/:projectId/tasks/:taskId/comments', authenticate, getTaskFeed);
+taskRoutes.post('/projects/:projectId/tasks/:taskId/comments', authenticate, json({ limit: '16kb' }), taskJsonError, changeComment);
+taskRoutes.patch('/projects/:projectId/tasks/:taskId/comments/:commentId', authenticate, json({ limit: '16kb' }), taskJsonError, changeComment);
+taskRoutes.delete('/projects/:projectId/tasks/:taskId/comments/:commentId', authenticate, changeComment);
+taskRoutes.get('/projects/:projectId/tasks/:taskId/activity', authenticate, getTaskFeed);
+taskRoutes.get('/notifications', authenticate, getNotifications);
+taskRoutes.patch('/notifications/:notificationId/read', authenticate, readNotification);

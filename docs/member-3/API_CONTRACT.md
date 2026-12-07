@@ -1,5 +1,29 @@
 # Task API contract
 
+## Collaboration extension on 2026-12-07
+
+The requester approved task comments, activity history and an in-app assignment inbox. The extension uses the existing JWT session, owner/member task read predicate and private no-store response policy.
+
+| Method and path | Request | Response and permission |
+| --- | --- | --- |
+| `GET /api/projects/{projectId}/tasks/{taskId}/comments` | Optional `cursor` and `limit` | `200` with `{ items, nextCursor }` for current project participants. Each item contains `id`, `body`, `authorId`, `author.fullName` or null, `createdAt` and nullable `editedAt`. |
+| `POST /api/projects/{projectId}/tasks/{taskId}/comments` | Strict `{ body }`, trimmed 1–2,000 characters | `201` with the new comment. Any current project participant can post. Author identity comes from the session. |
+| `PATCH /api/projects/{projectId}/tasks/{taskId}/comments/{commentId}` | Same body rules | `200` with the saved comment. Only its author with current project access may edit. A body change sets `editedAt`. |
+| `DELETE /api/projects/{projectId}/tasks/{taskId}/comments/{commentId}` | No body | `204`. Only its author with current project access may delete. The client asks for confirmation. |
+| `GET /api/projects/{projectId}/tasks/{taskId}/activity` | Optional `cursor` and `limit` | `200` with `{ items, nextCursor }`. Items expose `field`, nullable `oldValue`/`newValue`, actor identity/name and `createdAt`. |
+| `GET /api/notifications` | Optional `cursor`, `limit` and `unread=true/false` | `200` with `{ items, nextCursor, unreadCount }` for the authenticated recipient's currently accessible tasks. Items expose actor name, task ID/title/project ID and creation/read timestamps. |
+| `PATCH /api/notifications/{notificationId}/read` | No body | `204` for the recipient with current project access. Repeated marking preserves the first read timestamp. |
+
+The existing success/error envelopes apply. All identifiers and cursors are positive decimal Prisma Int values. Feed queries are strict, default to 20 items, accept at most 50, and order newest-first by ID. `nextCursor` is null on the last page. The unread count covers all currently accessible unread notifications across pages, including when the displayed list is filtered.
+
+Authentication runs first. Invalid parameters, queries or bodies return `400`, oversized JSON returns `413`, and unsupported JSON encodings use the existing `415` handling. Missing/inaccessible/mismatched resources return concealed `404` responses. Editing another author's accessible comment returns `403`. Comment text is rendered as escaped plain text.
+
+Activity fields are `status`, `assignee`, `priority` and `deadline`. Enum values remain machine-readable, assignee values are string user IDs, and deadline values are ISO timestamps. Null represents an unassigned user or cleared deadline. History begins with subsequent field changes. Current actor names are resolved through the user relation. Task updates and membership-removal assignment clearing write history in the same transaction.
+
+Initial assigned creation and an actual assignee change create one recipient notification in the task transaction, including self-assignment. Re-saving the same assignee produces no duplicate. Failure to persist an event or notification rolls back the task write. The header refreshes every 30 seconds while closed and on opening/manual refresh. Open lists support unread filtering and older pages.
+
+Removing a member hides their project notifications and prevents comment/activity access on the next request. Task/project deletion cascades comments, activity and notifications. Existing task rows remain intact under the additive migration, and history starts from newly performed changes.
+
 ## Three-member integration
 
 The application includes Member 2 project/member/dashboard APIs from `origin/develop` at `6c1ee70`. All modules use Member 1 JWT authentication and the same Prisma client. Project/member/dashboard contracts remain in `docs/member-2/API_CONTRACT.md`. Task endpoints and their error mappings remain as specified below. Membership removal shares the task/membership locking protocol with task writes, using fresh Read Committed reads after locks are acquired.

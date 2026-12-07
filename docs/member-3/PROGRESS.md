@@ -1,5 +1,13 @@
 # Member 3 progress
 
+## Comments, activity and notifications on 2026-12-07
+
+M3-22, M3-23 and M3-24 are implemented for combined review. The extension adds author-owned task comments, immutable status/assignee/deadline/priority history, and a shared assignment inbox with unread filtering, pagination, read marking and task links. Project access is revalidated for every operation. Membership removal records automatic assignment clearing and hides that project's notifications from the removed user.
+
+Events and notifications share the task transaction. A simulated notification persistence failure proved that task and history changes roll back together. The admin project cascade verifier was extended for the three tables and passed the original Member 2 suite with collaboration records present.
+
+The isolated integration suite passed 84 HTTP checks, three assignment/removal overlaps and Chrome desktop/mobile checks for posting/editing/deleting escaped comments, history display and read/unread notifications. Client/server builds and typechecks, lint, unit tests, standalone migration checks and strict script checks passed. Application migration approval was requested after automatic approval review blocked the initial deploy attempt under AGENTS.md.
+
 ## Local demo dataset on 2026-12-07
 
 The requester authorized sample data for functional checks. The local database was reachable and all four migrations were applied. Seeding added eight accounts, six projects, thirteen memberships and 24 tasks alongside one existing account and project. Running the seed again created zero additional records.

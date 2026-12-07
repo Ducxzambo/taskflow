@@ -1,7 +1,8 @@
-type IconName = 'check' | 'mail' | 'lock' | 'user' | 'eye' | 'eyeOff' | 'arrow' | 'logout' | 'shield' | 'alert' | 'chevron' | 'folder' | 'calendar' | 'search'
+type IconName = 'check' | 'mail' | 'lock' | 'user' | 'eye' | 'eyeOff' | 'arrow' | 'logout' | 'shield' | 'alert' | 'chevron' | 'folder' | 'calendar' | 'search' | 'bell'
 
 export function AuthIcon({ name, size = 20 }: { name: IconName; size?: number }) {
   const paths = {
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
     check: <path d="m5 12 4 4L19 6" />,
     mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
     lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" /></>,

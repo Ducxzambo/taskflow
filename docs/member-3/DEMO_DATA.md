@@ -62,7 +62,15 @@ Dates are relative to the initial seed day. Website Launch initially has 3 compl
 9. Toggle Kanban, move an authorized task through its status select and verify the result on the table and dashboard. Repeat on a narrow mobile viewport using the Menu button.
 10. In Delete Sandbox, cancel task deletion once and then confirm. Check the task disappears and its former detail URL returns an unavailable state.
 
-## Automated regression
+## Collaboration checks
+
+1. Open a task as Alice, post a comment and edit it. Sign in as the member and confirm that Alice's comment has no author edit/delete controls. Post a separate member comment, edit it and exercise deletion confirmation.
+2. As Alice, change task priority, deadline, status and assignee. Inspect Activity for actor, timestamp and before/after values. Re-saving identical values adds no new history. Earlier demo data starts with empty history until new changes occur.
+3. Assign a task to the member. Sign in as the member and open the header bell, or allow its 30-second refresh. Test unread-only filtering, read marking and the link to the task.
+4. Remove the shared member from Delete Sandbox. Confirm the assignment-clearing activity as the owner. The removed member loses comment/history access and that project's inbox entries disappear.
+5. Delete a sandbox task or project and confirm its comments, activity and notifications are removed with it.
+
+## Automated regression commands
 
 ```powershell
 npm.cmd test

@@ -125,7 +125,14 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     await call(path, 204, { ...owner, method: 'DELETE' });
     assert.equal(await prisma.task.count({ where: { projectId: atlas.id } }), 0);
     assert.equal(await prisma.projectMember.count({ where: { projectId: atlas.id } }), 0);
+    const archiveTask = await prisma.task.create({ data: { projectId: archive.id, title: 'Cascade collaboration', status: 'TODO', priority: 'LOW' } });
+    await prisma.taskComment.create({ data: { taskId: archiveTask.id, authorId: owner.user.id, body: 'Remove with task' } });
+    await prisma.taskActivity.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, field: 'status', oldValue: 'TODO', newValue: 'DONE' } });
+    await prisma.notification.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, recipientId: owner.user.id } });
     await call('/admin/projects/' + archive.id, 204, { ...outsider, method: 'DELETE' });
+    assert.equal(await prisma.taskComment.count(), 0);
+    assert.equal(await prisma.taskActivity.count(), 0);
+    assert.equal(await prisma.notification.count(), 0);
     await call('/auth/logout', 204, { ...owner, method: 'POST' });
     await prisma.user.update({ where: { id: member.user.id }, data: { status: 'LOCKED' } });
     await call('/projects', 401, member);

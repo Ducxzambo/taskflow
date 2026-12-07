@@ -35,7 +35,7 @@ try {
   for (let attempt = 0; attempt < 100 && !output.includes("ready to accept connections"); attempt++) await delay(100);
   assert(output.includes("ready to accept connections"), output);
   const options = ["-h", "127.0.0.1", "-p", String(port), "-U", "taskflowqa", "-d", "postgres", "-v", "ON_ERROR_STOP=1"];
-  for (const migration of ["20261203000000_baseline", "20261203000100_extend_project_membership", "20261207000000_task_description", "20261207000100_task_created_at"]) {
+  for (const migration of ["20261203000000_baseline", "20261203000100_extend_project_membership", "20261207000000_task_description", "20261207000100_task_created_at", "20261207000200_task_collaboration"]) {
     run("psql", [...options, "-f", `prisma/migrations/${migration}/migration.sql`]);
   }
   process.env.DATABASE_URL = `postgresql://taskflowqa@127.0.0.1:${port}/postgres`;
@@ -73,12 +73,66 @@ try {
   const path = `/projects/${project.id}/tasks`;
   const task = await request(path, 201, ownerToken, "POST", { title: "Release QA", priority: "HIGH", assigneeId: member.id });
   const detail = `${path}/${task.id}`;
+  await request(detail + '/comments', 401);
+  await request(detail + '/comments', 404, outsideToken);
+  await request(detail + '/activity', 404, outsideToken);
+  await request(`/projects/${other.id}/tasks/${task.id}/comments`, 404, ownerToken);
+  const comment = await request(detail + '/comments', 201, memberToken, 'POST', { body: '  Review this task  ' });
+  assert.equal(comment.body, 'Review this task');
+  assert.equal(comment.author.fullName, member.fullName);
+  await request(detail + '/comments', 400, ownerToken, 'POST', { body: ' ' });
+  await request(detail + '/comments', 400, ownerToken, 'POST', { body: 'x'.repeat(2001) });
+  await request(detail + '/comments', 400, ownerToken, 'POST', { body: 'Attempt impersonation', authorId: owner.id });
+  await request(detail + '/comments/' + comment.id, 403, ownerToken, 'PATCH', { body: 'Other author' });
+  await request(detail + '/comments/' + comment.id, 403, ownerToken, 'DELETE');
+  const edited = await request(detail + '/comments/' + comment.id, 200, memberToken, 'PATCH', { body: 'Updated by author' });
+  assert(edited.editedAt);
+  assert.equal(edited.body, 'Updated by author');
+  const sibling = await request(path, 201, ownerToken, 'POST', { title: 'Sibling task', priority: 'LOW' });
+  await request(`${path}/${sibling.id}/comments/${comment.id}`, 404, memberToken, 'DELETE');
+  await request(`${path}/${sibling.id}`, 204, ownerToken, 'DELETE');
+  for (let i = 0; i < 3; i++) await request(detail + '/comments', 201, ownerToken, 'POST', { body: 'Page ' + i });
+  const commentPage = await request(detail + '/comments?limit=2', 200, memberToken);
+  assert.equal(commentPage.items.length, 2);
+  assert(commentPage.nextCursor);
+  const olderComments = await request(detail + '/comments?limit=2&cursor=' + commentPage.nextCursor, 200, memberToken);
+  assert.equal(olderComments.items.length, 2);
+  assert(!olderComments.items.some((item: { id: number }) => commentPage.items.some((first: { id: number }) => first.id === item.id)));
+  await request(detail + '/comments?limit=51', 400, memberToken);
+  const initialInbox = await request('/notifications', 200, memberToken);
+  assert.equal(initialInbox.unreadCount, 1);
+  assert.equal(initialInbox.items[0].task.id, task.id);
+  await request('/notifications/' + initialInbox.items[0].id + '/read', 404, outsideToken, 'PATCH');
+  await request('/notifications/' + initialInbox.items[0].id + '/read', 204, memberToken, 'PATCH');
+  await request('/notifications/' + initialInbox.items[0].id + '/read', 204, memberToken, 'PATCH');
+  assert.equal((await request('/notifications', 200, memberToken)).unreadCount, 0);
+  assert.equal((await request('/notifications?unread=true', 200, memberToken)).items.length, 0);
+  assert.equal((await request('/notifications?unread=false', 200, memberToken)).items.length, 1);
+  await request('/notifications?cursor=invalid', 400, memberToken);
+  assert.equal((await request('/notifications', 200, outsideToken)).items.length, 0);
+  const paginatedTasks = [];
+  for (let i = 0; i < 3; i++) paginatedTasks.push(await request(path, 201, ownerToken, 'POST', { title: 'Notification page ' + i, priority: 'LOW', assigneeId: member.id }));
+  const notificationPage = await request('/notifications?limit=2', 200, memberToken);
+  assert.equal(notificationPage.items.length, 2);
+  const olderNotifications = await request('/notifications?limit=2&cursor=' + notificationPage.nextCursor, 200, memberToken);
+  assert.equal(olderNotifications.items.length, 2);
+  assert(!olderNotifications.items.some((item: { id: number }) => notificationPage.items.some((first: { id: number }) => first.id === item.id)));
+  for (const item of paginatedTasks) await request(`${path}/${item.id}`, 204, ownerToken, 'DELETE');
   await request(detail, 401, undefined, "PATCH", { status: "DONE" });
   await request(detail, 403, memberToken, "PATCH", { title: "Unauthorized" });
   await request(detail, 403, memberToken, "PATCH", { status: "DONE", priority: "LOW" });
   await request(detail, 404, outsideToken, "DELETE");
   await request(`/projects/${other.id}/tasks/${task.id}`, 404, ownerToken, "PATCH", { status: "DONE" });
   assert.equal((await request(detail, 200, memberToken, "PATCH", { status: "IN_PROGRESS" })).status, "IN_PROGRESS");
+  const firstActivity = await request(detail + '/activity', 200, memberToken);
+  assert.equal(firstActivity.items[0].field, 'status');
+  assert.equal(firstActivity.items[0].oldValue, 'TODO');
+  assert.equal(firstActivity.items[0].newValue, 'IN_PROGRESS');
+  assert.equal(firstActivity.items[0].actor.id, member.id);
+  assert.equal((await request(detail + '/activity/', 200, memberToken)).items[0].field, 'status');
+  await request(detail, 200, ownerToken, 'PATCH', { status: 'IN_PROGRESS', assigneeId: member.id });
+  assert.equal((await request(detail + '/activity', 200, ownerToken)).items.length, 1);
+  assert.equal(await prisma.notification.count(), 1);
   await request(detail, 400, ownerToken, "PATCH", {});
   await request(detail, 400, ownerToken, "PATCH", { deadline: "2030-02-30T00:00:00Z" });
   await request(detail, 400, ownerToken, "PATCH", { assigneeId: outsider.id });
@@ -90,11 +144,40 @@ try {
   assert.equal((await request(path + "?search=RELEASE&status=IN_PROGRESS&priority=LOW&sort=deadline", 200, memberToken)).length, 1);
   assert.equal((await request(path + "?search=missing", 200, memberToken)).length, 0);
   assert.equal((await request(path + "?sort=createdAt&direction=desc", 200, ownerToken)).length, 1);
+  const activityPage = await request(detail + '/activity?limit=2', 200, memberToken);
+  assert.equal(activityPage.items.length, 2);
+  assert(activityPage.nextCursor);
+  assert((await request(detail + '/activity?limit=2&cursor=' + activityPage.nextCursor, 200, memberToken)).items.length > 0);
+  const beforeFailure = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
+  const eventsBeforeFailure = await prisma.taskActivity.count();
+  await prisma.$executeRawUnsafe("CREATE FUNCTION reject_demo_notification() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Simulated notification failure'; END $$");
+  await prisma.$executeRawUnsafe('CREATE TRIGGER reject_demo_notification BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION reject_demo_notification()');
+  try {
+    await request(detail, 500, ownerToken, 'PATCH', { assigneeId: owner.id, priority: 'HIGH' });
+    const unchanged = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
+    assert.equal(unchanged.assigneeId, beforeFailure.assigneeId);
+    assert.equal(unchanged.priority, beforeFailure.priority);
+    assert.equal(await prisma.taskActivity.count(), eventsBeforeFailure);
+  } finally {
+    await prisma.$executeRawUnsafe('DROP TRIGGER reject_demo_notification ON notifications');
+    await prisma.$executeRawUnsafe('DROP FUNCTION reject_demo_notification()');
+  }
   const dashboard = await request(`/projects/${project.id}/dashboard`, 200, memberToken);
   assert.equal(dashboard.totalTasks, 1);
   assert.equal(dashboard.completedTasks, 0);
   await request(`/projects/${project.id}/members/${member.id}`, 204, ownerToken, 'DELETE');
   await request(detail, 404, memberToken, "PATCH", { status: "DONE" });
+  await request(detail + '/comments/' + comment.id, 404, memberToken, 'PATCH', { body: 'Revoked' });
+  await request(detail + '/comments', 404, memberToken);
+  await request(detail + '/activity', 404, memberToken);
+  const hiddenInbox = await request('/notifications', 200, memberToken);
+  assert.equal(hiddenInbox.items.length, 0);
+  assert.equal(hiddenInbox.unreadCount, 0);
+  await request('/notifications/' + initialInbox.items[0].id + '/read', 404, memberToken, 'PATCH');
+  const removalHistory = await request(detail + '/activity', 200, ownerToken);
+  assert.equal(removalHistory.items[0].field, 'assignee');
+  assert.equal(removalHistory.items[0].oldValue, String(member.id));
+  assert.equal(removalHistory.items[0].newValue, null);
   assert.equal((await request("/tasks/me", 200, memberToken)).length, 0);
   assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "DONE" })).deadline, null);
   // Exercise assignment/removal overlap using the shared removal transaction order.
@@ -113,6 +196,9 @@ try {
   await request(detail, 204, ownerToken, "DELETE");
   await request(detail, 404, ownerToken);
   assert.equal(await prisma.task.count(), 0);
+  assert.equal(await prisma.taskComment.count(), 0);
+  assert.equal(await prisma.taskActivity.count(), 0);
+  assert.equal(await prisma.notification.count(), 0);
   if (process.env.TASKFLOW_BROWSER_TEST === "1") {
     const { verifyTaskBrowser } = await import("./taskBrowser.js");
     await verifyTaskBrowser(base, project.id, owner.email, password);
@@ -121,7 +207,7 @@ try {
   run('psql', [...options, '-c', `CREATE DATABASE ${tv2Database}`]);
   const tv2Options = [...options];
   tv2Options[tv2Options.indexOf('-d') + 1] = tv2Database;
-  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at']) {
+  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at', '20261207000200_task_collaboration']) {
     run('psql', [...tv2Options, '-f', `prisma/migrations/${migration}/migration.sql`]);
   }
   const tv2 = spawnSync(process.execPath, ['--test', 'test/tv2.integration.mjs'], {

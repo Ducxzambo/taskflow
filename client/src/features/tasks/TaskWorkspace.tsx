@@ -1,27 +1,14 @@
-import axios, { AxiosHeaders } from 'axios'
-import { useMemo } from 'react'
 import { Link, Navigate, useParams, useLocation } from 'react-router-dom'
-import { useAuth } from '../auth/authContext'
+import { useSessionClient } from '../auth/useSessionClient'
 import { ProjectTaskListPage } from './ProjectTaskListPage'
 import { ProjectTaskDetailPage } from './ProjectTaskDetailPage'
 import { MyTasksPage } from './MyTasksPage'
 import { WorkspaceShell } from '../../components/WorkspaceShell'
 
 export function TaskWorkspace() {
-  const { requestWithSession } = useAuth()
   const { projectId, taskId } = useParams()
   const location = useLocation()
-  const client = useMemo(() => {
-    const adapter = axios.getAdapter(axios.defaults.adapter)
-    return axios.create({
-      baseURL: '/api',
-      timeout: 8_000,
-      adapter: (config) => requestWithSession((token) => adapter({
-        ...config,
-        headers: AxiosHeaders.from(config.headers).set('Authorization', `Bearer ${token}`),
-      })),
-    })
-  }, [requestWithSession])
+  const client = useSessionClient()
 
   if (location.pathname === '/tasks/me') return <WorkspaceShell current="My Tasks"><MyTasksPage client={client} /></WorkspaceShell>
   if (!projectId) return <Navigate to="/projects" replace />

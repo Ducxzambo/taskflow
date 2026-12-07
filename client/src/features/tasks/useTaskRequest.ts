@@ -1,5 +1,5 @@
 import { isAxiosError, type AxiosInstance } from 'axios'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getTaskData } from './projectTasksApi'
 
 type TaskOutcome<T> = { data: T } | { errorStatus: number | undefined }
@@ -36,5 +36,6 @@ export function useTaskRequest<T>(client: AxiosInstance, path: string) {
   const outcome = result?.client === client && result.path === path && result.attempt === attempt
     ? result.outcome
     : null
-  return { outcome, retry: () => setAttempt((current) => current + 1) }
+  const retry = useCallback(() => setAttempt(current => current + 1), [])
+  return { outcome, retry }
 }
