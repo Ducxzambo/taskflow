@@ -58,6 +58,7 @@ function AuthenticationRoutes() {
       </Route>
       <Route element={<ProtectedRoutes />}>
         <Route path="/tasks" element={<TaskWorkspace />} />
+        <Route path="/tasks/me" element={<TaskWorkspace />} />
         <Route path="/projects/:projectId/tasks/:taskId?" element={<TaskWorkspace />} />
         <Route path="/account" element={<AccountPage />} />
         <Route element={<RequireAdmin />}>

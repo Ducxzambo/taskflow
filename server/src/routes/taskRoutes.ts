@@ -1,5 +1,5 @@
 import { json, Router, type ErrorRequestHandler } from "express";
-import { getProjectTask, listProjectTasks, getTaskCreationOptions, postProjectTask } from "../controllers/taskController.js";
+import { getProjectTask, listProjectTasks, getTaskCreationOptions, postProjectTask, listMyTasks, changeProjectTask } from "../controllers/taskController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 
 export const taskRoutes = Router();
@@ -24,3 +24,6 @@ const taskJsonError: ErrorRequestHandler = (error: unknown, _request, response, 
 };
 
 taskRoutes.post("/projects/:projectId/tasks", authenticate, json({ limit: "16kb" }), taskJsonError, postProjectTask);
+taskRoutes.patch("/projects/:projectId/tasks/:taskId", authenticate, json({ limit: "16kb" }), taskJsonError, changeProjectTask);
+taskRoutes.delete("/projects/:projectId/tasks/:taskId", authenticate, changeProjectTask);
+taskRoutes.get("/tasks/me", authenticate, listMyTasks);

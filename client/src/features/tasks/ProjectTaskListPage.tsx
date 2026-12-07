@@ -1,15 +1,18 @@
 import type { AxiosInstance } from 'axios'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { ProjectTaskTable } from './ProjectTaskTable'
 import { TaskReadError } from './TaskReadError'
 import { isTaskRouteId, projectTasksPath, type ProjectTask, type TaskCreationOptions } from './projectTasksApi'
 import { CreateTaskForm } from './CreateTaskForm'
 import { useTaskRequest } from './useTaskRequest'
 import './projectTaskList.css'
+import { TaskFilters } from './TaskFilters'
+import { TaskBoard } from './TaskBoard'
 
-function ProjectTaskResults({ client, projectId }: { client: AxiosInstance; projectId: string }) {
-  const { outcome, retry } = useTaskRequest<ProjectTask[]>(client, projectTasksPath(projectId))
+function ProjectTaskResults({ client, projectId, board, canManage }: { client: AxiosInstance; projectId: string; board: boolean; canManage: boolean }) {
+  const [params] = useSearchParams()
+  const { outcome, retry } = useTaskRequest<ProjectTask[]>(client, projectTasksPath(projectId) + '?' + params.toString())
 
   if (!outcome) {
     return <p className="project-task-message" role="status">Loading tasks…</p>
@@ -23,7 +26,8 @@ function ProjectTaskResults({ client, projectId }: { client: AxiosInstance; proj
     return <p className="project-task-message" role="status">No tasks in this project.</p>
   }
 
-  return <ProjectTaskTable projectId={projectId} tasks={outcome.data} />
+  return board ? <TaskBoard tasks={outcome.data} projectId={projectId} client={client} canManage={canManage} onSaved={retry} />
+    : <ProjectTaskTable projectId={projectId} tasks={outcome.data} />
 }
 
 function ProjectTasksContent({ client, projectId }: { client: AxiosInstance; projectId: string }) {
@@ -31,8 +35,11 @@ function ProjectTasksContent({ client, projectId }: { client: AxiosInstance; pro
   const [creating, setCreating] = useState(false)
   const [revision, setRevision] = useState(0)
   const [created, setCreated] = useState<ProjectTask | null>(null)
+  const [board, setBoard] = useState(false)
   const options = outcome && 'data' in outcome ? outcome.data : null
   return <>
+    <TaskFilters />
+    <button type="button" aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Show table' : 'Show Kanban'}</button>
     {outcome && 'errorStatus' in outcome && <div>
       <p role="alert">Task creation permissions could not be loaded.</p>
       <button type="button" onClick={retry}>Retry permissions</button>
@@ -43,7 +50,7 @@ function ProjectTasksContent({ client, projectId }: { client: AxiosInstance; pro
           onCreated={(task) => { setCreated(task); setCreating(false); setRevision((value) => value + 1) }} />
       : <button type="button" onClick={() => { setCreated(null); setCreating(true) }}>Create task</button>)}
     {created && <p role="status">Task “{created.title}” created.</p>}
-    <ProjectTaskResults key={revision} client={client} projectId={projectId} />
+    <ProjectTaskResults key={revision} client={client} projectId={projectId} board={board} canManage={options?.canCreate ?? false} />
   </>
 }
 

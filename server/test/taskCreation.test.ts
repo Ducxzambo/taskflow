@@ -79,7 +79,7 @@ test("owner creates an unassigned TODO task with nullable optional fields", asyn
   assert.deepEqual(create.mock.calls[0].arguments[0].data, {
     ...validInput, projectId: 1, status: "TODO", description: null, deadline: null, assigneeId: null,
   });
-  assert.equal(execute.mock.callCount(), 1);
+  assert.equal(execute.mock.callCount(), 2);
   assert.match(String(execute.mock.calls[0].arguments), /IN ROW EXCLUSIVE MODE/);
 });
 
@@ -88,7 +88,7 @@ test("assigned creation validates active membership and serializes with assignme
   const result = await createProjectTask(1, 1, {
     ...validInput, assigneeId: 3, description: "Details", deadline: "2030-01-01T12:30:00+07:00",
   });
-  assert.equal(execute.mock.callCount(), 1);
+  assert.equal(execute.mock.callCount(), 2);
   assert.match(String(execute.mock.calls[0].arguments), /IN SHARE ROW EXCLUSIVE MODE/);
   assert.deepEqual(assigneeLookup.mock.calls[0].arguments[0].where, {
     id: 3, status: "ACTIVE", OR: [{ id: 1 }, { memberships: { some: { projectId: 1 } } }],

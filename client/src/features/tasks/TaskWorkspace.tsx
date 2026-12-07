@@ -1,15 +1,17 @@
 import axios, { AxiosHeaders } from 'axios'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/authContext'
 import { ProjectTaskListPage } from './ProjectTaskListPage'
 import { ProjectTaskDetailPage } from './ProjectTaskDetailPage'
 import { isTaskRouteId, projectTasksPath } from './projectTasksApi'
+import { MyTasksPage } from './MyTasksPage'
 
 export function TaskWorkspace() {
   const { requestWithSession, signOut } = useAuth()
   const { projectId, taskId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [selection, setSelection] = useState('')
   const client = useMemo(() => {
     const adapter = axios.getAdapter(axios.defaults.adapter)
@@ -30,9 +32,9 @@ export function TaskWorkspace() {
 
   return <>
     <nav className="project-tasks-content" aria-label="Task navigation">
-      <Link to="/account">Account</Link> · <Link to="/tasks">Open a project</Link>
+      <Link to="/account">Account</Link> · <Link to="/tasks">Open a project</Link> · <Link to="/tasks/me">My Tasks</Link>
     </nav>
-    {projectId ? taskId
+    {location.pathname === '/tasks/me' ? <MyTasksPage client={client} /> : projectId ? taskId
       ? <ProjectTaskDetailPage authenticatedClient={client} onSignOut={() => void signOut()} />
       : <ProjectTaskListPage authenticatedClient={client} onSignOut={() => void signOut()} />
       : <main className="project-tasks-content">

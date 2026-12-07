@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --import tsx --test test/*.test.ts",
     "test:db": "node --import tsx scripts/testMigrations.ts",
+    "test:http": "node --import tsx scripts/testTaskHttp.ts",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",

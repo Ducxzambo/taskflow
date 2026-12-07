@@ -250,3 +250,21 @@
 }
 .task-create-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .project-task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.task-filters { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; align-items: end; }
+.task-filters label { display: grid; gap: 6px; flex: 1 1 150px; min-width: 0; }
+.task-filters input, .task-filters select, .task-status-control select {
+  width: 100%; min-height: 44px; padding: 8px; font: inherit; border: 1px solid #b5becb; border-radius: 6px; background: white; color: #202534;
+}
+.project-tasks-content button { min-height: 44px; padding: 8px 14px; cursor: pointer; font: inherit; }
+.project-tasks-content button:disabled { cursor: wait; opacity: .65; }
+.project-tasks-content :focus-visible { outline: 3px solid var(--task-accent, #5143b8); outline-offset: 3px; }
+.task-actions { padding-block: 16px; border-top: 1px solid #d9deea; }
+.task-status-control { margin-block: 12px; max-width: 320px; }
+.task-status-control label { display: grid; gap: 6px; }
+.task-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.task-board section { min-width: 0; padding: 12px; background: #f3f5fa; border-radius: 10px; }
+.task-board-card, .my-tasks li { padding: 16px; margin-bottom: 12px; background: white; border: 1px solid #d9deea; border-radius: 8px; overflow-wrap: anywhere; }
+.task-board-card h3 { margin-top: 0; }
+.my-tasks { padding: 0; list-style: none; }
+@media (max-width: 760px) { .task-board { grid-template-columns: 1fr; } }

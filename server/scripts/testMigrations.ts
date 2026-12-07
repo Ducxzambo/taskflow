@@ -27,6 +27,7 @@ const files = [
   "prisma/migrations/20261203000100_extend_project_membership/migration.sql",
   descriptionMigration,
   descriptionMigration,
+  "prisma/migrations/20261207000100_task_created_at/migration.sql",
   "test/migrationAssertions.sql",
 ];
 const sql = files.map((file) => readFileSync(join(serverRoot, file), "utf8")).join("\n\n")

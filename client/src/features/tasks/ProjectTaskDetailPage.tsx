@@ -5,6 +5,7 @@ import { TaskReadError } from './TaskReadError'
 import { isTaskRouteId, projectTasksPath, type ProjectTask } from './projectTasksApi'
 import { useTaskRequest } from './useTaskRequest'
 import './projectTaskList.css'
+import { TaskActions } from './TaskActions'
 
 function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) {
   const { outcome, retry } = useTaskRequest<ProjectTask>(client, path)
@@ -20,12 +21,14 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
   return (
     <article className="project-task-detail" aria-labelledby="task-title">
       <h2 id="task-title">{task.title}</h2>
+      <p>Assignee {task.assigneeId ? `#${task.assigneeId}` : 'unassigned'}</p>
       {task.description && <p className="project-task-description">{task.description}</p>}
       <dl className="project-task-detail__fields">
         <div><dt>Priority</dt><dd><TaskPriority priority={task.priority} /></dd></div>
         <div><dt>Status</dt><dd><TaskStatus status={task.status} /></dd></div>
         <div><dt>Due date</dt><dd><TaskDeadline deadline={task.deadline} /></dd></div>
       </dl>
+      <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={retry} />
     </article>
   )
 }
