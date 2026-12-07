@@ -1,5 +1,9 @@
 # Member 3 test plan
 
+## Local deployment verification on 2026-12-07
+
+After explicit requester approval, Prisma Migrate deployed the collaboration migration to the local application database. Existing row counts remained nine users, seven projects, fourteen memberships and 24 tasks. Prisma queried all three collaboration tables successfully. The restarted backend returned connected health, and the Alice demo account signed in successfully. Authenticated comments, activity and unread-notification GET endpoints each returned `200` with empty initial feeds. Credential and token values remained private.
+
 ## Collaboration verification on 2026-12-07
 
 - `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 84 HTTP assertions and three assignment/removal overlaps on isolated PostgreSQL. The expected simulated notification failure returns `500` and logs a generic Prisma error before rollback assertions pass.

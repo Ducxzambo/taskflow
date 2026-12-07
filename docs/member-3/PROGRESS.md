@@ -1,5 +1,11 @@
 # Member 3 progress
 
+## Local collaboration migration approved on 2026-12-07
+
+The requester explicitly approved applying the collaboration migration to the local application database. `20261207000200_task_collaboration` was deployed successfully. Counts before and after remained nine users, seven projects, fourteen memberships and 24 tasks. The three new tables initially contained zero records.
+
+The backend watcher was restarted in the background. Health reported a connected database on port 5000. A real Alice demo login and authenticated GET requests for task comments, activity and unread notifications all returned `200`. The earlier migration approval blocker is resolved. M3-22 through M3-24 remain `IN_REVIEW`.
+
 ## Comments, activity and notifications on 2026-12-07
 
 M3-22, M3-23 and M3-24 are implemented for combined review. The extension adds author-owned task comments, immutable status/assignee/deadline/priority history, and a shared assignment inbox with unread filtering, pagination, read marking and task links. Project access is revalidated for every operation. Membership removal records automatic assignment clearing and hides that project's notifications from the removed user.
