@@ -18,6 +18,7 @@ const monthFormat = new Intl.DateTimeFormat('vi-VN', { month: '2-digit' })
 const statusLabels: Record<AdminProjectTask['status'], string> = {
   TODO: 'Chưa bắt đầu',
   IN_PROGRESS: 'Đang làm',
+  IN_REVIEW: 'Chờ duyệt',
   DONE: 'Hoàn thành',
 }
 const priorityLabels: Record<AdminProjectTask['priority'], string> = { LOW: 'Thấp', MEDIUM: 'Vừa', HIGH: 'Cao' }
@@ -26,6 +27,7 @@ function TaskProgress({ project }: { project: AdminProjectDetail }) {
   const segments = [
     { label: 'Hoàn thành', value: project.taskStats.done, tone: 'done' },
     { label: 'Đang làm', value: project.taskStats.inProgress, tone: 'progress' },
+    { label: 'Chờ duyệt', value: project.taskStats.inReview, tone: 'progress' },
     { label: 'Chưa bắt đầu', value: project.taskStats.todo, tone: 'todo' },
   ] as const
 

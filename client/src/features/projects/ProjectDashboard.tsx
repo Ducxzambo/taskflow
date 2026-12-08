@@ -7,6 +7,7 @@ type Stats = {
   totalTasks: number
   completedTasks: number
   incompleteTasks: number
+  reviewTasks: number
   overdueTasks: number
   progress: number
 }
@@ -14,7 +15,7 @@ type Stats = {
 type TaskPreview = {
   id: number
   title: string
-  status: 'TODO' | 'IN_PROGRESS' | 'DONE'
+  status: 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE'
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
   deadline: string | null
   assignee: { fullName: string } | null
@@ -23,13 +24,14 @@ type TaskPreview = {
 type ProjectStats = Stats & { recentTasks: TaskPreview[]; upcomingTasks: TaskPreview[] }
 type WorkspaceStats = Stats & { projectCount: number }
 
-const taskStatuses = { TODO: 'To do', IN_PROGRESS: 'In progress', DONE: 'Done' }
+const taskStatuses = { TODO: 'To do', IN_PROGRESS: 'In progress', IN_REVIEW: 'Awaiting review', DONE: 'Done' }
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
 function StatsCards({ data }: { data: Stats }) {
   const cards = [
     { label: 'Total tasks', value: data.totalTasks },
     { label: 'Completed', value: data.completedTasks },
+    { label: 'Awaiting review', value: data.reviewTasks },
     { label: 'Overdue', value: data.overdueTasks },
     { label: 'Progress', value: data.progress + '%' },
   ]

@@ -1,5 +1,5 @@
 import { isAxiosError, type AxiosInstance } from 'axios'
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTaskRequest } from './useTaskRequest'
 
 type Attachment = { id: number; filename: string; contentType: string; size: number; createdAt: string; uploader: { fullName: string } | null; canDelete: boolean }
@@ -20,8 +20,10 @@ async function attachmentError(error: unknown): Promise<string> {
   return 'Could not complete the attachment request. Check your connection and try again.'
 }
 
-export function TaskAttachments({ client, path }: { client: AxiosInstance; path: string }) {
-  const { outcome, retry } = useTaskRequest<{ items: Attachment[] }>(client, path + '/attachments')
+export function TaskAttachments({ client, path, title = 'Attachments' }: { client: AxiosInstance; path: string; title?: string }) {
+  const headingId = useId()
+  const inputId = useId()
+  const { outcome, retry } = useTaskRequest<{ items: Attachment[]; canUpload: boolean }>(client, path + '/attachments')
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -60,14 +62,14 @@ export function TaskAttachments({ client, path }: { client: AxiosInstance; path:
     }, `Download started: ${item.filename}`)
   }
 
-  return <section className="task-attachments" aria-labelledby="task-attachments-heading">
-    <div className="project-heading"><h2 id="task-attachments-heading">Attachments</h2><button type="button" disabled={busy} onClick={retry}>Refresh attachments</button></div>
-    <p>PNG, JPEG, WebP or PDF · up to 5 MB each · 10 files per task</p>
-    <form className="task-attachment-form" onSubmit={event => void upload(event)}>
-      <label htmlFor="task-attachment-file">Attach a document or image</label>
-      <input id="task-attachment-file" ref={input} type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" disabled={busy} onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); setSuccess('') }} />
+  return <section className="task-attachments" aria-labelledby={headingId}>
+    <div className="project-heading"><h3 id={headingId}>{title}</h3><button type="button" disabled={busy} onClick={retry}>Refresh attachments</button></div>
+    <p>PNG, JPEG, WebP or PDF · up to 5 MB each · 10 files per section</p>
+    {outcome && 'data' in outcome && outcome.data.canUpload && <form className="task-attachment-form" onSubmit={event => void upload(event)}>
+      <label htmlFor={inputId}>Attach a document or image</label>
+      <input id={inputId} data-attachment-file ref={input} type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" disabled={busy} onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); setSuccess('') }} />
       <button className="project-primary" disabled={busy || !file || !outcome || 'errorStatus' in outcome || outcome.data.items.length >= 10}>{busy ? 'Working…' : 'Upload attachment'}</button>
-    </form>
+    </form>}
     {error && <p role="alert">{error}</p>}{success && <p role="status">{success}</p>}
     {!outcome ? <p role="status">Loading attachments…</p> : 'errorStatus' in outcome
       ? <div><p role="alert">Attachments are unavailable.</p><button type="button" onClick={retry}>Retry attachments</button></div>

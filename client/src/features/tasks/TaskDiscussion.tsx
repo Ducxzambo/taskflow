@@ -8,7 +8,7 @@ type Activity = { id: number; field: string; oldValue: string | null; newValue: 
 type Feed<Item> = { items: Item[]; nextCursor: number | null }
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const fieldLabels: Record<string, string> = { status: 'Status', assignee: 'Assignee', priority: 'Priority', deadline: 'Deadline' }
-const valueLabels: Record<string, string> = { TODO: 'To do', IN_PROGRESS: 'In progress', DONE: 'Done', LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' }
+const valueLabels: Record<string, string> = { TODO: 'To do', IN_PROGRESS: 'In progress', IN_REVIEW: 'Awaiting review', DONE: 'Done', LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' }
 
 function activityValue(field: string, value: string | null) {
   if (value === null) return field === 'assignee' ? 'Unassigned' : 'No deadline'

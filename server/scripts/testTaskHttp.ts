@@ -35,11 +35,12 @@ try {
   for (let attempt = 0; attempt < 100 && !output.includes("ready to accept connections"); attempt++) await delay(100);
   assert(output.includes("ready to accept connections"), output);
   const options = ["-h", "127.0.0.1", "-p", String(port), "-U", "taskflowqa", "-d", "postgres", "-v", "ON_ERROR_STOP=1"];
-  for (const migration of ["20261203000000_baseline", "20261203000100_extend_project_membership", "20261207000000_task_description", "20261207000100_task_created_at", "20261207000200_task_collaboration", "20261207000300_task_attachments"]) {
+  for (const migration of ["20261203000000_baseline", "20261203000100_extend_project_membership", "20261207000000_task_description", "20261207000100_task_created_at", "20261207000200_task_collaboration", "20261207000300_task_attachments", "20261208000000_task_submissions_storage"]) {
     run("psql", [...options, "-f", `prisma/migrations/${migration}/migration.sql`]);
   }
   process.env.DATABASE_URL = `postgresql://taskflowqa@127.0.0.1:${port}/postgres`;
   process.env.JWT_SECRET = randomBytes(32).toString("hex");
+  process.env.FILE_STORAGE_ROOT = join(cluster, '..', 'objects');
   const { app } = await import("../src/app.js");
   const { prisma } = await import("../src/config/database.js");
   disconnect = () => prisma.$disconnect();
@@ -75,7 +76,7 @@ try {
   const detail = `${path}/${task.id}`;
   const attachments = detail + '/attachments';
   const pdf = Buffer.from('%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF');
-  async function upload(filename: string, status: number, token: string | undefined = memberToken, body = pdf, type = 'application/pdf', target = attachments) {
+  async function upload(filename: string, status: number, token: string | undefined = ownerToken, body = pdf, type = 'application/pdf', target = attachments) {
     const response = await fetch(base + target + '?filename=' + encodeURIComponent(filename), {
       method: 'POST', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': type }, body,
     });
@@ -89,19 +90,20 @@ try {
   await upload('outside.pdf', 404, outsideToken);
   await upload('../traversal.pdf', 400);
   await upload('header\r\n.pdf', 400);
-  await upload('report.pdf', 400, memberToken, Buffer.from('<script>bad</script>'));
-  await upload('report.png', 400, memberToken, pdf, 'image/png');
-  await upload('report.svg', 415, memberToken, pdf, 'image/svg+xml');
-  await upload('empty.pdf', 400, memberToken, Buffer.alloc(0));
-  await upload('oversized.pdf', 413, memberToken, Buffer.alloc(5 * 1024 * 1024 + 1));
+  await upload('member-requirements.pdf', 403, memberToken);
+  await upload('report.pdf', 400, ownerToken, Buffer.from('<script>bad</script>'));
+  await upload('report.png', 400, ownerToken, pdf, 'image/png');
+  await upload('report.svg', 415, ownerToken, pdf, 'image/svg+xml');
+  await upload('empty.pdf', 400, ownerToken, Buffer.alloc(0));
+  await upload('oversized.pdf', 413, ownerToken, Buffer.alloc(5 * 1024 * 1024 + 1));
   const document = await upload('tài liệu.pdf', 201);
   assert.equal(document.filename, 'tài liệu.pdf');
   assert.equal(document.size, pdf.length);
-  assert.equal(document.uploaderId, member.id);
+  assert.equal(document.uploaderId, owner.id);
   assert(!('data' in document));
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=', 'base64');
-  const image = await upload('image.png', 201, memberToken, png, 'image/png');
-  await request(attachments + '/' + image.id, 204, memberToken, 'DELETE');
+  const image = await upload('image.png', 201, ownerToken, png, 'image/png');
+  await request(attachments + '/' + image.id, 204, ownerToken, 'DELETE');
   const attachmentList = await request(attachments, 200, ownerToken);
   assert.equal(attachmentList.items[0].canDelete, true);
   assert(!('data' in attachmentList.items[0]));
@@ -122,11 +124,11 @@ try {
   await request(`${path}/${attachmentSibling.id}`, 204, ownerToken, 'DELETE');
   await request(attachments + '/' + ownerFile.id, 204, ownerToken, 'DELETE');
   const boundary = Buffer.alloc(5 * 1024 * 1024, 32); pdf.copy(boundary);
-  const boundaryFile = await upload('boundary.pdf', 201, memberToken, boundary);
-  await request(attachments + '/' + boundaryFile.id, 204, memberToken, 'DELETE');
+  const boundaryFile = await upload('boundary.pdf', 201, ownerToken, boundary);
+  await request(attachments + '/' + boundaryFile.id, 204, ownerToken, 'DELETE');
   for (let i = 0; i < 8; i++) await upload('limit-' + i + '.pdf', 201);
   const concurrentUploads = await Promise.all(['race-a.pdf', 'race-b.pdf'].map(filename => fetch(base + attachments + '?filename=' + filename, {
-    method: 'POST', headers: { Authorization: `Bearer ${memberToken}`, 'Content-Type': 'application/pdf' }, body: pdf,
+    method: 'POST', headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/pdf' }, body: pdf,
   })));
   assert.deepEqual(concurrentUploads.map(response => response.status).sort(), [201, 409]);
   for (const response of concurrentUploads) await response.arrayBuffer();
@@ -235,7 +237,7 @@ try {
   await request(attachments, 404, memberToken);
   await request(attachments + '/' + document.id, 404, memberToken);
   await request(attachments + '/' + document.id, 404, memberToken, 'DELETE');
-  await upload('revoked.pdf', 404);
+  await upload('revoked.pdf', 404, memberToken);
   const hiddenInbox = await request('/notifications', 200, memberToken);
   assert.equal(hiddenInbox.items.length, 0);
   assert.equal(hiddenInbox.unreadCount, 0);
@@ -245,7 +247,7 @@ try {
   assert.equal(removalHistory.items[0].oldValue, String(member.id));
   assert.equal(removalHistory.items[0].newValue, null);
   assert.equal((await request("/tasks/me", 200, memberToken)).length, 0);
-  assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "DONE" })).deadline, null);
+  assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "IN_PROGRESS" })).deadline, null);
   // Exercise assignment/removal overlap using the shared removal transaction order.
   for (let i = 0; i < 3; i++) {
     await prisma.task.update({ where: { id: task.id }, data: { assigneeId: null } });
@@ -266,6 +268,8 @@ try {
   assert.equal(await prisma.taskActivity.count(), 0);
   assert.equal(await prisma.notification.count(), 0);
   assert.equal(await prisma.taskAttachment.count(), 0);
+  const { verifySubmissionHttp } = await import('./submissionHttp.js');
+  await verifySubmissionHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, outsider.id);
   if (process.env.TASKFLOW_BROWSER_TEST === "1") {
     const { verifyTaskBrowser } = await import("./taskBrowser.js");
     await verifyTaskBrowser(base, project.id, owner.email, password);
@@ -275,7 +279,7 @@ try {
   run('psql', [...options, '-c', `CREATE DATABASE ${tv2Database}`]);
   const tv2Options = [...options];
   tv2Options[tv2Options.indexOf('-d') + 1] = tv2Database;
-  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at', '20261207000200_task_collaboration', '20261207000300_task_attachments']) {
+  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at', '20261207000200_task_collaboration', '20261207000300_task_attachments', '20261208000000_task_submissions_storage']) {
     run('psql', [...tv2Options, '-f', `prisma/migrations/${migration}/migration.sql`]);
   }
   const tv2 = spawnSync(process.execPath, ['--test', 'test/tv2.integration.mjs'], {

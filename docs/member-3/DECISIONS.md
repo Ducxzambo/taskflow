@@ -1,5 +1,13 @@
 # Member 3 decisions
 
+## Submission workflow and storage on 2026-12-08
+
+The requester authorized two areas within a task, multiple submission attempts, requester review before completion, and separate storage. They explicitly chose a non-public directory on the backend machine. Existing task creation is owner-only, so the project owner remains the requester/reviewer; self-assigned owners can exercise both roles. Current assignees create private drafts, submit text/files and create a fresh version after requested changes. Submission/review operations own `IN_REVIEW`/`DONE` transitions. Old completed tasks are grandfathered.
+
+The requester separately approved applying the local migration and moving the two real files after automatic approval review requested explicit consent. A full database backup preceded deployment; exporter verification and live acceptance preserved all existing rows and both file hashes. Migration consent is satisfied for this rollout. Product tasks remain IN_REVIEW until the requester reviews the result.
+
+Files use generated private keys and SHA-256 metadata; no new dependency or cloud account is required. A durable shared volume is required for multiple replicas. Existing bytes are preserved in a temporary export queue until verified on disk. A transactional deletion outbox covers direct/task/project/admin cascades and retries storage outages; an explicit reconciliation command handles old unreferenced uploads. This replaces the earlier database-backed storage decision. PostgreSQL and the volume must be backed up together. Active drafts stay private and become immutable after reassignment; pending submitted versions are superseded rather than silently approved for a different assignee.
+
 ## Attachment and calendar implementation decision on 2026-12-07
 
 The requester requested image/PDF attachments and week/month deadline calendars. The first attachment version uses existing Prisma/PostgreSQL persistence for both metadata and bytes, without new dependencies or public file storage. This keeps file deletion atomic with task/project deletion, at the cost of database and backup growth. Limits are 5 MB per file and ten files per task. Project participants upload/download; uploaders and project owners delete. Signature/type/extension checks and forced downloads reduce unsafe rendering, without claiming malware scanning.

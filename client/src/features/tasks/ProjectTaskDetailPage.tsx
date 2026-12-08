@@ -8,6 +8,7 @@ import './projectTaskList.css'
 import { TaskActions } from './TaskActions'
 import { TaskDiscussion } from './TaskDiscussion'
 import { TaskAttachments } from './TaskAttachments'
+import { TaskSubmissions } from './TaskSubmissions'
 
 function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) {
   const { outcome, retry } = useTaskRequest<ProjectTask>(client, path)
@@ -24,14 +25,18 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
     <article className="project-task-detail" aria-labelledby="task-title">
       <h2 id="task-title">{task.title}</h2>
       <p>Assignee {task.assigneeId ? `#${task.assigneeId}` : 'unassigned'}</p>
-      {task.description && <p className="project-task-description">{task.description}</p>}
       <dl className="project-task-detail__fields">
         <div><dt>Priority</dt><dd><TaskPriority priority={task.priority} /></dd></div>
         <div><dt>Status</dt><dd><TaskStatus status={task.status} /></dd></div>
         <div><dt>Due date</dt><dd><TaskDeadline deadline={task.deadline} /></dd></div>
       </dl>
-      <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={retry} />
-      <TaskAttachments key={path + '/attachments'} client={client} path={path} />
+      <section className="task-requirements" aria-labelledby="task-requirements-heading">
+        <h2 id="task-requirements-heading">Task requirements</h2>
+        <p className="project-task-description">{task.description || 'No written requirements yet.'}</p>
+        <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={retry} />
+        <TaskAttachments key={path + '/attachments'} client={client} path={path} title="Requirement files" />
+      </section>
+      <TaskSubmissions key={path + '/submissions'} client={client} path={path} onTaskChanged={retry} />
       <TaskDiscussion key={path} client={client} path={path} />
     </article>
   )

@@ -15,6 +15,8 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --import tsx scripts/seedDemo.ts",
+    "storage:migrate": "node --import tsx scripts/migrateAttachmentStorage.ts",
+    "storage:reconcile": "node --import tsx scripts/reconcileAttachmentStorage.ts",
     "test:tv2": "node --test test/tv2.integration.mjs"
   },
   "keywords": [],

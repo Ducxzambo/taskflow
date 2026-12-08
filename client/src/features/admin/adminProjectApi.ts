@@ -21,13 +21,13 @@ export type AdminProjectList = {
 export type AdminProjectTask = {
   id: number
   title: string
-  status: 'TODO' | 'IN_PROGRESS' | 'DONE'
+  status: 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE'
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
   deadline: string | null
 }
 
 export type AdminProjectDetail = AdminProjectSummary & {
-  taskStats: { todo: number; inProgress: number; done: number; overdue: number }
+  taskStats: { todo: number; inProgress: number; inReview: number; done: number; overdue: number }
   recentTasks: AdminProjectTask[]
   upcomingTasks: AdminProjectTask[]
 }

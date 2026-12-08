@@ -61,10 +61,13 @@ export function TaskStatusControl({ client, projectId, task, onSaved }: {
   }
   return <div className="task-status-control">
     <label>Status for {task.title}
-      <select value={task.status} disabled={busy} onChange={event => void change(event.target.value)}>
-        <option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="DONE">Done</option>
+      <select value={task.status} disabled={busy || task.status === 'IN_REVIEW'} onChange={event => void change(event.target.value)}>
+        <option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option>
+        {task.status === 'IN_REVIEW' && <option value="IN_REVIEW">Awaiting review</option>}
+        {task.status === 'DONE' && <option value="DONE">Done</option>}
       </select>
     </label>
+    <p>Completion requires an accepted submission.</p>
     {busy && <p role="status">Saving status…</p>}{error && <p role="alert">{error}</p>}
   </div>
 }

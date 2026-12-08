@@ -4,6 +4,7 @@ import { authenticate } from "../middlewares/authMiddleware.js";
 import { changeComment, getTaskFeed, getNotifications, readNotification } from '../controllers/collaborationController.js';
 import { checkAttachmentUpload, deleteAttachment, getAttachment, getAttachments, postAttachment } from '../controllers/attachmentController.js';
 import { MAX_ATTACHMENT_BYTES } from '../validators/attachmentValidator.js';
+import { getSubmissions, writeSubmission } from '../controllers/submissionController.js';
 
 export const taskRoutes = Router();
 
@@ -43,3 +44,14 @@ taskRoutes.post('/projects/:projectId/tasks/:taskId/attachments', authenticate, 
   raw({ type: () => true, limit: MAX_ATTACHMENT_BYTES, inflate: false }), taskJsonError, postAttachment);
 taskRoutes.get('/projects/:projectId/tasks/:taskId/attachments/:attachmentId', authenticate, getAttachment);
 taskRoutes.delete('/projects/:projectId/tasks/:taskId/attachments/:attachmentId', authenticate, deleteAttachment);
+
+taskRoutes.get('/projects/:projectId/tasks/:taskId/submissions', authenticate, getSubmissions);
+taskRoutes.post('/projects/:projectId/tasks/:taskId/submissions', authenticate, json({ limit: '16kb' }), taskJsonError, writeSubmission);
+taskRoutes.patch('/projects/:projectId/tasks/:taskId/submissions/:submissionId', authenticate, json({ limit: '16kb' }), taskJsonError, writeSubmission);
+taskRoutes.post('/projects/:projectId/tasks/:taskId/submissions/:submissionId/submit', authenticate, writeSubmission);
+taskRoutes.post('/projects/:projectId/tasks/:taskId/submissions/:submissionId/review', authenticate, json({ limit: '16kb' }), taskJsonError, writeSubmission);
+taskRoutes.get('/projects/:projectId/tasks/:taskId/submissions/:submissionId/attachments', authenticate, getAttachments);
+taskRoutes.post('/projects/:projectId/tasks/:taskId/submissions/:submissionId/attachments', authenticate, checkAttachmentUpload,
+  raw({ type: () => true, limit: MAX_ATTACHMENT_BYTES, inflate: false }), taskJsonError, postAttachment);
+taskRoutes.get('/projects/:projectId/tasks/:taskId/submissions/:submissionId/attachments/:attachmentId', authenticate, getAttachment);
+taskRoutes.delete('/projects/:projectId/tasks/:taskId/submissions/:submissionId/attachments/:attachmentId', authenticate, deleteAttachment);

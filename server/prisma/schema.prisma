@@ -26,7 +26,16 @@ enum ProjectStatus {
 enum TaskStatus {
   TODO
   IN_PROGRESS
+  IN_REVIEW
   DONE
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  ACCEPTED
+  CHANGES_REQUESTED
+  SUPERSEDED
 }
 
 enum Priority {
@@ -50,6 +59,8 @@ model User {
   notifications Notification[] @relation("NotificationRecipient")
   sentNotifications Notification[] @relation("NotificationActor")
   attachments TaskAttachment[]
+  submissions TaskSubmission[] @relation("SubmissionAuthor")
+  reviewedSubmissions TaskSubmission[] @relation("SubmissionReviewer")
 
   @@map("users")
 }
@@ -99,6 +110,7 @@ model Task {
   activities TaskActivity[]
   notifications Notification[]
   attachments TaskAttachment[]
+  submissions TaskSubmission[]
 
   @@index([projectId, id])
   @@index([assigneeId])
@@ -157,11 +169,45 @@ model TaskAttachment {
   filename String
   contentType String
   size Int
-  data Bytes
+  storageKey String @unique
+  sha256 String
+  submissionId Int?
   createdAt DateTime @default(now())
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   uploader User? @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  submission TaskSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 
   @@index([taskId, id])
   @@map("task_attachments")
+}
+
+model TaskSubmission {
+  id Int @id @default(autoincrement())
+  taskId Int
+  authorId Int?
+  version Int
+  body String @default("")
+  status SubmissionStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  submittedAt DateTime?
+  reviewerId Int?
+  reviewedAt DateTime?
+  reviewNote String?
+  invalidatedAt DateTime?
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User? @relation("SubmissionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  reviewer User? @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  attachments TaskAttachment[]
+
+  @@unique([taskId, version])
+  @@index([taskId, id])
+  @@map("task_submissions")
+}
+
+model FileDeletionJob {
+  storageKey String @id
+  createdAt DateTime @default(now())
+
+  @@map("file_deletion_jobs")
 }

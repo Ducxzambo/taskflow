@@ -22,12 +22,12 @@ export const createTaskBody = z.strictObject({
 export type CreateTaskInput = z.infer<typeof createTaskBody>;
 
 export const updateTaskBody = createTaskBody.partial().extend({
-  status: z.enum(["TODO", "IN_PROGRESS", "DONE"]).optional(),
+  status: z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]).optional(),
 }).refine((body) => Object.keys(body).length > 0, "Provide at least one task field");
 
 export const taskListQuery = z.strictObject({
   search: z.string().trim().max(150).optional(),
-  status: z.enum(["TODO", "IN_PROGRESS", "DONE"]).optional(),
+  status: z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
   assigneeId: z.union([z.literal("unassigned"), taskRouteId]).optional(),
   sort: z.enum(["id", "deadline", "createdAt"]).default("id"),

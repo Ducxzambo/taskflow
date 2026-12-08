@@ -1,5 +1,15 @@
 # Member 3 progress
 
+## Submission workflow and private file storage on 2026-12-08
+
+The requester approved two areas in a task, multiple submission versions, owner approval before completion and a private backend directory. M3-27/M3-28 are IN_REVIEW. Owners manage requirement text/files; current assignees save private drafts and submit text/files. Owner acceptance completes work, requested changes return it to progress, and submitted versions are immutable. Assignment changes/removal invalidate private drafts and supersede pending results while retaining history. Kanban, filters and project/admin dashboards include pending review.
+
+PostgreSQL stores attachment metadata, private keys and SHA-256. Existing bytes are staged until export is verified; no normal file bytes remain in task_attachments. Cascade deletes queue physical cleanup transactionally, with retries and a reconciliation dry run for abandoned uploads. STORAGE.md records persistence, rollout and coordinated backup/restore requirements.
+
+Sixteen unit tests, migration preservation/constraints, builds/typechecks, lint and strict script checks passed. The final isolated suite passed 200 HTTP checks and three membership-removal overlaps, plus duplicate review races and physical-file cleanup. Validation rejects ineligible assignees before invalidating any draft/pending submission. Chrome passed two submission versions, request changes/acceptance, retained files, shared collaboration, calendar and desktop/mobile flows. Member 2's original suite passed with unknown dependency rejection and admin physical-file cleanup.
+
+Automatic approval review initially required separate local migration consent. The requester then explicitly approved the migration and transfer of two real files. A full pre-upgrade backup was saved under ignored server/work. Migration 20261208000000_task_submissions_storage and storage:migrate succeeded; all seven migrations are applied. Both existing files retained their sizes/hashes. Existing counts remained 10 users, 9 projects, 18 memberships, 25 tasks, 0 comments, 3 activities, 1 notification and 2 attachments. Live Alice/member testing passed private drafts, exact downloads, requested changes, resubmission, approval, direct-completion rejection and cleanup of only the temporary QA project. The local backend is running. The unrelated AccountForms.tsx edit is preserved outside this feature.
+
 ## Attachments and deadline calendars on 2026-12-07
 
 M3-26 is implemented for review in both project tasks and My Tasks. Month/week views show task counts by local deadline date; selected days list authorized tasks with detail links. Existing filters apply. Navigation includes previous/next/today and a date input, with responsive native buttons.

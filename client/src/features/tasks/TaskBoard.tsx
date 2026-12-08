@@ -10,8 +10,8 @@ export function TaskBoard({ tasks, projectId, client, canManage, onSaved }: {
 }) {
   const { session } = useAuth()
   return <div className="task-board">
-    {(['TODO', 'IN_PROGRESS', 'DONE'] as const).map(status => <section key={status} aria-label={status}>
-      <h2>{status === 'TODO' ? 'To do' : status === 'IN_PROGRESS' ? 'In progress' : 'Done'}</h2>
+    {(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'] as const).map(status => <section key={status} aria-label={status}>
+      <h2>{status === 'TODO' ? 'To do' : status === 'IN_PROGRESS' ? 'In progress' : status === 'IN_REVIEW' ? 'Awaiting review' : 'Done'}</h2>
       {tasks.filter(task => task.status === status).map(task => <article className="task-board-card" key={task.id}>
         <h3><Link to={projectTasksPath(projectId, task.id)}>{task.title}</Link></h3>
         <p><TaskPriority priority={task.priority} /></p><TaskDeadline deadline={task.deadline} />

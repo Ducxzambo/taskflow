@@ -6,7 +6,9 @@ The combined application integrates Member 1 authentication, account and adminis
 
 Task details also support author-owned comments and field-change history. The shared header contains an assignment notification inbox with unread filtering, pagination and read marking. New assignments and updates record their events transactionally. Apply `20261207000200_task_collaboration` through the normal migration command before using these screens against an existing database.
 
-Project Tasks and My Tasks include a **Show calendar** view with month/week navigation and selected-day deadlines. Dates use the browser's timezone and respect the current filters. Task details include an attachment panel for PNG/JPEG/WebP/PDF files, with a 5 MB/file and ten files/task limit. Current project participants can upload/download; uploaders and project owners can delete. Apply `20261207000300_task_attachments` through the normal migration command before using attachments against an existing database. Files are stored in PostgreSQL with their metadata and cascade with task/project deletion, including admin deletion.
+Project Tasks and My Tasks include a **Show calendar** view with month/week navigation and selected-day deadlines. Dates use the browser's timezone and respect current filters. Each task separates **Task requirements** (owner-managed text/files) from **Work submissions** (private assignee drafts and immutable submitted versions). Owners accept results or request changes before completion. Kanban, filters and dashboards include Awaiting review.
+
+PNG/JPEG/WebP/PDF files are stored in a private backend directory selected by `FILE_STORAGE_ROOT` (default `server/storage`); PostgreSQL holds metadata, storage keys and integrity hashes. Each requirements section or submission allows ten files up to 5 MB each. Current project access is required for downloads, and drafts are visible only to their author. See the [storage deployment and backup guide](docs/member-3/STORAGE.md) before upgrading from database-backed attachments. Migration `20261208000000_task_submissions_storage` preserves old bytes in an export queue until their external files are verified.
 
 ## Local setup
 
@@ -25,6 +27,7 @@ For a new empty application database, run the committed migrations and generate 
 ```powershell
 npm.cmd --prefix server run db:migrate
 npm.cmd --prefix server run db:generate
+npm.cmd --prefix server run storage:migrate
 ```
 
 For an existing database, inspect its migration history with Member 2 before deployment. A database created through `db push` or manual SQL requires an appropriate baseline before `migrate deploy`. Back up existing data before database deployment. The nullable task creation timestamp preserves unknown historical dates as null.
@@ -42,7 +45,7 @@ Open `http://localhost:5173`. Vite forwards `/api` to `http://localhost:5000`. S
 
 Project owners manage tasks. Members can read their project's tasks and update only the status of tasks assigned to them. Admins use the same project relationships on task routes. The server validates current membership and active assignee eligibility for writes.
 
-Creation requires a title and priority. Description, deadline and assignee are optional. New tasks start in `TODO`. All three status transitions are allowed. Deadlines use ISO 8601 timestamps with timezones, accept past dates, and display in the browser timezone. Null clears optional fields. Deletion requires confirmation in the UI and permanently removes the task.
+Creation requires a title and priority. Description, deadline and assignee are optional. New tasks start in `TODO`. Owners/assignees can start work; submitting results sets `IN_REVIEW`. Only owner acceptance sets `DONE`; requesting changes returns to `IN_PROGRESS`. Reassignment/removal supersedes pending results and invalidates private drafts while preserving history. Historical completed tasks retain `DONE` without invented submissions. Deadlines use ISO 8601 timestamps with timezones, accept past dates, and display in the browser timezone. Null clears optional fields. Deletion requires confirmation in the UI and permanently removes the task; queued cleanup removes its stored files.
 
 Search matches title without case sensitivity. Filters combine status, priority and assignee. Sorting supports task ID, deadline and creation date, with null dates last and ID tie breaking. My Tasks returns only the caller's assigned tasks in projects they can still access. Kanban uses the same authorized status update API and supports keyboard-operated selects.
 

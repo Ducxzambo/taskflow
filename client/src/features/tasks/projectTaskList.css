@@ -294,7 +294,14 @@
 .task-actions { padding-block: 16px; border-top: 1px solid #d9deea; }
 .task-status-control { margin-block: 12px; max-width: 320px; }
 .task-status-control label { display: grid; gap: 6px; }
-.task-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.task-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.task-requirements, .task-submissions { margin-block: 24px; padding: 20px; border: 1px solid var(--task-divider); border-radius: 10px; min-width: 0; }
+.task-submission-list { padding: 0; list-style: none; }
+.task-submission-list > li { margin-top: 20px; padding-block: 16px; border-top: 1px solid var(--task-divider); overflow-wrap: anywhere; }
+.task-submission-draft, .task-submission-review { display: grid; gap: 12px; }
+.task-submissions textarea { box-sizing: border-box; width: 100%; padding: 12px; font: inherit; border: 1px solid #b5becb; border-radius: 6px; }
+.project-task-badge[data-status='IN_REVIEW'] { background: #fff0d6; color: #72500a; }
+@media (max-width: 560px) { .task-requirements, .task-submissions { padding: 12px; } }
 .task-board section { min-width: 0; padding: 12px; background: #f3f5fa; border-radius: 10px; }
 .task-board-card, .my-tasks li { padding: 16px; margin-bottom: 12px; background: white; border: 1px solid #d9deea; border-radius: 8px; overflow-wrap: anywhere; }
 .task-board-card h3 { margin-top: 0; }

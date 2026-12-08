@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import { projectReadWhere } from "./projectAccess.js";
 
-type Counts = { totalTasks: number; completedTasks: number; incompleteTasks: number; overdueTasks: number; progress: number };
+type Counts = { totalTasks: number; completedTasks: number; incompleteTasks: number; reviewTasks: number; overdueTasks: number; progress: number };
 
 async function statistics(db: Prisma.TransactionClient, where: Prisma.TaskWhereInput, now: Date): Promise<Counts> {
   const groups = await db.task.groupBy({ by: ["status"], where, _count: { _all: true } });
@@ -15,6 +15,7 @@ async function statistics(db: Prisma.TransactionClient, where: Prisma.TaskWhereI
     totalTasks,
     completedTasks,
     incompleteTasks: totalTasks - completedTasks,
+    reviewTasks: groups.find(({ status }) => status === 'IN_REVIEW')?._count._all ?? 0,
     overdueTasks,
     progress: totalTasks > 0 ? Math.round(completedTasks / totalTasks * 100) : 0,
   };

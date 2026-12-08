@@ -4,7 +4,7 @@ export type ProjectTask = {
   id: number
   title: string
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
-  status: 'TODO' | 'IN_PROGRESS' | 'DONE'
+  status: 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE'
   deadline: string | null
   description?: string | null
   assigneeId?: number | null

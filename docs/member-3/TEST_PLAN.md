@@ -1,5 +1,13 @@
 # Member 3 test plan
 
+## Submission and storage verification on 2026-12-08
+
+- `npm.cmd test`: 16 passing unit tests, including restart-readable private objects, integrity errors, key traversal rejection and age-bounded reconciliation candidates.
+- `npm.cmd run build`, `npm.cmd run lint`, Prisma generate/validate, and strict TypeScript checks of the integration/browser/storage scripts passed. `npm.cmd run test:db` preserves a legacy attachment's original metadata/bytes through the storage migration and verifies removal of the binary column from task_attachments.
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 196 HTTP checks, three assignment/removal overlaps and the original Member 2 suite. The final regression run passed 200 HTTP checks after adding ineligible-assignee tests that verify drafts and pending submissions stay unchanged on rejected assignment. New checks cover private drafts, file-only/text-only versions, strict inputs, denied direct completion, immutable submissions/files, required revision notes, duplicate review races, cursor history, reassignment/removal, corrupt-object 503 responses, retriable export failure with retained bytes, repeated successful export and project/admin physical cleanup.
+- Chrome passed separate requirement/result areas, actual result-file upload, request changes, second submission, owner acceptance and preserved versions/files, then the existing comments/notifications, dashboards, calendars, My Tasks, mobile navigation and deletion flows. Screenshots are retained under ignored server/work/browser-6MrCjO. The harness waits for asynchronous file permissions/history and scopes comment selectors to the collaboration section.
+- After explicit local deployment consent, a full pre-upgrade PostgreSQL backup was created, all seven migrations were deployed and storage:migrate transferred two real files with exact size/SHA-256 verification. Live Alice/member testing used a temporary QA project and removed only those fixtures. Before/after counts stayed 10 users, 9 projects, 18 memberships, 25 tasks, 0 comments, 3 activities, 1 notification and 2 attachments. The legacy export queue is empty and normal file bytes are outside PostgreSQL.
+
 ## Attachment and calendar verification on 2026-12-07
 
 - `npm.cmd --prefix server test`: 14 passing tests, including safe filenames, extension/signature/size validation, leap-day coverage, Monday weeks across a year boundary, day-31 navigation and browser-local day grouping.

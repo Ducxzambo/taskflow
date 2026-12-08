@@ -1,5 +1,9 @@
 # Member 1 API contract
 
+## Submission status integration on 2026-12-08
+
+Admin project task DTOs include `IN_REVIEW`; `taskStats` adds `inReview`. The admin task progress view displays pending reviews. Admin project deletion verifies task submission/attachment cascades and the known transactional storage-cleanup trigger while retaining rejection of unknown dependencies. Existing authentication and administrative scope remain unchanged. See [Task workflow contract](../member-3/API_CONTRACT.md#submission-workflow-and-private-file-storage-2026-12-08).
+
 ## Shared notification integration on 2026-12-07
 
 The requester approved the assignment inbox alongside task comments/activity. `GET /api/notifications` and `PATCH /api/notifications/{notificationId}/read` use the existing JWT middleware and current project relationships. NotificationBell is mounted in AccountLayout across all authenticated modules and uses the shared session request adapter. The canonical request/response rules are recorded in [Member 3 collaboration contract](../member-3/API_CONTRACT.md#collaboration-extension-on-2026-12-07).

@@ -1,56 +1,69 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
-import { projectReadWhere } from './projectAccess.js';
 import { taskTransaction } from './taskService.js';
 import { MAX_TASK_ATTACHMENTS } from '../validators/attachmentValidator.js';
+import { attachmentAccess } from './attachmentAccess.js';
+import { privateFileStore } from './fileStore.js';
+import { discardUnreferencedFile, drainFileDeletionJobs } from './fileMaintenance.js';
 
 const metadata = {
   id: true, filename: true, contentType: true, size: true, createdAt: true, uploaderId: true,
   uploader: { select: { fullName: true } },
 } satisfies Prisma.TaskAttachmentSelect;
-
-export async function canAccessAttachmentTask(projectId: number, taskId: number, userId: number) {
-  return prisma.task.findFirst({ where: { id: taskId, project: projectReadWhere(projectId, userId) }, select: { id: true } });
+export async function canAccessAttachmentTask(projectId: number, taskId: number, userId: number, submissionId?: number) {
+  return attachmentAccess(prisma, projectId, taskId, userId, submissionId);
 }
-
-export async function listAttachments(projectId: number, taskId: number, userId: number) {
-  const task = await prisma.task.findFirst({
-    where: { id: taskId, project: projectReadWhere(projectId, userId) },
-    select: { project: { select: { ownerId: true } }, attachments: { orderBy: { id: 'desc' }, select: metadata } },
-  });
-  return task ? { items: task.attachments.map(item => ({ ...item, canDelete: item.uploaderId === userId || task.project.ownerId === userId })) } : null;
+export async function listAttachments(projectId: number, taskId: number, userId: number, submissionId?: number) {
+  return prisma.$transaction(async tx => {
+    const access = await attachmentAccess(tx, projectId, taskId, userId, submissionId);
+    if (!access) return null;
+    const items = await tx.taskAttachment.findMany({ where: { taskId, submissionId: submissionId ?? null }, orderBy: { id: 'desc' }, select: metadata });
+    return { items: items.map(item => ({ ...item, canDelete: access.canWrite })), canUpload: access.canWrite };
+  }, { isolationLevel: 'RepeatableRead' });
 }
-
-export async function downloadAttachment(projectId: number, taskId: number, attachmentId: number, userId: number) {
-  return prisma.taskAttachment.findFirst({
-    where: { id: attachmentId, taskId, task: { project: projectReadWhere(projectId, userId) } },
-    select: { filename: true, contentType: true, data: true, size: true },
-  });
+export async function downloadAttachment(projectId: number, taskId: number, attachmentId: number, userId: number, submissionId?: number) {
+  const file = await prisma.$transaction(async tx => {
+    if (!await attachmentAccess(tx, projectId, taskId, userId, submissionId)) return null;
+    return tx.taskAttachment.findFirst({ where: { id: attachmentId, taskId, submissionId: submissionId ?? null }, select: { filename: true, contentType: true, storageKey: true, sha256: true, size: true } });
+  }, { isolationLevel: 'RepeatableRead' });
+  return file ? { ...file, data: await privateFileStore().read(file.storageKey, file.size, file.sha256) } : null;
 }
-
-export async function uploadAttachment(projectId: number, taskId: number, userId: number, filename: string, contentType: string, data: Buffer) {
-  return taskTransaction(async transaction => {
-    await transaction.$executeRaw`LOCK TABLE "tasks", "project_members" IN SHARE ROW EXCLUSIVE MODE`;
-    await transaction.$queryRaw`SELECT "id" FROM "projects" WHERE "id" = ${projectId} FOR UPDATE`;
-    const task = await transaction.task.findFirst({ where: { id: taskId, project: projectReadWhere(projectId, userId) }, select: { id: true } });
-    if (!task) return { kind: 'missing' } as const;
-    if (await transaction.taskAttachment.count({ where: { taskId } }) >= MAX_TASK_ATTACHMENTS) return { kind: 'limit' } as const;
-    const attachment = await transaction.taskAttachment.create({ data: { taskId, uploaderId: userId, filename, contentType, size: data.length, data: new Uint8Array(data) }, select: metadata });
-    return { kind: 'created', attachment: { ...attachment, canDelete: true } } as const;
-  });
-}
-
-export async function removeAttachment(projectId: number, taskId: number, attachmentId: number, userId: number) {
-  return taskTransaction(async transaction => {
-    await transaction.$executeRaw`LOCK TABLE "tasks", "project_members" IN SHARE ROW EXCLUSIVE MODE`;
-    await transaction.$queryRaw`SELECT "id" FROM "projects" WHERE "id" = ${projectId} FOR UPDATE`;
-    const attachment = await transaction.taskAttachment.findFirst({
-      where: { id: attachmentId, taskId, task: { project: projectReadWhere(projectId, userId) } },
-      select: { uploaderId: true, task: { select: { project: { select: { ownerId: true } } } } },
+export async function uploadAttachment(projectId: number, taskId: number, userId: number, filename: string, contentType: string, data: Buffer, submissionId?: number) {
+  let stored: { storageKey: string; sha256: string } | undefined;
+  let committed = false;
+  try {
+    const result = await taskTransaction(async tx => {
+      await tx.$executeRaw`LOCK TABLE "tasks", "project_members" IN SHARE ROW EXCLUSIVE MODE`;
+      await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+      const access = await attachmentAccess(tx, projectId, taskId, userId, submissionId);
+      if (!access) return { kind: 'missing' } as const;
+      if (!access.canWrite) return { kind: 'forbidden' } as const;
+      if (await tx.taskAttachment.count({ where: { taskId, submissionId: submissionId ?? null } }) >= MAX_TASK_ATTACHMENTS) return { kind: 'limit' } as const;
+      stored ??= await privateFileStore().put(data);
+      const attachment = await tx.taskAttachment.create({ data: { taskId, submissionId, uploaderId: userId, filename, contentType, size: data.length, ...stored }, select: metadata });
+      return { kind: 'created', attachment: { ...attachment, canDelete: true } } as const;
     });
-    if (!attachment) return 'missing';
-    if (attachment.uploaderId !== userId && attachment.task.project.ownerId !== userId) return 'forbidden';
-    await transaction.taskAttachment.delete({ where: { id: attachmentId } });
+    committed = result.kind === 'created';
+    return result;
+  } finally {
+    if (stored && !committed) {
+      try { await discardUnreferencedFile(stored.storageKey); }
+      catch { console.error('Unreferenced upload requires storage reconciliation'); }
+    }
+  }
+}
+export async function removeAttachment(projectId: number, taskId: number, attachmentId: number, userId: number, submissionId?: number) {
+  const result = await taskTransaction(async tx => {
+    await tx.$executeRaw`LOCK TABLE "tasks", "project_members" IN SHARE ROW EXCLUSIVE MODE`;
+    await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
+    const access = await attachmentAccess(tx, projectId, taskId, userId, submissionId);
+    if (!access) return 'missing';
+    const file = await tx.taskAttachment.findFirst({ where: { id: attachmentId, taskId, submissionId: submissionId ?? null }, select: { id: true } });
+    if (!file) return 'missing';
+    if (!access.canWrite) return 'forbidden';
+    await tx.taskAttachment.delete({ where: { id: file.id } });
     return 'deleted';
   });
+  if (result === 'deleted') await drainFileDeletionJobs();
+  return result;
 }

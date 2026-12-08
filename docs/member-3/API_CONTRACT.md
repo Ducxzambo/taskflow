@@ -1,5 +1,25 @@
 # Task API contract
 
+## Submission workflow and private file storage (2026-12-08)
+
+This extension supersedes earlier direct-completion and shared-attachment-write policies. The project owner is the task requester/reviewer. Task statuses include `IN_REVIEW`; task PATCH cannot enter review/completed states directly. Only submitting a draft enters review, and only accepting it completes the task. A rejected review requires a non-empty note and returns the task to `IN_PROGRESS`. Existing `DONE` tasks are preserved without fabricated results.
+
+| Method | Route suffix under `/api/projects/:projectId/tasks/:taskId` | Contract |
+| --- | --- | --- |
+| GET | `/submissions?limit=10&cursor=ID` | Descending-ID page `{items,nextCursor,canCreateDraft,canReview}`. Reuses bounded feed validation. Each item includes version/body/status, author/reviewer, timestamps/note and `canEdit`. Drafts are visible only to their author. |
+| POST | `/submissions` | Current assignee creates one active draft with `{body:string}` (trimmed, 0–2000 characters), incrementing the task version. Returns `201`; duplicate active drafts or review/completed tasks return `409`. |
+| PATCH | `/submissions/:submissionId` | Current assignee edits their own active draft body. Submitted or invalidated versions cannot be changed. |
+| POST | `/submissions/:submissionId/submit` | Saves the already persisted draft as `SUBMITTED` and sets task `IN_REVIEW` atomically. Requires non-empty text or a file. |
+| POST | `/submissions/:submissionId/review` | Owner only. `{decision:ACCEPTED|CHANGES_REQUESTED,note?:string}`; note is required for requested changes and limited to 2000 characters. Sets reviewer/time and task status atomically. Repeated/stale decisions return `409`. |
+| GET/POST | `/submissions/:submissionId/attachments` | Same binary upload/metadata list contract as requirement files, scoped to that submission. Only the current author of an active draft can write. |
+| GET/DELETE | `/submissions/:submissionId/attachments/:attachmentId` | Authenticated, project-scoped downloads; draft visibility also applies. Delete only from an active own draft. Submitted files cannot be removed individually, including by the owner. |
+
+All input objects are strict. Missing/inaccessible task/submission/files use `404`; authenticated users without an allowed action use `403`; empty submission uses `400`. Responses remain private/no-store. Reads never reveal physical storage keys or paths. Current project participants can read submitted results; only the author can read draft contents/files. Reassignment and membership removal supersede pending submissions, invalidate active drafts without publishing them, and return review tasks to `TODO`. Previous text/files/reviews retain their original identity. Owner-assignees may submit and review in their two roles.
+
+The existing root `/attachments` endpoints now represent requirement files and allow writes only by the project owner. Existing files become requirement attachments without losing IDs/names/uploaders. The limit is ten files per requirement section or per submission; each file remains bounded to 5 MB. PostgreSQL keeps metadata, SHA-256 and a private storage key; normal file contents live under `FILE_STORAGE_ROOT`. Downloads verify the object and return `503` on missing/corrupt storage. Cascade deletes enqueue physical-file cleanup transactionally. Deployment, export recovery and coordinated backups are documented in [Storage](STORAGE.md).
+
+Project/workspace dashboard responses add `reviewTasks`; admin project `taskStats` adds `inReview`. List filters, task DTOs, Kanban and deadline calendars support the new status.
+
 ## Task attachments extension (2026-12-07)
 
 The requester approved shared schema/admin integration and local deployment on 2026-12-07. The local application database includes migration `20261207000300_task_attachments`. Routes reuse authenticated project owner/member scope; administrators require the same relationship. Inaccessible tasks/files return `404` without contents, invalid route IDs or filenames return `400`, and unauthenticated requests return `401`. Each response uses `Cache-Control: private, no-store`.

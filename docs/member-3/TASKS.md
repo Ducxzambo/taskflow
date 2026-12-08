@@ -41,8 +41,17 @@ The requester requested attachments and deadline calendars on 2026-12-07 and sep
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
 | --- | --- | --- | --- | --- |
-| M3-25 | P1 | IN_REVIEW | Task details, approved shared schema and admin cascade integration | Current project participants upload/download PNG, JPEG, WebP or PDF files. Limit each file to 5 MB and each task to ten files, including concurrent uploads. Only the uploader or project owner can delete. Recheck access after membership removal. Cascade bytes and metadata on task/project deletion. |
+| M3-25 | P1 | IN_REVIEW | Task details, approved shared schema and admin cascade integration | PNG/JPEG/WebP/PDF files are permission-scoped, 5 MB each and ten per requirements/submission section. Under M3-27/M3-28, owners manage requirement files, current authors manage active drafts, submitted files are immutable and cascade cleanup removes private objects. |
 | M3-26 | P1 | IN_REVIEW | Project Tasks and My Tasks | Switch between month/week calendars, navigate periods or a date, select a day and open its due tasks. Preserve existing filters and browser-local deadline semantics. Handle empty days, leap years, year boundaries and mobile layouts. |
+
+## Submission and private storage extension (2026-12-08)
+
+The requester explicitly requested two task areas, multiple submission attempts, requester approval before completion, and separate file storage with metadata in PostgreSQL. The requester selected a private directory on the backend machine.
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-27 | P1 | IN_REVIEW | Core tasks, shared schema/status contracts | Owner-managed requirements and assignee drafts/results are separate. Preserve submission versions and review notes. Require owner acceptance for completion; reject direct status bypasses, duplicate reviews, stale assignees and edits/deletes of submitted versions. Show review state throughout shared task UIs. |
+| M3-28 | P1 | IN_REVIEW | M3-25, approved migration and deployment coordination | PostgreSQL holds metadata/keys/hashes; private files live in a configurable durable directory. Safely export old bytes with verification/retry, protect downloads, clean objects after cascades, reconcile interrupted uploads and document backup/restore. |
 
 ## Advanced work
 

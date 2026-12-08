@@ -130,7 +130,9 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     await prisma.taskActivity.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, field: 'status', oldValue: 'TODO', newValue: 'DONE' } });
     await prisma.notification.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, recipientId: owner.user.id } });
     const fileBytes = Buffer.from('%PDF-1.7\n%%EOF');
-    await prisma.taskAttachment.create({ data: { taskId: archiveTask.id, uploaderId: owner.user.id, filename: 'cascade.pdf', contentType: 'application/pdf', size: fileBytes.length, data: fileBytes } });
+    const { privateFileStore } = await import('../dist/services/fileStore.js');
+    const stored = await privateFileStore().put(fileBytes);
+    await prisma.taskAttachment.create({ data: { taskId: archiveTask.id, uploaderId: owner.user.id, filename: 'cascade.pdf', contentType: 'application/pdf', size: fileBytes.length, ...stored } });
     // Unknown dependencies must still block deletion with the expanded whitelist.
     await prisma.$executeRawUnsafe('CREATE TABLE attachment_guard_probe ("attachmentId" INTEGER REFERENCES task_attachments(id) ON DELETE CASCADE)');
     try {
@@ -143,6 +145,11 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     assert.equal(await prisma.taskActivity.count(), 0);
     assert.equal(await prisma.notification.count(), 0);
     assert.equal(await prisma.taskAttachment.count(), 0);
+    const { drainFileDeletionJobs } = await import('../dist/services/fileMaintenance.js');
+    assert.equal(await prisma.fileDeletionJob.count(), 1);
+    await drainFileDeletionJobs();
+    assert.equal(await prisma.fileDeletionJob.count(), 0);
+    await assert.rejects(privateFileStore().read(stored.storageKey, fileBytes.length, stored.sha256));
     await call('/auth/logout', 204, { ...owner, method: 'POST' });
     await prisma.user.update({ where: { id: member.user.id }, data: { status: 'LOCKED' } });
     await call('/projects', 401, member);

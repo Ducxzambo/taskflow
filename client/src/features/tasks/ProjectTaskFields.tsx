@@ -1,7 +1,7 @@
 import type { ProjectTask } from './projectTasksApi'
 
 const priorityLabels = { LOW: 'Thấp', MEDIUM: 'Vừa', HIGH: 'Cao' }
-const statusLabels = { TODO: 'Cần làm', IN_PROGRESS: 'Đang làm', DONE: 'Hoàn thành' }
+const statusLabels = { TODO: 'Cần làm', IN_PROGRESS: 'Đang làm', IN_REVIEW: 'Chờ duyệt', DONE: 'Hoàn thành' }
 const deadlineFormat = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
   month: '2-digit',

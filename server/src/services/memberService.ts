@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import { projectReadWhere } from "./projectAccess.js";
 import { recordTaskChanges } from './taskEventService.js';
+import { supersedePendingSubmissions } from './submissionState.js';
 
 const memberSelect = {
   userId: true,
@@ -76,7 +77,10 @@ export async function removeMember(projectId: number, ownerId: number, memberId:
         data: { assigneeId: null },
       });
       for (const task of assignedTasks) {
-        await recordTaskChanges(transaction, task.id, ownerId, task, { ...task, assigneeId: null });
+        await supersedePendingSubmissions(transaction, task.id);
+        const status = task.status === 'IN_REVIEW' ? 'TODO' : task.status;
+        if (task.status === 'IN_REVIEW') await transaction.task.update({ where: { id: task.id }, data: { status } });
+        await recordTaskChanges(transaction, task.id, ownerId, task, { ...task, status, assigneeId: null });
       }
       return "removed";
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

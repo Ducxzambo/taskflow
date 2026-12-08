@@ -1,5 +1,11 @@
 # Member 2 database schema
 
+## Task submission and storage extension on 2026-12-08
+
+Migration `20261208000000_task_submissions_storage` adds task status `IN_REVIEW`, `task_submissions` and `file_deletion_jobs`. Submissions reference tasks with cascade deletion and nullable authors/reviewers with set-null deletion. Per-task versions are unique; partial indexes enforce one active draft per author and one pending submission per task. Reassignment invalidates private drafts and supersedes pending results.
+
+Attachment metadata now references an optional submission, stores a unique private storage key and SHA-256, and no longer stores file bytes. Old bytes are retained in a temporary export queue until verified in the private backend directory. A known deletion trigger queues physical cleanup for direct/task/project/admin cascades. The admin dependency verifier includes all eight expected cascade relationships and permits only that specific enabled cleanup trigger; unknown dependencies still block deletion. See [Task API](../member-3/API_CONTRACT.md#submission-workflow-and-private-file-storage-2026-12-08) and [Storage](../member-3/STORAGE.md).
+
 ## Collaboration extension on 2026-12-07
 
 The requester approved comments, activity history and assignment notifications. Migration `20261207000200_task_collaboration` adds `task_comments`, `task_activities` and `notifications`.

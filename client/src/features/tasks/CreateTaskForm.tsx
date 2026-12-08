@@ -60,7 +60,9 @@ export function CreateTaskForm({ client, projectId, options, onCreated, onCancel
         <label htmlFor="task-description-input">Description</label>
         <textarea id="task-description-input" name="description" maxLength={2000} rows={4} defaultValue={task?.description ?? ''} />
         {task && <><label htmlFor="task-status-input">Status</label><select id="task-status-input" name="status" defaultValue={task.status}>
-          <option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="DONE">Done</option>
+          <option value="TODO" disabled={task.status === 'IN_REVIEW'}>To do</option><option value="IN_PROGRESS" disabled={task.status === 'IN_REVIEW'}>In progress</option>
+          {task.status === 'IN_REVIEW' && <option value="IN_REVIEW">Awaiting review</option>}
+          {task.status === 'DONE' && <option value="DONE">Done</option>}
         </select></>}
         <label htmlFor="task-priority-input">Priority</label>
         <select id="task-priority-input" name="priority" defaultValue={task?.priority ?? 'MEDIUM'}>
