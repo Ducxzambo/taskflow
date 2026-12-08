@@ -1,5 +1,37 @@
 # Member 3 progress
 
+## Attachments and deadline calendars on 2026-12-07
+
+M3-26 is implemented for review in both project tasks and My Tasks. Month/week views show task counts by local deadline date; selected days list authorized tasks with detail links. Existing filters apply. Navigation includes previous/next/today and a date input, with responsive native buttons.
+
+M3-25 is IN_REVIEW with upload/list/download/delete routes, a task-detail attachment panel and an additive Prisma migration. Bytes are stored in PostgreSQL. Uploads allow PNG/JPEG/WebP/PDF with matching filename/type/signature, maximum 5 MB each and ten files per task, serialized under existing membership/task locks. Downloading always checks current project scope and forces download. Uploaders and project owners can delete.
+
+Fourteen unit tests, client/server builds, client lint/typechecks, Prisma validation/generation and disposable migration execution passed. The complete integration suite passed 137 HTTP checks and three membership-removal overlaps, including upload/download/delete, unauthorized and revoked access, byte-exact downloads, size limits and concurrent capacity enforcement. Chrome passed file transfer, month/week navigation, selected-date links, My Tasks and mobile overflow checks. The original Member 2 suite passed with attachment records present at admin deletion and an extra check proving unknown attachment dependencies still block deletion.
+
+After the requester explicitly approved shared integration and local migration, the admin whitelist was extended with a targeted patch and `20261207000300_task_attachments` was deployed. All six migrations are applied. Existing counts remained nine users, seven projects, fourteen memberships and 24 tasks; collaboration counts remained zero. The running local backend passed connected health, demo login, unauthenticated attachment rejection, authenticated list, temporary PDF upload, byte-exact download and cleanup. The test attachment was removed and the attachment count returned to zero. Credentials stayed private. The earlier approval/integration blocker is resolved.
+
+## Local collaboration migration approved on 2026-12-07
+
+The requester explicitly approved applying the collaboration migration to the local application database. `20261207000200_task_collaboration` was deployed successfully. Counts before and after remained nine users, seven projects, fourteen memberships and 24 tasks. The three new tables initially contained zero records.
+
+The backend watcher was restarted in the background. Health reported a connected database on port 5000. A real Alice demo login and authenticated GET requests for task comments, activity and unread notifications all returned `200`. The earlier migration approval blocker is resolved. M3-22 through M3-24 remain `IN_REVIEW`.
+
+## Comments, activity and notifications on 2026-12-07
+
+M3-22, M3-23 and M3-24 are implemented for combined review. The extension adds author-owned task comments, immutable status/assignee/deadline/priority history, and a shared assignment inbox with unread filtering, pagination, read marking and task links. Project access is revalidated for every operation. Membership removal records automatic assignment clearing and hides that project's notifications from the removed user.
+
+Events and notifications share the task transaction. A simulated notification persistence failure proved that task and history changes roll back together. The admin project cascade verifier was extended for the three tables and passed the original Member 2 suite with collaboration records present.
+
+The isolated integration suite passed 84 HTTP checks, three assignment/removal overlaps and Chrome desktop/mobile checks for posting/editing/deleting escaped comments, history display and read/unread notifications. Client/server builds and typechecks, lint, unit tests, standalone migration checks and strict script checks passed. Application migration approval was requested after automatic approval review blocked the initial deploy attempt under AGENTS.md.
+
+## Local demo dataset on 2026-12-07
+
+The requester authorized sample data for functional checks. The local database was reachable and all four migrations were applied. Seeding added eight accounts, six projects, thirteen memberships and 24 tasks alongside one existing account and project. Running the seed again created zero additional records.
+
+The seed uses a generated password saved to ignored `server/.env.demo.local`, hashes credentials with bcrypt, and preserves existing records and edits. A local manifest tracks IDs. The data covers both admin accounts, two independent project owners, single/shared project members, an outsider and a locked account, plus all task statuses, priorities and deadline categories. DEMO_DATA.md records the manual check matrix.
+
+Twenty-three read-only HTTP checks passed against the seeded application database, including all seven active demo logins, locked-account rejection, admin access, cross-project isolation, My Tasks counts and dashboard totals. Strict TypeScript checking of the seed script passed.
+
 ## Shared frontend layout on 2026-12-07
 
 The requester reported inconsistent frontend layouts. Project, dashboard and task screens now reuse Member 1's AccountLayout through a shared WorkspaceShell, including the sidebar, breadcrumbs, avatar and sign-out. Task forms, actions and surfaces use the existing workspace colors and controls. The legacy `/tasks` entry redirects to the project list. A mobile Menu disclosure exposes the same navigation for users and admins.

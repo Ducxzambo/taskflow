@@ -326,6 +326,21 @@
 
 .tf-signout { margin-top: auto; justify-content: flex-start; }
 .tf-account-area { min-width: 0; }
+.tf-header-tools { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.tf-notifications { position: relative; }
+.tf-notification-toggle { position: relative; min-width: 44px; min-height: 44px; padding: 8px; }
+.tf-notification-count { position: absolute; right: -5px; top: -5px; min-width: 20px; padding: 1px 5px; border-radius: 12px; background: var(--tf-purple); color: white; font-size: 11px; }
+.tf-notification-panel { position: absolute; z-index: 30; right: 0; top: calc(100% + 10px); width: min(360px, calc(100vw - 80px)); max-height: min(70svh, 540px); overflow: auto; padding: 16px; border: 1px solid var(--tf-line); border-radius: var(--tf-radius); background: var(--tf-surface); box-shadow: 0 12px 32px #24273620; }
+.tf-notification-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.tf-notification-heading h2 { font-size: 17px; margin: 0; }
+.tf-notification-filter { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.tf-notification-filter input { accent-color: var(--tf-purple); }
+.tf-notification-panel ul { list-style: none; padding: 0; margin: 14px 0; }
+.tf-notification-panel li { display: grid; gap: 8px; padding: 12px; border-top: 1px solid var(--tf-line); overflow-wrap: anywhere; }
+.tf-notification-panel li[data-unread="true"] { background: var(--tf-purple-soft); }
+.tf-notification-panel p { margin: 0; }
+.tf-notification-panel a { color: var(--tf-purple); font-weight: 650; }
+.tf-notification-panel time { font-size: 12px; color: var(--tf-muted); }
 .tf-account-header {
   display: flex;
   min-height: 64px;

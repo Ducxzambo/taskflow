@@ -110,13 +110,14 @@ export async function deleteAdminProject(actorId: number, projectId: number) {
       if (actor.role !== Role.ADMIN) return "forbidden";
 
       // Keep the verified foreign keys stable until the delete commits.
-      await transaction.$executeRaw`LOCK TABLE "projects", "project_members", "tasks" IN ROW EXCLUSIVE MODE`;
+      await transaction.$executeRaw`LOCK TABLE "projects", "project_members", "tasks", "task_comments", "task_activities", "notifications", "task_attachments" IN ROW EXCLUSIVE MODE`;
       const [dependencies] = await transaction.$queryRaw<{ expected: boolean }[]>`
         WITH inbound_keys AS (
           SELECT fk.conrelid AS child, fk.confrelid AS parent,
             fk.confdeltype = 'c' AND fk.convalidated
               AND cardinality(fk.conkey) = 1 AND cardinality(fk.confkey) = 1
-              AND child_column.attname = 'projectId' AND parent_column.attname = 'id'
+              AND child_column.attname = CASE WHEN fk.confrelid = '"tasks"'::regclass THEN 'taskId' ELSE 'projectId' END
+              AND parent_column.attname = 'id'
               AND EXISTS (
                 SELECT 1 FROM pg_trigger
                 WHERE tgconstraint = fk.oid AND tgrelid = fk.confrelid AND tgisinternal
@@ -125,19 +126,23 @@ export async function deleteAdminProject(actorId: number, projectId: number) {
           FROM pg_constraint fk
           LEFT JOIN pg_attribute child_column ON child_column.attrelid = fk.conrelid AND child_column.attnum = fk.conkey[1]
           LEFT JOIN pg_attribute parent_column ON parent_column.attrelid = fk.confrelid AND parent_column.attnum = fk.confkey[1]
-          WHERE fk.contype = 'f' AND fk.confrelid IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass)
+          WHERE fk.contype = 'f' AND fk.confrelid IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass, '"task_comments"'::regclass, '"task_activities"'::regclass, '"notifications"'::regclass, '"task_attachments"'::regclass)
         )
-        SELECT current_setting('session_replication_role') IN ('origin', 'local') AND count(*) = 2
+        SELECT current_setting('session_replication_role') IN ('origin', 'local') AND count(*) = 6
           AND count(*) FILTER (WHERE parent = '"projects"'::regclass AND child = '"project_members"'::regclass AND expected_cascade) = 1
           AND count(*) FILTER (WHERE parent = '"projects"'::regclass AND child = '"tasks"'::regclass AND expected_cascade) = 1
+          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"task_comments"'::regclass AND expected_cascade) = 1
+          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"task_activities"'::regclass AND expected_cascade) = 1
+          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"notifications"'::regclass AND expected_cascade) = 1
+          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"task_attachments"'::regclass AND expected_cascade) = 1
           AND NOT EXISTS (
             SELECT 1 FROM pg_trigger
-            WHERE tgrelid IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass)
+            WHERE tgrelid IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass, '"task_comments"'::regclass, '"task_activities"'::regclass, '"notifications"'::regclass, '"task_attachments"'::regclass)
               AND NOT tgisinternal AND (tgtype & 8) <> 0
           )
           AND NOT EXISTS (
             SELECT 1 FROM pg_rewrite
-            WHERE ev_class IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass) AND ev_type = '4'
+            WHERE ev_class IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass, '"task_comments"'::regclass, '"task_activities"'::regclass, '"notifications"'::regclass, '"task_attachments"'::regclass) AND ev_type = '4'
           ) AS expected
         FROM inbound_keys
       `;
