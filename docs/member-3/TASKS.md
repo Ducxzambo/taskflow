@@ -25,6 +25,25 @@ Statuses are `TODO`, `IN_PROGRESS`, `IN_REVIEW`, `BLOCKED` and `DONE`. `BLOCKED`
 | M3-20 | P1 | IN_REVIEW | M3-01 through M3-12, M3-15 if assigned | Root README documents the verified setup, commands and released features using example configuration. |
 | M3-21 | P1 | IN_REVIEW | M3-20, approved demo scope | Presentation materials cover responsibilities, implemented features and a reproducible demo using reviewed flows. |
 
+## Collaboration extension
+
+The requester approved these three functions together on 2026-12-07, including their shared schema, API and layout integration scope.
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-22 | P1 | IN_REVIEW | Task details and project access | Current project participants post comments and edit/delete their own comments. Feeds are paginated, text is escaped, and revoked membership prevents reads and writes. |
+| M3-23 | P1 | IN_REVIEW | Task updates and coordinated schema | Status, assignee, deadline and priority changes record actor, timestamp and before/after values atomically. Membership removal records assignment clearing. Denied and no-op writes produce no events. |
+| M3-24 | P1 | IN_REVIEW | Shared session/layout and task assignment | Initial and changed assignments create recipient notifications atomically. The shared header shows unread counts, unread filtering, pagination, task links and read actions. Current project access scopes every notification operation. |
+
+## Documents and scheduling extension
+
+The requester requested attachments and deadline calendars on 2026-12-07 and separately approved shared schema/admin integration and local migration deployment. Both slices are ready for combined review.
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-25 | P1 | IN_REVIEW | Task details, approved shared schema and admin cascade integration | Current project participants upload/download PNG, JPEG, WebP or PDF files. Limit each file to 5 MB and each task to ten files, including concurrent uploads. Only the uploader or project owner can delete. Recheck access after membership removal. Cascade bytes and metadata on task/project deletion. |
+| M3-26 | P1 | IN_REVIEW | Project Tasks and My Tasks | Switch between month/week calendars, navigate periods or a date, select a day and open its due tasks. Preserve existing filters and browser-local deadline semantics. Handle empty days, leap years, year boundaries and mobile layouts. |
+
 ## Advanced work
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |

@@ -3,6 +3,7 @@ import { NavLink, Link } from 'react-router-dom'
 import { AuthIcon } from './AuthIcon'
 import { TaskFlowBrand } from './AuthPage'
 import { useAuth } from './authContext'
+import { NotificationBell } from './NotificationBell'
 
 function userInitials(fullName: string) {
   const parts = fullName.trim().split(/\s+/)
@@ -44,7 +45,7 @@ export function AccountLayout({ area, page, children }: { area: string; page: st
       <div className="tf-account-area">
         <header className="tf-account-header">
           <div className="tf-breadcrumb"><span>{area}</span><AuthIcon name="chevron" size={15} /><span>{page}</span></div>
-          <UserAvatar fullName={session.user.fullName} />
+          <div className="tf-header-tools"><NotificationBell /><UserAvatar fullName={session.user.fullName} /></div>
         </header>
         {children}
       </div>

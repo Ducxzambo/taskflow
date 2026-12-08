@@ -1,5 +1,46 @@
 # Task API contract
 
+## Task attachments extension (2026-12-07)
+
+The requester approved shared schema/admin integration and local deployment on 2026-12-07. The local application database includes migration `20261207000300_task_attachments`. Routes reuse authenticated project owner/member scope; administrators require the same relationship. Inaccessible tasks/files return `404` without contents, invalid route IDs or filenames return `400`, and unauthenticated requests return `401`. Each response uses `Cache-Control: private, no-store`.
+
+| Method | Route under `/api` | Input and result |
+| --- | --- | --- |
+| GET | `/projects/:projectId/tasks/:taskId/attachments` | Returns `{success:true,data:{items}}`. Each item has `id`, `filename`, `contentType`, `size`, `createdAt`, nullable `uploaderId` and `uploader:{fullName}`, plus `canDelete`. Binary data is excluded. The task limit bounds this list to ten items. |
+| POST | Same collection route | Raw binary body, exact `Content-Type` of `image/png`, `image/jpeg`, `image/webp` or `application/pdf`, and query `filename` (trimmed 1–150 characters, safe filename). Extension and signature must match. No multipart encoding or uploader/task identity fields are accepted. Returns `201` with metadata. Empty/mismatched files return `400`; unsupported media/compression returns `415`; bodies over 5,242,880 bytes return `413`; a full task returns `409`. |
+| GET | Same collection route plus `/:attachmentId` | Returns authorized binary contents with matching content type/length, `Content-Disposition: attachment` using an encoded Unicode filename, and `X-Content-Type-Options: nosniff`. Never a public URL. |
+| DELETE | Same item route | Current uploader or project owner only, otherwise `403` for an accessible file. Returns `204`. |
+
+Upload authorization runs before parsing the bounded binary body and is revalidated inside the write transaction. Uploads and deletion coordinate with membership removal and task writes through their existing locks. Bytes and metadata are stored together in PostgreSQL; task/project deletion cascades them atomically. User deletion sets uploader to null. Signature checks are not document decoding or malware scanning. Downloads are forced rather than displayed inline.
+
+## Deadline calendar extension (2026-12-07)
+
+No new API or database fields. Project calendars consume the existing authorized project task list; My Tasks consumes only currently assigned accessible tasks. Search/status/priority/assignee filters apply before grouping. Dates are grouped from the full deadline timestamp using browser-local year/month/day, never UTC string slicing. Weeks begin Monday; month mode displays six complete weeks. Selecting a date lists all matching due tasks with detail links. Undated tasks are counted separately. Calendar navigation is read-only and does not change deadlines.
+
+## Collaboration extension on 2026-12-07
+
+The requester approved task comments, activity history and an in-app assignment inbox. The extension uses the existing JWT session, owner/member task read predicate and private no-store response policy.
+
+| Method and path | Request | Response and permission |
+| --- | --- | --- |
+| `GET /api/projects/{projectId}/tasks/{taskId}/comments` | Optional `cursor` and `limit` | `200` with `{ items, nextCursor }` for current project participants. Each item contains `id`, `body`, `authorId`, `author.fullName` or null, `createdAt` and nullable `editedAt`. |
+| `POST /api/projects/{projectId}/tasks/{taskId}/comments` | Strict `{ body }`, trimmed 1–2,000 characters | `201` with the new comment. Any current project participant can post. Author identity comes from the session. |
+| `PATCH /api/projects/{projectId}/tasks/{taskId}/comments/{commentId}` | Same body rules | `200` with the saved comment. Only its author with current project access may edit. A body change sets `editedAt`. |
+| `DELETE /api/projects/{projectId}/tasks/{taskId}/comments/{commentId}` | No body | `204`. Only its author with current project access may delete. The client asks for confirmation. |
+| `GET /api/projects/{projectId}/tasks/{taskId}/activity` | Optional `cursor` and `limit` | `200` with `{ items, nextCursor }`. Items expose `field`, nullable `oldValue`/`newValue`, actor identity/name and `createdAt`. |
+| `GET /api/notifications` | Optional `cursor`, `limit` and `unread=true/false` | `200` with `{ items, nextCursor, unreadCount }` for the authenticated recipient's currently accessible tasks. Items expose actor name, task ID/title/project ID and creation/read timestamps. |
+| `PATCH /api/notifications/{notificationId}/read` | No body | `204` for the recipient with current project access. Repeated marking preserves the first read timestamp. |
+
+The existing success/error envelopes apply. All identifiers and cursors are positive decimal Prisma Int values. Feed queries are strict, default to 20 items, accept at most 50, and order newest-first by ID. `nextCursor` is null on the last page. The unread count covers all currently accessible unread notifications across pages, including when the displayed list is filtered.
+
+Authentication runs first. Invalid parameters, queries or bodies return `400`, oversized JSON returns `413`, and unsupported JSON encodings use the existing `415` handling. Missing/inaccessible/mismatched resources return concealed `404` responses. Editing another author's accessible comment returns `403`. Comment text is rendered as escaped plain text.
+
+Activity fields are `status`, `assignee`, `priority` and `deadline`. Enum values remain machine-readable, assignee values are string user IDs, and deadline values are ISO timestamps. Null represents an unassigned user or cleared deadline. History begins with subsequent field changes. Current actor names are resolved through the user relation. Task updates and membership-removal assignment clearing write history in the same transaction.
+
+Initial assigned creation and an actual assignee change create one recipient notification in the task transaction, including self-assignment. Re-saving the same assignee produces no duplicate. Failure to persist an event or notification rolls back the task write. The header refreshes every 30 seconds while closed and on opening/manual refresh. Open lists support unread filtering and older pages.
+
+Removing a member hides their project notifications and prevents comment/activity access on the next request. Task/project deletion cascades comments, activity and notifications. Existing task rows remain intact under the additive migration, and history starts from newly performed changes.
+
 ## Three-member integration
 
 The application includes Member 2 project/member/dashboard APIs from `origin/develop` at `6c1ee70`. All modules use Member 1 JWT authentication and the same Prisma client. Project/member/dashboard contracts remain in `docs/member-2/API_CONTRACT.md`. Task endpoints and their error mappings remain as specified below. Membership removal shares the task/membership locking protocol with task writes, using fresh Read Committed reads after locks are acquired.

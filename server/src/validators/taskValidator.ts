@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const taskRouteId = z.string()
+export const taskRouteId = z.string()
   .regex(/^[1-9][0-9]*$/)
   .transform(Number)
   .pipe(z.number().int().max(2_147_483_647));

@@ -38,6 +38,18 @@ BEGIN
   END IF;
 END $$;
 
+INSERT INTO "task_attachments" ("taskId", "uploaderId", "filename", "contentType", "size", "data")
+VALUES (1, 2, 'legacy.pdf', 'application/pdf', 8, convert_to('%PDF-1.7', 'UTF8'));
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO "task_attachments" ("taskId", "filename", "contentType", "size", "data")
+    VALUES (1, 'invalid.pdf', 'application/pdf', 99, convert_to('%PDF-1.7', 'UTF8'));
+    RAISE EXCEPTION 'Attachment size constraint failed';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
+
 DELETE FROM "projects" WHERE "id" = 1;
 DO $$
 BEGIN
@@ -46,6 +58,9 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM "tasks" WHERE "id" = 2 AND "projectId" = 2) THEN
     RAISE EXCEPTION 'Project deletion affected another project';
+  END IF;
+  IF EXISTS (SELECT 1 FROM "task_attachments" WHERE "taskId" = 1) THEN
+    RAISE EXCEPTION 'Attachment cascade failed';
   END IF;
   RAISE NOTICE 'TASKFLOW_MIGRATIONS_PASS';
 END $$;

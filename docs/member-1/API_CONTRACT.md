@@ -1,5 +1,9 @@
 # Member 1 API contract
 
+## Shared notification integration on 2026-12-07
+
+The requester approved the assignment inbox alongside task comments/activity. `GET /api/notifications` and `PATCH /api/notifications/{notificationId}/read` use the existing JWT middleware and current project relationships. NotificationBell is mounted in AccountLayout across all authenticated modules and uses the shared session request adapter. The canonical request/response rules are recorded in [Member 3 collaboration contract](../member-3/API_CONTRACT.md#collaboration-extension-on-2026-12-07).
+
 Status: DRAFT for team review. Existing repository contracts take precedence. The implemented endpoints record verified local behavior. Proposed endpoints and unresolved contract details are pending team agreement.
 
 ## Observed shared interfaces

@@ -9,8 +9,9 @@ import { useTaskRequest } from './useTaskRequest'
 import './projectTaskList.css'
 import { TaskFilters } from './TaskFilters'
 import { TaskBoard } from './TaskBoard'
+import { DeadlineCalendar } from './DeadlineCalendar'
 
-function ProjectTaskResults({ client, projectId, board, canManage }: { client: AxiosInstance; projectId: string; board: boolean; canManage: boolean }) {
+function ProjectTaskResults({ client, projectId, view, canManage }: { client: AxiosInstance; projectId: string; view: 'table' | 'board' | 'calendar'; canManage: boolean }) {
   const [params] = useSearchParams()
   const { outcome, retry } = useTaskRequest<ProjectTask[]>(client, projectTasksPath(projectId) + '?' + params.toString())
 
@@ -22,11 +23,13 @@ function ProjectTaskResults({ client, projectId, board, canManage }: { client: A
     return <TaskReadError status={outcome.errorStatus} resource="list" onRetry={retry} />
   }
 
+  if (view === 'calendar') return <DeadlineCalendar tasks={outcome.data} projectId={projectId} />
+
   if (outcome.data.length === 0) {
     return <p className="project-task-message" role="status">No tasks in this project.</p>
   }
 
-  return board ? <TaskBoard tasks={outcome.data} projectId={projectId} client={client} canManage={canManage} onSaved={retry} />
+  return view === 'board' ? <TaskBoard tasks={outcome.data} projectId={projectId} client={client} canManage={canManage} onSaved={retry} />
     : <ProjectTaskTable projectId={projectId} tasks={outcome.data} />
 }
 
@@ -35,12 +38,16 @@ function ProjectTasksContent({ client, projectId }: { client: AxiosInstance; pro
   const [creating, setCreating] = useState(false)
   const [revision, setRevision] = useState(0)
   const [created, setCreated] = useState<ProjectTask | null>(null)
-  const [board, setBoard] = useState(false)
+  const [view, setView] = useState<'table' | 'board' | 'calendar'>('table')
   const options = outcome && 'data' in outcome ? outcome.data : null
   return <>
     <TaskFilters />
     <div className="task-create-actions task-list-actions">
-      <button type="button" aria-pressed={board} onClick={() => setBoard(!board)}>{board ? 'Show table' : 'Show Kanban'}</button>
+      <div className="task-create-actions" role="group" aria-label="Task view">
+        <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>Show table</button>
+        <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Show Kanban</button>
+        <button type="button" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>Show calendar</button>
+      </div>
       {options?.canCreate && !creating && <button className="project-primary" type="button" onClick={() => { setCreated(null); setCreating(true) }}>Create task</button>}
     </div>
     {outcome && 'errorStatus' in outcome && <div>
@@ -51,7 +58,7 @@ function ProjectTasksContent({ client, projectId }: { client: AxiosInstance; pro
           onCancel={() => setCreating(false)}
           onCreated={(task) => { setCreated(task); setCreating(false); setRevision((value) => value + 1) }} />}
     {created && <p role="status">Task “{created.title}” created.</p>}
-    <ProjectTaskResults key={revision} client={client} projectId={projectId} board={board} canManage={options?.canCreate ?? false} />
+    <ProjectTaskResults key={revision} client={client} projectId={projectId} view={view} canManage={options?.canCreate ?? false} />
   </>
 }
 

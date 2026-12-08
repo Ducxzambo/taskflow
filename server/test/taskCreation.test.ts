@@ -68,6 +68,7 @@ function transactionFixture(ownerId: number | null, eligible = true) {
     project: { findFirst: projectLookup },
     user: { findFirst: assigneeLookup },
     task: { create },
+    notification: { create: mock.fn(async () => ({ id: 1 })) },
   };
   replaceMethod(prisma, "$transaction", async (work: (client: Prisma.TransactionClient) => Promise<unknown>) =>
     work(transaction as unknown as Prisma.TransactionClient));
