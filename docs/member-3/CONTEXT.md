@@ -1,5 +1,9 @@
 # Member 3 context
 
+## English interface checkpoint on 2026-12-11
+
+The requester asked for a consistent English interface. M3-29 translates remaining Vietnamese UI labels, validation/fallback messages, session notices, account/admin dialogs, notifications and task badges. HTML language is English; explicit en-GB formatting prevents browser locale from changing month names or number grouping. Application APIs, authorization, stored user content and database schema are unchanged. See PROGRESS.md and TEST_PLAN.md for verification.
+
 ## Submission and storage checkpoint on 2026-12-08
 
 M3-27/M3-28 implement separate requirements/results, private drafts, immutable submitted versions, owner review and an `IN_REVIEW` task state. Files now live in the private backend directory (`FILE_STORAGE_ROOT`, default `server/storage`), with metadata/keys/hashes in PostgreSQL. The requester selected this storage option and separately approved local migration and conversion of two existing files. All seven migrations are applied locally; both file hashes and all existing row counts were preserved. Live owner/assignee acceptance and cleanup passed. Both tasks are IN_REVIEW. See STORAGE.md for coordinated backup/restore; earlier checkpoints below describe historical behavior.

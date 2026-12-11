@@ -6,7 +6,7 @@ import { useTaskRequest } from './useTaskRequest'
 type Comment = { id: number; body: string; authorId: number | null; author: { fullName: string } | null; createdAt: string; editedAt: string | null }
 type Activity = { id: number; field: string; oldValue: string | null; newValue: string | null; createdAt: string; actor: { fullName: string } | null }
 type Feed<Item> = { items: Item[]; nextCursor: number | null }
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 const fieldLabels: Record<string, string> = { status: 'Status', assignee: 'Assignee', priority: 'Priority', deadline: 'Deadline' }
 const valueLabels: Record<string, string> = { TODO: 'To do', IN_PROGRESS: 'In progress', IN_REVIEW: 'Awaiting review', DONE: 'Done', LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' }
 

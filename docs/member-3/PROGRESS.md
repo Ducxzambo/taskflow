@@ -1,5 +1,11 @@
 # Member 3 progress
 
+## English interface consistency on 2026-12-11
+
+M3-29 is IN_REVIEW. The requester asked for English throughout the interface. Remaining Vietnamese copy was translated in sign-in/registration, session recovery, profiles/password forms, administrator screens/dialogs, shared navigation, notifications and task status/priority badges. Accessible labels, error/empty/loading/success states and responsive table labels were included. The document language is English and date/number formatters explicitly use en-GB, including English calendar headings and abbreviated admin deadline months. Browser-local deadline timezone behavior remains unchanged.
+
+Root/client builds, client lint/typecheck, 16 unit tests and strict integration/browser script checks passed. The complete isolated suite passed 200 HTTP checks, three membership-removal overlaps and the original Member 2 integration suite. Chrome used a Vietnamese locale override and verified English registration/sign-in validation, password visibility labels, user/project administration, role/deletion dialogs, profile/password validation, unread notifications and January calendar headings, alongside desktop/mobile task/submission/collaboration regressions. Source scans found no remaining fixed Vietnamese strings or Vietnamese locale overrides in the client. No application database, API contract or authentication logic was changed.
+
 ## Submission workflow and private file storage on 2026-12-08
 
 The requester approved two areas in a task, multiple submission versions, owner approval before completion and a private backend directory. M3-27/M3-28 are IN_REVIEW. Owners manage requirement text/files; current assignees save private drafts and submit text/files. Owner acceptance completes work, requested changes return it to progress, and submitted versions are immutable. Assignment changes/removal invalidate private drafts and supersede pending results while retaining history. Kanban, filters and project/admin dashboards include pending review.

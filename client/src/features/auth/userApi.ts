@@ -20,10 +20,10 @@ export async function changeUserPassword(token: string, input: PasswordUpdate) {
 export function userErrorMessage(error: unknown) {
   if (axios.isAxiosError<{ message?: string }>(error)) {
     const response = error.response
-    if (response?.status === 409) return 'Mật khẩu vừa được thay đổi. Vui lòng kiểm tra và thử lại.'
+    if (response?.status === 409) return 'The password has changed. Please check and try again.'
     if (response?.status === 400) {
-      if (response.data?.message === 'Current password is incorrect') return 'Mật khẩu hiện tại không đúng.'
-      if (response.data?.message === 'New password must be different') return 'Mật khẩu mới phải khác mật khẩu hiện tại.'
+      if (response.data?.message === 'Current password is incorrect') return 'Current password is incorrect.'
+      if (response.data?.message === 'New password must be different') return 'New password must be different from the current password.'
     }
   }
   return authErrorMessage(error, 'restore')

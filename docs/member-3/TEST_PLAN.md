@@ -1,5 +1,12 @@
 # Member 3 test plan
 
+## English interface verification on 2026-12-11
+
+- `npm.cmd run build`, final `npm.cmd --prefix client run build`, `npm.cmd run lint` and client typecheck passed. `npm.cmd test` passed all 16 unit tests. Strict TypeScript checking of the HTTP/browser scripts passed.
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 200 HTTP checks, three membership-removal overlaps and Member 2's original suite against disposable PostgreSQL/storage. Only the isolated browser owner fixture is promoted to exercise administrator screens; application data is untouched.
+- Chrome runs with a Vietnamese locale override while asserting English HTML language, registration field labels, sign-in/password errors, visibility labels, administration lists/confirmation dialogs, account editors, notifications and January calendar headings. Existing creation/editing/submission/review/file/collaboration/calendar/mobile/deletion checks still pass. Screenshot evidence is retained under ignored server/work/browser-bVuqUG.
+- Reviewed the language-only diff and searched client/src plus client/index.html for Vietnamese text, vi-VN, Vietnamese language attributes, implicit DateTimeFormat locale and the former TH month prefix. No fixed Vietnamese UI copy or locale configuration remains. Stored names/project/task content and valid Unicode filenames are intentionally not translated.
+
 ## Submission and storage verification on 2026-12-08
 
 - `npm.cmd test`: 16 passing unit tests, including restart-readable private objects, integrity errors, key traversal rejection and age-bounded reconciliation candidates.

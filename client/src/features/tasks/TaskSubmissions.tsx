@@ -10,7 +10,7 @@ type Submission = {
 }
 type SubmissionPage = { items: Submission[]; nextCursor: number | null; canCreateDraft: boolean; canReview: boolean }
 const statusLabels = { DRAFT: 'Draft', SUBMITTED: 'Awaiting review', ACCEPTED: 'Accepted', CHANGES_REQUESTED: 'Changes requested', SUPERSEDED: 'Assignment changed' }
-const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 function message(error: unknown) {
   return isAxiosError(error) && typeof error.response?.data?.message === 'string' ? error.response.data.message : 'Could not save. Check your project access and try again.'
 }

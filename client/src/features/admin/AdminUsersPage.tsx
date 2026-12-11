@@ -8,12 +8,12 @@ import type { AdminUserChange, AdminUserList, AdminUserQuery } from './adminUser
 import './adminUsers.css'
 
 const initialQuery: AdminUserQuery = { q: '', role: '', status: '', page: 1 }
-const countFormat = new Intl.NumberFormat('vi-VN')
+const countFormat = new Intl.NumberFormat('en-GB')
 const statistics = [
-  { key: 'totalUsers', label: 'Tổng người dùng', icon: 'user' },
-  { key: 'activeUsers', label: 'Đang hoạt động', icon: 'check' },
-  { key: 'lockedUsers', label: 'Đã khóa', icon: 'lock' },
-  { key: 'adminUsers', label: 'Quản trị viên', icon: 'shield' },
+  { key: 'totalUsers', label: 'Total users', icon: 'user' },
+  { key: 'activeUsers', label: 'Active', icon: 'check' },
+  { key: 'lockedUsers', label: 'Locked', icon: 'lock' },
+  { key: 'adminUsers', label: 'Administrator', icon: 'shield' },
 ] as const
 
 export function AdminUsersPage() {
@@ -77,7 +77,7 @@ export function AdminUsersPage() {
     setSaving(true)
     try {
       await requestWithSession((token) => updateAdminUser(token, change))
-      setFeedback(change.kind === 'role' ? 'Đã cập nhật vai trò.' : change.value === 'LOCKED' ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.')
+      setFeedback(change.kind === 'role' ? 'Role updated.' : change.value === 'LOCKED' ? 'Account locked.' : 'Account unlocked.')
       setChange(null)
       refresh()
     } catch (error) {
@@ -91,13 +91,13 @@ export function AdminUsersPage() {
   const pageCount = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1
 
   return (
-    <AccountLayout area="Quản trị" page="Người dùng">
+    <AccountLayout area="Administration" page="User">
       <main className="tf-account-main tf-admin-main">
         <div className="tf-account-title">
-          <h1>Quản lý người dùng</h1>
-          <p>Tìm kiếm tài khoản, kiểm tra trạng thái và quản lý vai trò.</p>
+          <h1>User management</h1>
+          <p>Search accounts, check their status and manage roles.</p>
         </div>
-        <div className="tf-admin-stats" role="group" aria-label="Thống kê người dùng">
+        <div className="tf-admin-stats" role="group" aria-label="User statistics">
           {statistics.map(({ key, label, icon }) => (
             <div className="tf-admin-stat" key={key}>
               <div className="tf-admin-stat-heading"><span>{label}</span><AuthIcon name={icon} size={17} /></div>
@@ -108,61 +108,61 @@ export function AdminUsersPage() {
         <section className="tf-admin-table-card" aria-labelledby="admin-users-title" aria-busy={loading}>
           <header className="tf-admin-table-header">
             <div className="tf-admin-heading-row">
-              <h2 id="admin-users-title">Danh sách người dùng</h2>
-              {result && !loading && !loadError && <span className="tf-badge">{countFormat.format(result.total)} kết quả</span>}
+              <h2 id="admin-users-title">Users</h2>
+              {result && !loading && !loadError && <span className="tf-badge">{countFormat.format(result.total)} results</span>}
             </div>
             <div className="tf-admin-filters">
               <label className="tf-admin-search">
-                <span>Tìm kiếm</span>
-                <input type="search" maxLength={100} value={query.q} placeholder="Tìm theo tên hoặc email..."
+                <span>Search</span>
+                <input type="search" maxLength={100} value={query.q} placeholder="Search by name or email..."
                   onChange={(event) => changeQuery({ q: event.target.value })} />
               </label>
               <label>
-                <span>Vai trò</span>
+                <span>Role</span>
                 <select value={query.role} onChange={(event) => changeQuery({ role: event.target.value as AdminUserQuery['role'] })}>
-                  <option value="">Tất cả vai trò</option><option value="USER">Người dùng</option><option value="ADMIN">Quản trị viên</option>
+                  <option value="">All roles</option><option value="USER">User</option><option value="ADMIN">Administrator</option>
                 </select>
               </label>
               <label>
-                <span>Trạng thái</span>
+                <span>Status</span>
                 <select value={query.status} onChange={(event) => changeQuery({ status: event.target.value as AdminUserQuery['status'] })}>
-                  <option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="LOCKED">Đã khóa</option>
+                  <option value="">All statuses</option><option value="ACTIVE">Active</option><option value="LOCKED">Locked</option>
                 </select>
               </label>
             </div>
             {feedback && <div className="tf-notice tf-notice-success tf-admin-feedback" role="status"><AuthIcon name="check" size={17} />{feedback}</div>}
           </header>
-          {loading ? <div className="tf-admin-state" role="status"><span className="tf-spinner" />Đang tải người dùng...</div> : loadError ? (
+          {loading ? <div className="tf-admin-state" role="status"><span className="tf-spinner" />Loading users...</div> : loadError ? (
             <div className="tf-admin-state tf-admin-empty">
               <div role="alert">{loadError}</div>
-              <button className="tf-button tf-button-secondary" type="button" onClick={refresh}>Thử lại</button>
+              <button className="tf-button tf-button-secondary" type="button" onClick={refresh}>Retry</button>
             </div>
           ) : !result?.users.length ? (
             <div className="tf-admin-state tf-admin-empty">
               <AuthIcon name="user" size={24} />
-              <strong>Không tìm thấy người dùng</strong>
-              {(query.q || query.role || query.status) && <button className="tf-button tf-button-secondary" type="button" onClick={() => changeQuery(initialQuery)}>Xóa bộ lọc</button>}
+              <strong>No users found</strong>
+              {(query.q || query.role || query.status) && <button className="tf-button tf-button-secondary" type="button" onClick={() => changeQuery(initialQuery)}>Clear filters</button>}
             </div>
           ) : (
             <div className="tf-admin-table-scroll">
               <table className="tf-admin-table">
-                <thead><tr><th scope="col">Người dùng</th><th scope="col">Email</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <thead><tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                 <tbody>{result.users.map((user) => (
                   <tr key={user.id}>
-                    <th scope="row"><div className="tf-admin-user"><UserAvatar fullName={user.fullName} /><span>{user.fullName}{user.id === ownId && <small>Bạn</small>}</span></div></th>
+                    <th scope="row"><div className="tf-admin-user"><UserAvatar fullName={user.fullName} /><span>{user.fullName}{user.id === ownId && <small>You</small>}</span></div></th>
                     <td className="tf-admin-email">{user.email}</td>
-                    <td data-label="Vai trò"><span className={`tf-badge${user.role === 'USER' ? ' tf-admin-neutral' : ''}`}>
-                      {user.role === 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}
+                    <td data-label="Role"><span className={`tf-badge${user.role === 'USER' ? ' tf-admin-neutral' : ''}`}>
+                      {user.role === 'ADMIN' ? 'Administrator' : 'User'}
                     </span></td>
-                    <td data-label="Trạng thái"><span className={`tf-badge ${user.status === 'ACTIVE' ? 'tf-badge-active' : 'tf-admin-locked'}`}>
-                      {user.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
+                    <td data-label="Status"><span className={`tf-badge ${user.status === 'ACTIVE' ? 'tf-badge-active' : 'tf-admin-locked'}`}>
+                      {user.status === 'ACTIVE' ? 'Active' : 'Locked'}
                     </span></td>
                     <td><div className="tf-admin-actions">
                       <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={user.id === ownId}
-                        onClick={() => askToChange({ user, kind: 'role', value: user.role === 'ADMIN' ? 'USER' : 'ADMIN' })}>Đổi vai trò</button>
+                        onClick={() => askToChange({ user, kind: 'role', value: user.role === 'ADMIN' ? 'USER' : 'ADMIN' })}>Change role</button>
                       <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={user.id === ownId}
                         onClick={() => askToChange({ user, kind: 'status', value: user.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' })}>
-                        {user.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
+                        {user.status === 'ACTIVE' ? 'Lock' : 'Unlock'}
                       </button>
                     </div></td>
                   </tr>
@@ -170,13 +170,13 @@ export function AdminUsersPage() {
               </table>
             </div>
           )}
-          {result && !loadError && result.total > 0 && <nav className="tf-admin-pagination" aria-label="Phân trang người dùng">
-            <span>Trang {query.page} / {pageCount}</span>
+          {result && !loadError && result.total > 0 && <nav className="tf-admin-pagination" aria-label="User pagination">
+            <span>Page {query.page} / {pageCount}</span>
             <div>
               <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={loading || query.page === 1}
-                onClick={() => changeQuery({ page: query.page - 1 })}>Trang trước</button>
+                onClick={() => changeQuery({ page: query.page - 1 })}>Previous page</button>
               <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={loading || query.page >= pageCount}
-                onClick={() => changeQuery({ page: query.page + 1 })}>Trang sau</button>
+                onClick={() => changeQuery({ page: query.page + 1 })}>Next page</button>
             </div>
           </nav>}
         </section>

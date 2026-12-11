@@ -53,6 +53,12 @@ The requester explicitly requested two task areas, multiple submission attempts,
 | M3-27 | P1 | IN_REVIEW | Core tasks, shared schema/status contracts | Owner-managed requirements and assignee drafts/results are separate. Preserve submission versions and review notes. Require owner acceptance for completion; reject direct status bypasses, duplicate reviews, stale assignees and edits/deletes of submitted versions. Show review state throughout shared task UIs. |
 | M3-28 | P1 | IN_REVIEW | M3-25, approved migration and deployment coordination | PostgreSQL holds metadata/keys/hashes; private files live in a configurable durable directory. Safely export old bytes with verification/retry, protect downloads, clean objects after cascades, reconcile interrupted uploads and document backup/restore. |
 
+## Interface language consistency (2026-12-11)
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-29 | P1 | IN_REVIEW | Shared authentication/admin/workspace/task UI | All fixed interface copy, accessible labels and validation/fallback messages use English. Task status/priority labels agree across modules. Dates/numbers use explicit en-GB formatting while preserving local deadline semantics. Existing flows pass with a Vietnamese browser locale. No data migration or API/authentication changes. |
+
 ## Advanced work
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |

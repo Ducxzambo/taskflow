@@ -40,19 +40,19 @@ export async function updateAdminUser(token: string, change: AdminUserChange) {
 }
 
 export function adminUserErrorMessage(error: unknown) {
-  if (!axios.isAxiosError<{ message?: string }>(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
+  if (!axios.isAxiosError<{ message?: string }>(error)) return 'Something went wrong. Please try again.'
   const response = error.response
-  if (!response) return 'Không thể kết nối đến TaskFlow. Vui lòng thử lại.'
+  if (!response) return 'Unable to connect to TaskFlow. Please try again.'
   switch (response.status) {
-    case 400: return 'Thông tin chưa hợp lệ. Vui lòng kiểm tra và thử lại.'
-    case 401: return 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.'
+    case 400: return 'Invalid information. Please check and try again.'
+    case 401: return 'Your session is no longer valid. Please sign in again.'
     case 403: return response.data?.message === 'Cannot lock or demote your own administrator account'
-      ? 'Bạn không thể tự khóa hoặc tự hạ quyền tài khoản của mình.'
-      : 'Bạn không có quyền thực hiện thao tác quản trị này.'
-    case 404: return 'Không tìm thấy tài khoản này.'
+      ? 'You cannot lock your own account or remove your own administrator role.'
+      : 'You do not have permission to perform this administrative action.'
+    case 404: return 'Account not found.'
     case 409: return response.data?.message === 'At least one active administrator is required'
-      ? 'Cần giữ ít nhất một quản trị viên đang hoạt động.'
-      : 'Dữ liệu vừa thay đổi. Hãy tải lại danh sách rồi thử lại.'
-    default: return 'TaskFlow chưa thể xử lý yêu cầu. Vui lòng thử lại.'
+      ? 'At least one active administrator must remain.'
+      : 'The data has changed. Reload the list and try again.'
+    default: return 'TaskFlow could not process the request. Please try again.'
   }
 }

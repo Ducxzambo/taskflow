@@ -271,6 +271,8 @@ try {
   const { verifySubmissionHttp } = await import('./submissionHttp.js');
   await verifySubmissionHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, outsider.id);
   if (process.env.TASKFLOW_BROWSER_TEST === "1") {
+    // The same isolated project owner also exercises the administrator UI copy.
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
     const { verifyTaskBrowser } = await import("./taskBrowser.js");
     await verifyTaskBrowser(base, project.id, owner.email, password);
   }

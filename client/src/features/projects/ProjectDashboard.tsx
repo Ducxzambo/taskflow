@@ -25,7 +25,7 @@ type ProjectStats = Stats & { recentTasks: TaskPreview[]; upcomingTasks: TaskPre
 type WorkspaceStats = Stats & { projectCount: number }
 
 const taskStatuses = { TODO: 'To do', IN_PROGRESS: 'In progress', IN_REVIEW: 'Awaiting review', DONE: 'Done' }
-const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const dateFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })
 
 function StatsCards({ data }: { data: Stats }) {
   const cards = [

@@ -4,7 +4,7 @@ import { useAuth } from '../auth/authContext'
 import { adminProjectDeleteError, deleteAdminProject } from './adminProjectApi'
 import type { AdminProjectSummary } from './adminProjectApi'
 
-const numberFormat = new Intl.NumberFormat('vi-VN')
+const numberFormat = new Intl.NumberFormat('en-GB')
 
 export function AdminProjectDeleteDialog({ project, onCancel, onDeleted }: {
   project: AdminProjectSummary
@@ -49,18 +49,18 @@ export function AdminProjectDeleteDialog({ project, onCancel, onDeleted }: {
     <dialog ref={dialog} className="tf-admin-dialog" aria-labelledby="project-delete-title" aria-describedby="project-delete-details"
       onCancel={(event) => { event.preventDefault(); if (!request.current) onCancel() }}>
       <span className="tf-section-icon tf-project-delete-icon"><AuthIcon name="alert" size={22} /></span>
-      <h2 id="project-delete-title">Xóa dự án?</h2>
+      <h2 id="project-delete-title">Delete project?</h2>
       <div id="project-delete-details" className="tf-admin-dialog-details">
         <p><strong>{project.name}</strong></p>
-        <p>Dự án và <strong>{numberFormat.format(project.taskCount)} công việc</strong> liên quan sẽ bị xóa.{' '}
-          <strong>{numberFormat.format(project.memberCount)} thành viên</strong> sẽ mất quyền truy cập dự án. Tài khoản của họ vẫn được giữ.</p>
-        <p><strong>Thao tác này không thể hoàn tác.</strong></p>
+        <p>The project and <strong>{numberFormat.format(project.taskCount)} related {project.taskCount === 1 ? 'task' : 'tasks'}</strong> will be deleted.{' '}
+          <strong>{numberFormat.format(project.memberCount)} {project.memberCount === 1 ? 'member' : 'members'}</strong> will lose access to the project. Their accounts will be kept.</p>
+        <p><strong>This action cannot be undone.</strong></p>
       </div>
       {error && <div className="tf-notice tf-notice-error" role="alert"><AuthIcon name="alert" size={18} />{error}</div>}
       <div className="tf-account-actions">
-        <button ref={cancelButton} type="button" className="tf-button tf-button-secondary" disabled={pending} onClick={onCancel}>Hủy</button>
+        <button ref={cancelButton} type="button" className="tf-button tf-button-secondary" disabled={pending} onClick={onCancel}>Cancel</button>
         <button type="button" className="tf-button tf-project-delete" disabled={pending} onClick={() => void confirmDeletion()}>
-          {pending ? 'Đang xóa…' : 'Xóa dự án'}
+          {pending ? 'Deleting…' : 'Delete project'}
         </button>
       </div>
     </dialog>

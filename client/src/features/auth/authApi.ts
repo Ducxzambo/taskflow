@@ -44,25 +44,25 @@ export function isForbidden(error: unknown) {
 }
 
 export function authErrorMessage(error: unknown, action: 'login' | 'register' | 'restore') {
-  if (!axios.isAxiosError(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
-  if (!error.response) return 'Không thể kết nối đến TaskFlow. Kiểm tra kết nối và thử lại.'
+  if (!axios.isAxiosError(error)) return 'Something went wrong. Please try again.'
+  if (!error.response) return 'Unable to connect to TaskFlow. Check your connection and try again.'
 
   switch (error.response.status) {
     case 400:
-      return 'Thông tin chưa hợp lệ. Vui lòng kiểm tra các trường và thử lại.'
+      return 'Invalid information. Check the fields and try again.'
     case 401:
       return action === 'login'
-        ? 'Email hoặc mật khẩu không đúng, hoặc tài khoản chưa thể đăng nhập.'
-        : 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.'
+        ? 'The email or password is incorrect, or the account is unavailable.'
+        : 'Your session is no longer valid. Please sign in again.'
     case 409:
-      return 'Email này đã được sử dụng.'
+      return 'This email address is already in use.'
     case 429: {
       const seconds = Number(error.response.headers['retry-after'])
       return Number.isSafeInteger(seconds) && seconds > 0
-        ? `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${seconds} giây.`
-        : 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.'
+        ? `Too many requests. Please try again in ${seconds} seconds.`
+        : 'Too many requests. Please try again later.'
     }
     default:
-      return 'TaskFlow chưa thể xử lý yêu cầu. Vui lòng thử lại.'
+      return 'TaskFlow could not process the request. Please try again.'
   }
 }

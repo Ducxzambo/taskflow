@@ -2,6 +2,8 @@
 
 TaskFlow uses React and TypeScript with Express, Prisma and PostgreSQL. The task workspace supports project task creation, details, editing, assignment, status, priority, deadlines, deletion, search, filters, sorting, My Tasks and Kanban.
 
+The application interface uses English across authentication, profiles, administration, projects, tasks and notifications. Dates and numbers use British English (`en-GB`), while deadline times retain the browser's local timezone.
+
 The combined application integrates Member 1 authentication, account and administration, Member 2 project and membership management with dashboards, and Member 3 Task Management. The integration includes `origin/develop` at `6c1ee70`.
 
 Task details also support author-owned comments and field-change history. The shared header contains an assignment notification inbox with unread filtering, pagination and read marking. New assignments and updates record their events transactionally. Apply `20261207000200_task_collaboration` through the normal migration command before using these screens against an existing database.

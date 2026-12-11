@@ -1,5 +1,9 @@
 # Member 3 decisions
 
+## English interface on 2026-12-11
+
+The requester authorized English language consistency across the integrated application. Translate fixed UI and frontend error/validation/session messages in all three members' screens, including screen-reader labels. Use explicit en-GB formatting for dates and numbers and English document language, retaining browser-local deadline instants. Keep existing identifiers, backend response comparisons, authorization, validation rules and user-authored content intact. No localization dependency or language selector is introduced for this single-language requirement.
+
 ## Submission workflow and storage on 2026-12-08
 
 The requester authorized two areas within a task, multiple submission attempts, requester review before completion, and separate storage. They explicitly chose a non-public directory on the backend machine. Existing task creation is owner-only, so the project owner remains the requester/reviewer; self-assigned owners can exercise both roles. Current assignees create private drafts, submit text/files and create a fresh version after requested changes. Submission/review operations own `IN_REVIEW`/`DONE` transitions. Old completed tasks are grandfathered.

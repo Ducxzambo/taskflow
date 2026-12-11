@@ -5,9 +5,9 @@ import { TaskDeadline, TaskPriority, TaskStatus } from './ProjectTaskFields'
 import { calendarDays, localDayKey, shiftCalendar } from './calendarDates'
 
 type CalendarTask = ProjectTask & { projectId?: number; project?: { name: string } }
-const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' })
-const monthDate = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long' })
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const fullDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full' })
+const monthDate = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: 'long' })
+const shortDate = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })
 
 export function DeadlineCalendar({ tasks, projectId }: { tasks: CalendarTask[]; projectId?: string }) {
   const [selected, setSelected] = useState(() => new Date())

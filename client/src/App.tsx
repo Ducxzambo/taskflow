@@ -39,12 +39,12 @@ function AuthenticationRoutes() {
         <section className="tf-form-card tf-session-card" aria-labelledby="session-heading">
           <TaskFlowBrand />
           {session.status === 'checking' ? <div role="status" className="tf-session-content">
-            <span className="tf-spinner" /><h1 id="session-heading">Đang khôi phục phiên đăng nhập...</h1>
+            <span className="tf-spinner" /><h1 id="session-heading">Restoring your session...</h1>
           </div> : <div className="tf-session-content">
-            <h1 id="session-heading">Không thể khôi phục phiên</h1>
+            <h1 id="session-heading">Unable to restore your session</h1>
             <div role="alert" className="tf-notice tf-notice-error"><AuthIcon name="alert" size={18} />{session.message}</div>
-            <button type="button" className="tf-button tf-button-primary" onClick={retryRestore}>Thử lại</button>
-            <button type="button" className="tf-button tf-button-secondary" onClick={() => void signOut()}>Về trang đăng nhập</button>
+            <button type="button" className="tf-button tf-button-primary" onClick={retryRestore}>Retry</button>
+            <button type="button" className="tf-button tf-button-secondary" onClick={() => void signOut()}>Back to sign in</button>
           </div>}
         </section>
       </main>

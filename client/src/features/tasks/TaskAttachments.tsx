@@ -5,7 +5,7 @@ import { useTaskRequest } from './useTaskRequest'
 type Attachment = { id: number; filename: string; contentType: string; size: number; createdAt: string; uploader: { fullName: string } | null; canDelete: boolean }
 const maxBytes = 5 * 1024 * 1024
 const types: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', pdf: 'application/pdf' }
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function attachmentError(error: unknown): Promise<string> {
   if (isAxiosError(error)) {

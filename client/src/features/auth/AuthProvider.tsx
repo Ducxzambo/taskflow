@@ -7,7 +7,7 @@ import { changeUserPassword, editUserProfile } from './userApi'
 import type { PasswordUpdate } from './userApi'
 
 const sessionKey = 'taskflow.auth.token'
-const expiredNotice = { kind: 'error', message: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.' } as const
+const expiredNotice = { kind: 'error', message: 'Your session is no longer valid. Please sign in again.' } as const
 
 function readToken() {
   try {
@@ -146,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     const token = tokenRef.current
-    clearSession({ kind: 'success', message: 'Bạn đã đăng xuất.' })
+    clearSession({ kind: 'success', message: 'You have signed out.' })
     if (!token) return
     try {
       await logout(token.value)
@@ -185,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await changeUserPassword(token.value, input)
       if (tokenRef.current === token) {
-        clearSession({ kind: 'success', message: 'Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.' })
+        clearSession({ kind: 'success', message: 'Password changed. Please sign in with your new password.' })
       }
     } catch (error) {
       if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
