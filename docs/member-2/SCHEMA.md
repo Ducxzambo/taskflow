@@ -1,5 +1,9 @@
 # Member 2 database schema
 
+## Detailed activity extension on 2026-12-11
+
+Migration 20261211000000_detailed_task_activity adds nullable eventType, actorSnapshot JSONB and details JSONB to task_activities, plus a task/date/ID index. Existing scalar records and foreign-key/cascade relationships are unchanged. New events use typed, bounded metadata and are persisted inside the mutation transaction. Actor snapshots retain identity across rename/deletion; private draft actions are not recorded. See [Detailed activity contract](../member-3/API_CONTRACT.md#detailed-task-activity-2026-12-11).
+
 ## Task submission and storage extension on 2026-12-08
 
 Migration `20261208000000_task_submissions_storage` adds task status `IN_REVIEW`, `task_submissions` and `file_deletion_jobs`. Submissions reference tasks with cascade deletion and nullable authors/reviewers with set-null deletion. Per-task versions are unique; partial indexes enforce one active draft per author and one pending submission per task. Reassignment invalidates private drafts and supersedes pending results.

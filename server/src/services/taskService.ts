@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import { projectReadWhere } from "./projectAccess.js";
 import type { CreateTaskInput, TaskListQuery, UpdateTaskInput } from "../validators/taskValidator.js";
-import { notifyAssignment, recordTaskChanges } from './taskEventService.js';
+import { notifyAssignment, recordTaskChanges, recordTaskCreated } from './taskEventService.js';
 import { supersedePendingSubmissions } from './submissionState.js';
 
 const taskReadFields = { id: true, title: true, status: true, priority: true, deadline: true } satisfies Prisma.TaskSelect;
@@ -123,6 +123,7 @@ export async function createProjectTask(projectId: number, userId: number, input
       select: { ...taskReadFields, description: true, assigneeId: true },
     });
     await notifyAssignment(transaction, task.id, userId, null, task.assigneeId);
+    await recordTaskCreated(transaction, task.id, userId, task);
     return { kind: "created", task: serializeTask(task) } as const;
   });
 }
@@ -134,7 +135,7 @@ export async function mutateProjectTask(projectId: number, taskId: number, userI
     await transaction.$queryRaw`SELECT "id" FROM "projects" WHERE "id" = ${projectId} FOR UPDATE`;
     const task = await transaction.task.findFirst({
       where: { id: taskId, project: projectReadWhere(projectId, userId) },
-      select: { status: true, priority: true, deadline: true, assigneeId: true, project: { select: { ownerId: true } } },
+      select: { title: true, description: true, status: true, priority: true, deadline: true, assigneeId: true, project: { select: { ownerId: true } } },
     });
     if (!task) return { kind: "missing" } as const;
     const isOwner = task.project.ownerId === userId;
@@ -155,13 +156,16 @@ export async function mutateProjectTask(projectId: number, taskId: number, userI
       });
       if (!eligible) return { kind: "invalidAssignee" } as const;
     }
-    if (reassigned) await supersedePendingSubmissions(transaction, taskId);
+    const superseded = reassigned ? await supersedePendingSubmissions(transaction, taskId) : [];
     const updated = await transaction.task.update({
       where: { id: taskId },
       data: { ...input, ...(reassigned && task.status === 'IN_REVIEW' ? { status: 'TODO' as const } : {}), deadline: input.deadline ? new Date(input.deadline) : input.deadline },
       select: { ...taskReadFields, description: true, assigneeId: true },
     });
-    await recordTaskChanges(transaction, taskId, userId, task, updated);
+    await recordTaskChanges(transaction, taskId, userId, task, updated, reassigned ? {
+      eventType: superseded.length ? 'SUBMISSION_SUPERSEDED' : undefined,
+      details: { reason: 'ASSIGNMENT_CHANGED', ...(superseded.length ? { superseded } : {}) },
+    } : {});
     return { kind: "updated", task: serializeTask(updated) } as const;
   });
 }

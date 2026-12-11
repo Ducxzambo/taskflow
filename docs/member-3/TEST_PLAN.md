@@ -1,5 +1,13 @@
 # Member 3 test plan
 
+## Detailed activity verification on 2026-12-11
+
+- Root/client builds, typechecks, lint and strict checking of the HTTP/activity/browser scripts passed. `npm.cmd test` passed 18 unit tests, including Unicode preview limits, invalid activity filters/ranges and rejection of accidental storage-key metadata. `npm.cmd run test:db` preserved a legacy activity row with null new fields through the additive migration.
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 257 HTTP checks, three membership-removal overlaps and Member 2's original suite. Detailed activity checks cover grouped multi-field writes, creation/comments/requirement-file/submission/review/supersession events, before/after snapshots, no-op/denied actions, Unicode truncation, absent draft/download logs, historical names after rename/account deletion, legacy reads, actor/category/date combinations, cursor pages and invalid filters.
+- A temporary trigger rejected activity inserts. Comment edits, task fields and submission state rolled back. A failed requirement upload removed its staged object and left metadata/history counts unchanged. Expected generic Prisma error logs during these fault tests are not uncontrolled failures.
+- Chrome verified category and combined actor/date filters, clearing filters, expandable before/after tables, escaped HTML-like comment text and live refresh. Posting/deleting a public comment while an unsaved submission textarea was populated preserved that text. Previous English/admin/calendar/collaboration/desktop/mobile flows still passed. Screenshots are retained under ignored server/work/browser-raycbc.
+- Local migration was separately approved and preceded by a PostgreSQL backup. All eight migrations are applied. Live Alice acceptance verified structured events, previews, comments and filters in a temporary QA project, then removed only those fixtures. Before/after counts remained 10 users, 9 projects, 18 memberships, 25 tasks, 0 comments, 3 old activity records, 1 notification, 2 files and 0 submissions. The full legacy-history and file-metadata snapshots remained identical.
+
 ## English interface verification on 2026-12-11
 
 - `npm.cmd run build`, final `npm.cmd --prefix client run build`, `npm.cmd run lint` and client typecheck passed. `npm.cmd test` passed all 16 unit tests. Strict TypeScript checking of the HTTP/browser scripts passed.

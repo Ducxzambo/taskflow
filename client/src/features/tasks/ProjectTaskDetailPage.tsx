@@ -9,8 +9,12 @@ import { TaskActions } from './TaskActions'
 import { TaskDiscussion } from './TaskDiscussion'
 import { TaskAttachments } from './TaskAttachments'
 import { TaskSubmissions } from './TaskSubmissions'
+import { useCallback, useState } from 'react'
+import { TaskActivity } from './TaskActivity'
 
 function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) {
+  const [activityRevision, setActivityRevision] = useState(0)
+  const activityChanged = useCallback(() => setActivityRevision(value => value + 1), [])
   const { outcome, retry } = useTaskRequest<ProjectTask>(client, path)
 
   if (!outcome) {
@@ -34,10 +38,11 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
         <h2 id="task-requirements-heading">Task requirements</h2>
         <p className="project-task-description">{task.description || 'No written requirements yet.'}</p>
         <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={retry} />
-        <TaskAttachments key={path + '/attachments'} client={client} path={path} title="Requirement files" />
+        <TaskAttachments key={path + '/attachments'} client={client} path={path} title="Requirement files" onChanged={activityChanged} />
       </section>
       <TaskSubmissions key={path + '/submissions'} client={client} path={path} onTaskChanged={retry} />
-      <TaskDiscussion key={path} client={client} path={path} />
+      <TaskDiscussion key={path} client={client} path={path} onChanged={activityChanged} />
+      <TaskActivity client={client} path={path} revision={activityRevision} />
     </article>
   )
 }

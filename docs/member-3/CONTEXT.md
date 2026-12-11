@@ -1,5 +1,9 @@
 # Member 3 context
 
+## Detailed task activity checkpoint on 2026-12-11
+
+M3-30 is IN_REVIEW. Structured transactional events cover task edits/creation, comments, requirement files and public submission/review outcomes. The English timeline supports day groups, before/after details, actor/category/date filters and bounded previews. Private draft activity and downloads are excluded. Migration 20261211000000_detailed_task_activity is deployed locally after separate requester approval; all eight migrations are applied. Old history and existing rows/file metadata were verified unchanged. API_CONTRACT.md and TEST_PLAN.md record the current behavior and evidence.
+
 ## English interface checkpoint on 2026-12-11
 
 The requester asked for a consistent English interface. M3-29 translates remaining Vietnamese UI labels, validation/fallback messages, session notices, account/admin dialogs, notifications and task badges. HTML language is English; explicit en-GB formatting prevents browser locale from changing month names or number grouping. Application APIs, authorization, stored user content and database schema are unchanged. See PROGRESS.md and TEST_PLAN.md for verification.

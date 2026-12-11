@@ -35,7 +35,7 @@ try {
   for (let attempt = 0; attempt < 100 && !output.includes("ready to accept connections"); attempt++) await delay(100);
   assert(output.includes("ready to accept connections"), output);
   const options = ["-h", "127.0.0.1", "-p", String(port), "-U", "taskflowqa", "-d", "postgres", "-v", "ON_ERROR_STOP=1"];
-  for (const migration of ["20261203000000_baseline", "20261203000100_extend_project_membership", "20261207000000_task_description", "20261207000100_task_created_at", "20261207000200_task_collaboration", "20261207000300_task_attachments", "20261208000000_task_submissions_storage"]) {
+  for (const migration of ["20261203000000_baseline", "20261203000100_extend_project_membership", "20261207000000_task_description", "20261207000100_task_created_at", "20261207000200_task_collaboration", "20261207000300_task_attachments", "20261208000000_task_submissions_storage", "20261211000000_detailed_task_activity"]) {
     run("psql", [...options, "-f", `prisma/migrations/${migration}/migration.sql`]);
   }
   process.env.DATABASE_URL = `postgresql://taskflowqa@127.0.0.1:${port}/postgres`;
@@ -189,13 +189,13 @@ try {
   await request(`/projects/${other.id}/tasks/${task.id}`, 404, ownerToken, "PATCH", { status: "DONE" });
   assert.equal((await request(detail, 200, memberToken, "PATCH", { status: "IN_PROGRESS" })).status, "IN_PROGRESS");
   const firstActivity = await request(detail + '/activity', 200, memberToken);
-  assert.equal(firstActivity.items[0].field, 'status');
-  assert.equal(firstActivity.items[0].oldValue, 'TODO');
-  assert.equal(firstActivity.items[0].newValue, 'IN_PROGRESS');
+  assert.equal(firstActivity.items[0].eventType, 'TASK_UPDATED');
+  assert.deepEqual(firstActivity.items[0].details.changes, [{ field: 'status', before: 'TODO', after: 'IN_PROGRESS' }]);
   assert.equal(firstActivity.items[0].actor.id, member.id);
-  assert.equal((await request(detail + '/activity/', 200, memberToken)).items[0].field, 'status');
+  assert.equal((await request(detail + '/activity/', 200, memberToken)).items[0].eventType, 'TASK_UPDATED');
+  const activityCountBeforeNoop = await prisma.taskActivity.count();
   await request(detail, 200, ownerToken, 'PATCH', { status: 'IN_PROGRESS', assigneeId: member.id });
-  assert.equal((await request(detail + '/activity', 200, ownerToken)).items.length, 1);
+  assert.equal(await prisma.taskActivity.count(), activityCountBeforeNoop);
   assert.equal(await prisma.notification.count(), 1);
   await request(detail, 400, ownerToken, "PATCH", {});
   await request(detail, 400, ownerToken, "PATCH", { deadline: "2030-02-30T00:00:00Z" });
@@ -243,9 +243,9 @@ try {
   assert.equal(hiddenInbox.unreadCount, 0);
   await request('/notifications/' + initialInbox.items[0].id + '/read', 404, memberToken, 'PATCH');
   const removalHistory = await request(detail + '/activity', 200, ownerToken);
-  assert.equal(removalHistory.items[0].field, 'assignee');
-  assert.equal(removalHistory.items[0].oldValue, String(member.id));
-  assert.equal(removalHistory.items[0].newValue, null);
+  assert.equal(removalHistory.items[0].details.reason, 'MEMBERSHIP_REMOVED');
+  assert.equal(removalHistory.items[0].details.changes[0].before.id, member.id);
+  assert.equal(removalHistory.items[0].details.changes[0].after, null);
   assert.equal((await request("/tasks/me", 200, memberToken)).length, 0);
   assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "IN_PROGRESS" })).deadline, null);
   // Exercise assignment/removal overlap using the shared removal transaction order.
@@ -270,6 +270,8 @@ try {
   assert.equal(await prisma.taskAttachment.count(), 0);
   const { verifySubmissionHttp } = await import('./submissionHttp.js');
   await verifySubmissionHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, outsider.id);
+  const { verifyActivityHttp } = await import('./activityHttp.js');
+  await verifyActivityHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, owner.id);
   if (process.env.TASKFLOW_BROWSER_TEST === "1") {
     // The same isolated project owner also exercises the administrator UI copy.
     await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
@@ -281,7 +283,7 @@ try {
   run('psql', [...options, '-c', `CREATE DATABASE ${tv2Database}`]);
   const tv2Options = [...options];
   tv2Options[tv2Options.indexOf('-d') + 1] = tv2Database;
-  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at', '20261207000200_task_collaboration', '20261207000300_task_attachments', '20261208000000_task_submissions_storage']) {
+  for (const migration of ['20261203000000_baseline', '20261203000100_extend_project_membership', '20261207000000_task_description', '20261207000100_task_created_at', '20261207000200_task_collaboration', '20261207000300_task_attachments', '20261208000000_task_submissions_storage', '20261211000000_detailed_task_activity']) {
     run('psql', [...tv2Options, '-f', `prisma/migrations/${migration}/migration.sql`]);
   }
   const tv2 = spawnSync(process.execPath, ['--test', 'test/tv2.integration.mjs'], {

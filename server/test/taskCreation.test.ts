@@ -66,7 +66,8 @@ function transactionFixture(ownerId: number | null, eligible = true) {
     $executeRaw: execute,
     $queryRaw: mock.fn(async () => [{ id: 1 }]),
     project: { findFirst: projectLookup },
-    user: { findFirst: assigneeLookup },
+    user: { findFirst: assigneeLookup, findUniqueOrThrow: mock.fn(async () => ({ id: 1, fullName: 'Owner' })), findUnique: mock.fn(async () => ({ id: 3, fullName: 'Assignee' })) },
+    taskActivity: { create: mock.fn(async () => ({ id: 1 })) },
     task: { create },
     notification: { create: mock.fn(async () => ({ id: 1 })) },
   };

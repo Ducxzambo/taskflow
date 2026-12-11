@@ -255,6 +255,17 @@
 .task-feed-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
 .task-feed-meta time, .task-feed-meta span { color: var(--task-muted); font-size: .85rem; }
 .task-comment-text { white-space: pre-wrap; }
+.task-activity { padding-top: 24px; border-top: 1px solid var(--task-divider); }
+.activity-filters { padding-inline: 0; }
+.activity-day > h3 { color: var(--task-muted); font-size: .95rem; margin-top: 24px; }
+.activity-timeline { border-left: 2px solid var(--task-divider); padding-left: 18px; }
+.activity-timeline > li { position: relative; }
+.activity-timeline > li::before { content: ''; position: absolute; left: -24px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: var(--task-accent, #5143b8); }
+.activity-timeline summary { cursor: pointer; padding-block: 12px; min-height: 44px; }
+.activity-change-scroll { overflow-x: auto; }
+.activity-changes { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 360px; }
+.activity-changes th, .activity-changes td { padding: 10px; text-align: left; vertical-align: top; border: 1px solid var(--task-divider); overflow-wrap: anywhere; }
+.activity-changes small { display: block; margin-top: 6px; color: var(--task-muted); }
 .project-task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-attachments { padding-block: 24px; border-top: 1px solid var(--task-divider); }
 .task-attachment-form { display: grid; gap: 12px; margin-block: 16px; }

@@ -77,10 +77,13 @@ export async function removeMember(projectId: number, ownerId: number, memberId:
         data: { assigneeId: null },
       });
       for (const task of assignedTasks) {
-        await supersedePendingSubmissions(transaction, task.id);
+        const superseded = await supersedePendingSubmissions(transaction, task.id);
         const status = task.status === 'IN_REVIEW' ? 'TODO' : task.status;
         if (task.status === 'IN_REVIEW') await transaction.task.update({ where: { id: task.id }, data: { status } });
-        await recordTaskChanges(transaction, task.id, ownerId, task, { ...task, status, assigneeId: null });
+        await recordTaskChanges(transaction, task.id, ownerId, task, { ...task, status, assigneeId: null }, {
+          eventType: superseded.length ? 'SUBMISSION_SUPERSEDED' : undefined,
+          details: { reason: 'MEMBERSHIP_REMOVED', ...(superseded.length ? { superseded } : {}) },
+        });
       }
       return "removed";
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

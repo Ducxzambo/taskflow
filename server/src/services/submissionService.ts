@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { projectReadWhere } from './projectAccess.js';
 import { taskTransaction } from './taskService.js';
-import { recordTaskChanges } from './taskEventService.js';
+import { recordTaskChanges, previewText } from './taskEventService.js';
 import type { FeedQuery } from '../validators/collaborationValidator.js';
 
 const submissionFields = {
@@ -56,7 +56,10 @@ export async function changeSubmission(projectId: number, taskId: number, userId
       const result = await tx.taskSubmission.update({ where: { id: submission.id }, data: { status: command.decision, reviewNote: command.note || null, reviewerId: userId, reviewedAt: new Date() }, select: submissionFields });
       const status = command.decision === 'ACCEPTED' ? 'DONE' : 'IN_PROGRESS';
       await tx.task.update({ where: { id: taskId }, data: { status } });
-      await recordTaskChanges(tx, taskId, userId, task, { ...task, status });
+      await recordTaskChanges(tx, taskId, userId, task, { ...task, status }, {
+        eventType: command.decision === 'ACCEPTED' ? 'SUBMISSION_ACCEPTED' : 'SUBMISSION_CHANGES_REQUESTED',
+        details: { submission: { id: submission.id, version: submission.version, ...(command.note ? { note: previewText(command.note) } : {}) } },
+      });
       return { kind: 'updated', submission: result } as const;
     }
     if (!worker || submission.authorId !== userId) return { kind: 'forbidden' } as const;
@@ -68,7 +71,10 @@ export async function changeSubmission(projectId: number, taskId: number, userId
     if (!submission.body.trim() && submission._count.attachments === 0) return { kind: 'empty' } as const;
     const result = await tx.taskSubmission.update({ where: { id: submission.id }, data: { status: 'SUBMITTED', submittedAt: new Date() }, select: submissionFields });
     await tx.task.update({ where: { id: taskId }, data: { status: 'IN_REVIEW' } });
-    await recordTaskChanges(tx, taskId, userId, task, { ...task, status: 'IN_REVIEW' });
+    const files = await tx.taskAttachment.findMany({ where: { taskId, submissionId: submission.id }, select: { id: true, filename: true, contentType: true, size: true }, orderBy: { id: 'asc' } });
+    await recordTaskChanges(tx, taskId, userId, task, { ...task, status: 'IN_REVIEW' }, {
+      eventType: 'SUBMISSION_SUBMITTED', details: { submission: { id: submission.id, version: submission.version, ...(submission.body ? { body: previewText(submission.body) } : {}), files } },
+    });
     return { kind: 'updated', submission: result } as const;
   });
 }

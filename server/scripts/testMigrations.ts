@@ -34,6 +34,9 @@ const files = [
   "test/migrationStorageData.sql",
   "prisma/migrations/20261208000000_task_submissions_storage/migration.sql",
   "test/migrationStorageAssertions.sql",
+  "test/migrationActivityData.sql",
+  "prisma/migrations/20261211000000_detailed_task_activity/migration.sql",
+  "test/migrationActivityAssertions.sql",
 ];
 const sql = files.map((file) => readFileSync(join(serverRoot, file), "utf8")).join("\n\n")
   + "\n\nSELECT 'TASKFLOW_MIGRATIONS_PASS' AS result;\n\n";

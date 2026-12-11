@@ -20,7 +20,7 @@ async function attachmentError(error: unknown): Promise<string> {
   return 'Could not complete the attachment request. Check your connection and try again.'
 }
 
-export function TaskAttachments({ client, path, title = 'Attachments' }: { client: AxiosInstance; path: string; title?: string }) {
+export function TaskAttachments({ client, path, title = 'Attachments', onChanged }: { client: AxiosInstance; path: string; title?: string; onChanged?: () => void }) {
   const headingId = useId()
   const inputId = useId()
   const { outcome, retry } = useTaskRequest<{ items: Attachment[]; canUpload: boolean }>(client, path + '/attachments')
@@ -48,6 +48,7 @@ export function TaskAttachments({ client, path, title = 'Attachments' }: { clien
     await act(async () => {
       await client.post(path + '/attachments', file, { params: { filename: file.name }, headers: { 'Content-Type': contentType }, timeout: 60_000 })
       setFile(null); if (input.current) input.current.value = ''; retry()
+      onChanged?.()
     }, 'Attachment uploaded.')
   }
 
@@ -84,7 +85,7 @@ export function TaskAttachments({ client, path, title = 'Attachments' }: { clien
             {item.canDelete && <button type="button" className="project-danger" disabled={busy} onClick={() => setDeleting(item.id)}>Delete attachment</button>}
           </div>
           {deleting === item.id && <div role="group" aria-label="Confirm attachment deletion"><p>Delete “{item.filename}”?</p>
-            <button type="button" className="project-danger" disabled={busy} onClick={() => void act(async () => { await client.delete(`${path}/attachments/${item.id}`); setDeleting(undefined); retry() }, 'Attachment deleted.')}>Confirm delete attachment</button>
+            <button type="button" className="project-danger" disabled={busy} onClick={() => void act(async () => { await client.delete(`${path}/attachments/${item.id}`); setDeleting(undefined); retry(); onChanged?.() }, 'Attachment deleted.')}>Confirm delete attachment</button>
             <button type="button" disabled={busy} onClick={() => setDeleting(undefined)}>Cancel</button>
           </div>}
         </li>)}</ul>

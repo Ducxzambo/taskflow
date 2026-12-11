@@ -139,10 +139,14 @@ model TaskActivity {
   oldValue String?
   newValue String?
   createdAt DateTime @default(now())
+  eventType String?
+  actorSnapshot Json?
+  details Json?
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([taskId, id])
+  @@index([taskId, createdAt, id])
   @@map("task_activities")
 }
 

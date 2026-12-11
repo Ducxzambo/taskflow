@@ -1,5 +1,19 @@
 # Task API contract
 
+## Detailed task activity (2026-12-11)
+
+`GET /api/projects/:projectId/tasks/:taskId/activity` retains authenticated current-project scope, private/no-store responses and cursor pagination. Query fields are strict: `limit` (default 20, maximum 50), optional positive `cursor`, `category=task|comments|files|submissions`, positive `actorId`, and ISO timestamps `from` (inclusive) / `to` (exclusive). Invalid or reversed ranges return `400`. Missing/inaccessible tasks return indistinguishable `404`; actor options are never queried before task authorization.
+
+The response remains `{success:true,data:{items,nextCursor}}`, adding `actors:[{id,fullName}]` from that task's history, independent of the selected filters/page. Items retain legacy fields/actor and add nullable `eventType`, `actorSnapshot:{id,fullName}` and `details`. Actor filters match both the live relation and a historical snapshot, including deleted accounts. Snapshot names take precedence over current profile names. Legacy rows are preserved without fabricated events or snapshots.
+
+Event types are `TASK_CREATED`, `TASK_UPDATED`, `COMMENT_CREATED`, `COMMENT_UPDATED`, `COMMENT_DELETED`, `ATTACHMENT_ADDED`, `ATTACHMENT_DELETED`, `SUBMISSION_SUBMITTED`, `SUBMISSION_ACCEPTED`, `SUBMISSION_CHANGES_REQUESTED` and `SUBMISSION_SUPERSEDED`. Task filters include supersession and legacy field changes; files means requirement-file mutations. Submission attachments are summarized when the version is submitted, under the submissions category.
+
+`details.changes` groups `{field,before,after}` for one operation. Title/status/priority/deadline use complete scalar values, assignees use person snapshots, and text uses `{excerpt,length,truncated}` with at most 200 Unicode characters. Optional metadata includes comment ID, `{id,filename,contentType,size}` for files, submission ID/version/text/review-note/file snapshots, superseded public versions and assignment/membership-removal reasons. Previews may remain after their original comment/text is edited or deleted, until the task is deleted. Raw file bytes, storage keys, credentials and private draft activity are not recorded.
+
+Events are written inside the business transaction. Failed/denied/no-op writes produce no event. Submission/review events contain their status changes rather than duplicate field-change events. Reassignment/removal logs explain superseded pending work but reveal no private drafts. Log insertion failure rolls back task/comment/submission/attachment metadata changes; normal failed-upload cleanup handles the staged object. Log reads/downloads create no activity. Task/project deletion retains existing cascade semantics, removing their history.
+
+The English timeline groups days in the browser timezone, includes seconds/timezone and supports details disclosures, current-task actor options, local inclusive date selection converted to exclusive next-midnight bounds, refresh and older pages. Successful public actions refresh the latest activity without resetting active filters or unsaved draft text.
+
 ## Submission workflow and private file storage (2026-12-08)
 
 This extension supersedes earlier direct-completion and shared-attachment-write policies. The project owner is the task requester/reviewer. Task statuses include `IN_REVIEW`; task PATCH cannot enter review/completed states directly. Only submitting a draft enters review, and only accepting it completes the task. A rejected review requires a non-empty note and returns the task to `IN_PROGRESS`. Existing `DONE` tasks are preserved without fabricated results.

@@ -1,5 +1,13 @@
 # Member 3 progress
 
+## Detailed task activity on 2026-12-11
+
+M3-30 is IN_REVIEW. The approved scope adds structured task/comment/file/submission events, grouped changes, actor/assignee snapshots and Unicode-safe text previews. The English timeline groups by day, includes second/timezone precision, expandable details and actor/category/date filters. Legacy history still renders. Draft actions/downloads are excluded; new public writes refresh activity without losing unsaved draft text.
+
+Builds, typechecks, lint, 18 unit tests, standalone migration preservation and strict test-script checks passed. The complete isolated suite passed 257 HTTP checks, three membership-removal overlaps, detailed activity and Member 2's original suite. Fault injection proved task/comment/submission changes and staged upload files roll back on logging failures. Chrome verified filters, before/after disclosure, escaped text, automatic activity refresh and preservation of unsaved submission text alongside all previous desktop/mobile flows. A simulated Prisma failure is expected during these rollback checks.
+
+After separate requester approval, a full PostgreSQL backup was saved under ignored server/work and migration 20261211000000_detailed_task_activity was applied. All eight migrations are deployed locally. Live acceptance used a temporary QA project and verified grouped changes, previews, comment events, actor options and filters, then removed only those fixtures. Existing counts remained 10 users, 9 projects, 18 memberships, 25 tasks, 0 comments, 3 activity records, 1 notification, 2 files and 0 submissions. Every old history row and stored-file metadata record matched its pre-migration snapshot. The backend is running locally.
+
 ## English interface consistency on 2026-12-11
 
 M3-29 is IN_REVIEW. The requester asked for English throughout the interface. Remaining Vietnamese copy was translated in sign-in/registration, session recovery, profiles/password forms, administrator screens/dialogs, shared navigation, notifications and task status/priority badges. Accessible labels, error/empty/loading/success states and responsive table labels were included. The document language is English and date/number formatters explicitly use en-GB, including English calendar headings and abbreviated admin deadline months. Browser-local deadline timezone behavior remains unchanged.

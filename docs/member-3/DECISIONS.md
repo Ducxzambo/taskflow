@@ -1,5 +1,11 @@
 # Member 3 decisions
 
+## Detailed task activity on 2026-12-11
+
+The requester selected task history, safe summaries, mutation-only logging and a timeline with actor/action/date filters. The approved plan groups each operation into a structured event, captures actor/assignee names and uses 200-character Unicode-safe previews with original lengths. Public excerpts remain historical records until task deletion. Private drafts, downloads, raw bytes, storage keys and credentials are excluded. Submission/review status transitions are part of their semantic event, and assignment-related supersession includes its reason without disclosing private draft state.
+
+Reuse TaskActivity with additive nullable event/snapshot/details columns and a date index, preserving legacy fields and cascade behavior. Actor options come only from the authorized task history. New events are transactional, and public UI refreshes target the activity request without remounting draft editors. The requester separately approved local deployment; a full backup preceded migration and all pre-existing history/data/file metadata remained identical after live acceptance.
+
 ## English interface on 2026-12-11
 
 The requester authorized English language consistency across the integrated application. Translate fixed UI and frontend error/validation/session messages in all three members' screens, including screen-reader labels. Use explicit en-GB formatting for dates and numbers and English document language, retaining browser-local deadline instants. Keep existing identifiers, backend response comparisons, authorization, validation rules and user-authored content intact. No localization dependency or language selector is introduced for this single-language requirement.

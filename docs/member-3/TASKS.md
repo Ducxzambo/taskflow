@@ -59,6 +59,12 @@ The requester explicitly requested two task areas, multiple submission attempts,
 | --- | --- | --- | --- | --- |
 | M3-29 | P1 | IN_REVIEW | Shared authentication/admin/workspace/task UI | All fixed interface copy, accessible labels and validation/fallback messages use English. Task status/priority labels agree across modules. Dates/numbers use explicit en-GB formatting while preserving local deadline semantics. Existing flows pass with a Vietnamese browser locale. No data migration or API/authentication changes. |
 
+## Detailed task history (2026-12-11)
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-30 | P1 | IN_REVIEW | Approved detailed-activity plan and shared migration | Transactional grouped task/comment/file/public-submission events retain names and bounded text snapshots. The English timeline offers day groups, second/timezone precision, detail disclosures, actor/category/date filters and pagination. Denied/no-op/read/draft activity is excluded, logging failure rolls back business writes, old data remains readable and auto-refresh preserves unsaved drafts. |
+
 ## Advanced work
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
