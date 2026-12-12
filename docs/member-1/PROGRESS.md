@@ -1,7 +1,7 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-06
+Last updated: 2026-12-13
 
 ## Completed work
 
@@ -149,3 +149,9 @@ The requester approved the self-service profile and password implementation and 
 The requester approved the database-backed authorization middleware and browser guard on 2026-12-06 and authorized separate source and documentation commits. The same JWT returned 403 as a regular user, 200 after promotion, 403 after demotion and 401 after locking. The test fixture was restored to `USER` and `ACTIVE`. See [authorization verification](TEST_PLAN.md#admin-authorization-verification).
 
 Admin User Management on `feature/authentication-frontend` now includes search by name/email, role and status filters, 20-row pagination, database statistics and confirmation for role/status changes. Mutations recheck the actor inside a serializable transaction. The last two active administrators were unable to remove both privileges in a concurrent test. The requester verified the real Admin UI using the designated local demo account. See [Admin User verification](TEST_PLAN.md#admin-user-management-verification).
+
+## TV1-DOC-02 implementation guide draft (2026-12-13)
+
+The [implementation guide](../IMPLEMENTATION_GUIDE.md) is IN_REVIEW. The documentation branch starts at develop `e5c377a` and identifies the separate source revisions for Authentication, AI and Task submissions. TV2 owns migration and project-permission sign-off. TV3 owns Task scope, UI and private-storage sign-off. A second member still needs to reproduce the guide on the integrated release.
+
+TV1-DEPLOY-01 remains PROPOSED. The approved design uses one HTTPS origin for React and Express with Neon PostgreSQL. Chapter 6 records the Render Free checklist and storage alternatives. Public provisioning and testing await PR #12/#13 integration and the team lead's release decision.
