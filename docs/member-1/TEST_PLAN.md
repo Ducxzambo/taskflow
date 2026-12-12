@@ -242,3 +242,22 @@ All 37 authentication regression checks, 17 hardening checks, client and server 
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.
+
+## TV1-AI-01 shared provider verification
+
+2026-12-12, Windows, Node 22, worktree `feature/ai-provider` based on `e5c377a`. AI fixtures used synthetic values, injected responses and a loopback HTTP server. Regression used disposable PostgreSQL 17 databases and a separate Chrome profile.
+
+| Check | Actual evidence | Result |
+| --- | --- | --- |
+| `npm.cmd test` | 27/27 passed, including 13 new AI tests. Config, disabled and mock, strict input, UTF-8 boundaries, invalid fixture/schema, shared 2-request limit, 10/minute rolling admission and recovery after upstream failures. | PASS |
+| Gemini transport integration (included above) | Native HTTP on loopback verified method/path/header, payload separation, response schema, minimal thinking, 1,024-token cap and model override. Fixtures covered invalid JSON/schema, blocked/truncated responses, oversized streamed bodies, credentials, quota, throttle, timeout and service failures. A server stalled after headers returned `timeout` after about 15 s and a subsequent request succeeded. | PASS |
+| `AI_PROVIDER=mock` with `npm.cmd --prefix server run ai:smoke` | `AI smoke: mock passed (offline)`, exit 0. | PASS |
+| `npm.cmd run test:integration` with browser coverage | 137 HTTP assertions, three membership-removal overlaps, TV2 integration suite and headless Chrome desktop/mobile Task and Project flows passed. | PASS |
+| `npm.cmd run test:db` | Legacy rows, membership backfill, assignment clearing, description preservation, FK and cascade checks passed in the temporary PG17 cluster. | PASS |
+| Static and build | Prisma Client generated from the existing schema. Root typecheck, lint, build and Git whitespace checks passed. | PASS |
+| Live Gemini smoke, attempt 1 | On 2026-12-12 the requester ran `npm.cmd --prefix server run ai:smoke` in the AI worktree and reported `timeout`. No timing breakdown or upstream diagnostic was captured. The cause is undetermined. | TIMEOUT |
+| Live Gemini smoke, attempt 2 | The requester ran the command a second time and observed `AI smoke: Gemini passed`. The command received and validated the structured reply for its synthetic input. | PASS |
+
+**Live smoke result: PASS on attempt 2.** The two entries are separate manual runs. The provider still uses the approved 15-second deadline and zero automatic retries. The loopback timeout test exercises a controlled failure and does not identify the cause of attempt 1.
+
+Reproduce from the AI worktree root. Tests use the locked dependencies in `client` and `server`. Generate Prisma Client with `npm.cmd --prefix server run db:generate`. For Windows database/browser regressions set `POSTGRES_BIN` to the local PostgreSQL 17 bin directory and `TASKFLOW_BROWSER_TEST=1` for the integration run. [Live and offline smoke instructions](API_CONTRACT.md#configure-and-run-the-synthetic-smoke-check)

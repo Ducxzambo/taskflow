@@ -115,3 +115,93 @@ Both User endpoints set `Cache-Control: no-store` and use a 16 KB JSON limit. Ma
 - Proposed validation: fullName 2-100 characters, valid normalized email, password at least 8 characters and at most 72 UTF-8 bytes. Confirm with approved functional specification.
 - 401 means unauthenticated; 403 means authenticated but forbidden. Locking the test account also caused `GET /api/auth/me` to return 401 for its previously valid JWT. Resource permissions remain with TV2/TV3.
 - Agree on the final DTOs, token lifetime, browser storage, session policy, pagination, profile email editing and error handling for proposed endpoints. Any server-side revocation design needs separate review.
+
+## Shared Gemini provider (TV1-AI-01)
+
+Backend-only TypeScript contract. Import `generateStructured` from `server/src/services/aiService.ts` (use the relative `.js` specifier in TypeScript). The shared function reads backend configuration on first use and shares its admission limits across all consumers in this process. Restart the backend after changing the key, model or mode.
+
+```ts
+type AiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: AiErrorCode; retryAfterMs?: number };
+
+// Output is inferred from the descriptor's Zod output schema.
+const result = await generateStructured(descriptor, projection);
+```
+
+**Data boundary.** The owning module authenticates the caller, checks current project/task access and builds a minimal projection from the scoped read. Keep the instruction, both Zod schemas and the deterministic fixture in server code. Never take a descriptor or prompt template from an HTTP request. Use strict objects at every object boundary. Use only approved non-sensitive data, including inside permitted string fields. Prefer counts, enums and flags. Omit raw rows, user identifiers, email, private titles/descriptions, attachments, logs and credentials. Free-tier data may be used for product improvement. Treat suggestions as untrusted display data. Require human confirmation and recheck permissions and business validation before a separate save. [Google pricing and data use](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite)
+
+**Schema support.** Use synchronous JSON-compatible projections. Output supports strict objects, arrays, strings, numbers, integers, booleans, enums and simple inclusive bounds. String length, format and pattern checks run locally with Zod. Use bounded strings/lists and short answers. Unsupported output descriptors fail locally. Runtime validation applies to mock fixtures and remote results.
+
+### Member 2 example: summarize a scoped project aggregate
+
+```ts
+import { z } from "zod";
+import { generateStructured } from "../services/aiService.js";
+import { getProjectDashboard } from "../services/dashboardService.js";
+
+const projectSummary = {
+  instruction: "Summarize these project task counts in one short sentence in Vietnamese.",
+  input: z.strictObject({ open: z.int().nonnegative(), done: z.int().nonnegative() }),
+  output: z.strictObject({ summary: z.string().min(1).max(160) }),
+  mockOutput: { summary: "Hai công việc đang mở và ba công việc đã hoàn thành." },
+};
+
+// Supply userId from the authenticated request.
+async function suggestProjectSummary(projectId: number, userId: number) {
+  const dashboard = await getProjectDashboard(projectId, userId);
+  if (!dashboard) return null; // Use the existing inaccessible-project response.
+  return generateStructured(projectSummary, {
+    open: dashboard.incompleteTasks,
+    done: dashboard.completedTasks,
+  });
+}
+```
+
+### Member 3 example: suggest a priority from safe task attributes
+
+```ts
+import { z } from "zod";
+import { generateStructured } from "../services/aiService.js";
+import { findProjectTask } from "../services/taskService.js";
+
+const prioritySuggestion = {
+  instruction: "Suggest a task priority from its current status and whether its deadline has passed.",
+  input: z.strictObject({ status: z.enum(["TODO", "IN_PROGRESS"]), overdue: z.boolean() }),
+  output: z.strictObject({ priority: z.enum(["LOW", "MEDIUM", "HIGH"]) }),
+  mockOutput: { priority: "HIGH" as const },
+};
+
+async function suggestTaskPriority(projectId: number, taskId: number, userId: number) {
+  const task = await findProjectTask(projectId, taskId, userId);
+  if (!task || task.status === "DONE") return null;
+  return generateStructured(prioritySuggestion, {
+    status: task.status,
+    overdue: task.deadline !== null && Date.parse(task.deadline) < Date.now(),
+  });
+}
+```
+
+For both examples, start the backend with `AI_PROVIDER=mock`. Use an authorized synthetic project and an open task. Expect `result.ok` and the descriptor's mock value. Repeat with a user outside the project and verify the caller exits before invoking the provider. Map a successful result to a preview. On `timeout` or `busy`, keep the existing dashboard counts or task priority visible and offer manual retry. If a user accepts a priority suggestion, submit it through the existing task update service under that user's current write permissions.
+
+### Failure handling and capacity
+
+| Code | Caller handling |
+| --- | --- |
+| `disabled` | Keep the feature optional and ordinary workflows available. |
+| `misconfigured`, `provider_auth` | Operator checks mode, model, descriptor, key and API restrictions. |
+| `invalid_input` | Correct the allowed projection or reduce its serialized UTF-8 size to 8 KiB. |
+| `busy`, `rate_limited` | Two requests may run at once and ten may start per rolling 60 seconds per process. A provider throttle also returns `rate_limited`. Honor a validated `retryAfterMs` when supplied. |
+| `quota_exhausted` | A structured upstream quota violation identifies a daily limit. Wait for renewal. |
+| `timeout`, `unavailable` | Offer a user-initiated retry. The 15-second deadline includes body reads. |
+| `blocked`, `invalid_output` | Discard the suggestion. Partial, over-limit, malformed and schema-invalid responses cannot be saved. |
+
+The REST request uses one candidate, a 1,024-token output ceiling, and a 64 KiB streamed response ceiling. The approved model uses `MINIMAL` thinking. Thinking may consume part of the output allowance. `MAX_TOKENS` fails even for parseable JSON. A model override uses that model's default thinking level and retains the same limits. Verify its free-tier availability, structured output and short-response behavior before adoption. Transport uses a fixed Google origin, the API-key header and zero automatic retries. [Thinking levels](https://ai.google.dev/gemini-api/docs/thinking) · [Structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) · [generateContent](https://ai.google.dev/api/generate-content)
+
+### Configure and run the synthetic smoke check
+
+1. Open the AI worktree at `D:\Projects\taskflow-ai-provider`. Its backend reads `server/.env`. Create this ignored file in the AI worktree if absent. If it exists, edit only the three AI entries. The smoke script needs no database, JWT, Gmail or Google Sign-In configuration. Existing process environment variables take precedence over the file.
+2. For an offline check, set `AI_PROVIDER=mock`. From the worktree root run `npm.cmd --prefix server run ai:smoke`. Expected output is `AI smoke: mock passed (offline)`.
+3. For a live check, sign in to Google AI Studio. Select or import a separate personal development project with free-tier access and billing disabled. Open **API Keys**, select **Create API key**, select that project and restrict the key to the Gemini API where offered. If free-tier access is unavailable, stop there. [Google AI Studio keys](https://aistudio.google.com/apikey) · [Key setup](https://ai.google.dev/gemini-api/docs/api-key) · [Pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite)
+4. In the AI worktree's backend `.env`, set `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.1-flash-lite` and `GEMINI_API_KEY` to the key using a local editor. Keep it out of shell history and the client. To rotate to a team key later, replace this value and restart the consuming backend.
+5. Run the same smoke command once from a fresh terminal. It sends a fixed synthetic label and validates a one-field reply. The only live success message is `AI smoke: Gemini passed` with exit code 0. Record the date, model and outcome in the test plan. On error record only the code. For `provider_auth` verify key/project restrictions. For `rate_limited` or `quota_exhausted` check free quota and wait. Restore `AI_PROVIDER=mock` or `disabled` after the session.

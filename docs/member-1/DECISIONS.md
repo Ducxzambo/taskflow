@@ -22,3 +22,7 @@
 
 ## Decision rules
 Record the reason, affected files/contracts, alternatives and team approval for each new decision. Do not treat a proposal as an accepted team rule. See repository AGENTS.md for authoritative workflow and ownership.
+
+## TV1-AI-01 provider decision (2026-12-12, requester approved)
+
+Use Gemini through the backend's native fetch and Zod. Default to disabled, provide deterministic offline mock and configure the live model/key per environment. The selected model is `gemini-3.1-flash-lite` with minimal thinking. One process shares the 8 KiB input, 1,024 output tokens, 64 KiB response, 15 seconds, two in flight and ten starts per minute limits. TV2 and TV3 own authorized projections and any confirmed writes. The provider exposes only a TypeScript service and has no database dependency. The project requires no billing activation. See the [service contract and handoff](API_CONTRACT.md#shared-gemini-provider-tv1-ai-01).
