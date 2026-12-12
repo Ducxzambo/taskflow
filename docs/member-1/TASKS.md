@@ -13,7 +13,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | TV1-ADMIN-01 | P1 | Admin user management | DONE | Live Admin API and browser UI approved. Search, filtering, pagination, statistics, role/status changes and concurrent last-admin protection passed. |
 | TV1-ADMIN-02 | P1 | Admin project management | DONE | The requester approved the verified local list, search, pagination, statistics, detail and confirmed deletion. Deployment dependency checks remain part of integration. |
 | TV1-TEST-01 | P0/P1 | Integration and security testing | PROPOSED | Recorded Postman/UI evidence and regression checks |
-| TV1-DOC-02 | P1 | Implementation guide | PROPOSED | Reproducible setup and module integration guide; input from Members 2/3 |
+| TV1-DOC-02 | P1 | Implementation guide | IN_REVIEW | [Seven-chapter draft](../IMPLEMENTATION_GUIDE.md). Pending TV2 migration/permission review, TV3 storage/scope review and clean-checkout reader verification. |
 | TV1-AI-01 | P2 | Shared AI provider configuration | PROPOSED | Core Task Management verified first; approved provider, server-only secrets and safe error handling |
 | TV1-DEPLOY-01 | P2 | Public deployment | PROPOSED | MVP stable, security review and end-to-end public verification |
 
