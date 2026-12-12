@@ -17,8 +17,7 @@ export function AdminChangeDialog({ change, pending, error, onCancel, onConfirm 
     return () => element?.close()
   }, [])
 
-  const action = change.kind === 'role' ? 'Đổi vai trò' : change.value === 'LOCKED' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'
-  const roleName = change.value === 'ADMIN' ? 'Quản trị viên' : 'Người dùng'
+  const action = change.kind === 'role' ? 'Cấp quyền quản trị' : change.value === 'LOCKED' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'
 
   return (
     <dialog ref={dialog} className="tf-admin-dialog" aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-details"
@@ -27,7 +26,7 @@ export function AdminChangeDialog({ change, pending, error, onCancel, onConfirm 
       <h2 id="admin-confirm-title">{action}?</h2>
       <div id="admin-confirm-details" className="tf-admin-dialog-details">
         <p><strong>{change.user.fullName}</strong><br />{change.user.email}</p>
-        {change.kind === 'role' ? <p>Vai trò mới: <strong>{roleName}</strong>.</p> : change.value === 'LOCKED'
+        {change.kind === 'role' ? <p>Vai trò mới: <strong>Quản trị viên</strong>.</p> : change.value === 'LOCKED'
           ? <p>Tài khoản sẽ mất quyền truy cập cho đến khi được mở khóa.</p>
           : <p>Tài khoản sẽ có thể truy cập TaskFlow trở lại.</p>}
       </div>

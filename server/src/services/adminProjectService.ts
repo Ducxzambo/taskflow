@@ -1,6 +1,7 @@
-import { Prisma, Role, TaskStatus, UserStatus } from "@prisma/client";
+import { Prisma, TaskStatus } from "@prisma/client";
 import { prisma } from "../config/database.js";
 import type { ListAdminProjectsInput } from "../validators/adminProjectValidator.js";
+import { adminActorAccess } from "./adminAccess.js";
 
 const PAGE_SIZE = 20;
 const projectFields = {
@@ -23,13 +24,16 @@ function projectSummary({ _count, ...project }: ProjectRow, completedTasks: numb
   };
 }
 
-export async function listAdminProjects({ q, page }: ListAdminProjectsInput) {
+export async function listAdminProjects(actorId: number | undefined, { q, page }: ListAdminProjectsInput) {
   const search = q?.replace(/[\\%_]/g, "\\$&");
   const where: Prisma.ProjectWhereInput = search
     ? { name: { contains: search, mode: "insensitive" } }
     : {};
 
   return prisma.$transaction(async (transaction) => {
+    const access = await adminActorAccess(transaction, actorId);
+    if (access !== "allowed") return { outcome: access } as const;
+
     const [projects, total, totalProjects, totalMemberships, totalTasks, completedTasks] = await Promise.all([
       transaction.project.findMany({
         where,
@@ -52,22 +56,26 @@ export async function listAdminProjects({ q, page }: ListAdminProjectsInput) {
     });
     const completedCounts = new Map(completedByProject.map((entry) => [entry.projectId, entry._count._all]));
 
-    return {
+    const data = {
       projects: projects.map((project) => projectSummary(project, completedCounts.get(project.id) ?? 0)),
       total,
       page,
       pageSize: PAGE_SIZE,
       stats: { totalProjects, totalMemberships, totalTasks, completedTasks },
     };
+    return { outcome: "listed", data } as const;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
 
-export async function getAdminProject(projectId: number) {
+export async function getAdminProject(actorId: number | undefined, projectId: number) {
   const now = new Date();
 
   return prisma.$transaction(async (transaction) => {
+    const access = await adminActorAccess(transaction, actorId);
+    if (access !== "allowed") return { outcome: access } as const;
+
     const project = await transaction.project.findUnique({ where: { id: projectId }, select: projectFields });
-    if (!project) return null;
+    if (!project) return { outcome: "missing" } as const;
 
     const pending = { projectId, status: { not: TaskStatus.DONE } };
     const [statusCounts, overdue, recentTasks, upcomingTasks] = await Promise.all([
@@ -86,7 +94,7 @@ export async function getAdminProject(projectId: number) {
     const taskCounts = new Map(statusCounts.map((entry) => [entry.status, entry._count._all]));
     const done = taskCounts.get(TaskStatus.DONE) ?? 0;
 
-    return {
+    const data = {
       ...projectSummary(project, done),
       taskStats: {
         todo: taskCounts.get(TaskStatus.TODO) ?? 0,
@@ -97,64 +105,6 @@ export async function getAdminProject(projectId: number) {
       recentTasks,
       upcomingTasks,
     };
+    return { outcome: "found", data } as const;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-}
-
-export async function deleteAdminProject(actorId: number, projectId: number) {
-  try {
-    return await prisma.$transaction(async (transaction) => {
-      const [actor] = await transaction.$queryRaw<{ role: Role; status: UserStatus }[]>`
-        SELECT role::text, status::text FROM "users" WHERE id = ${actorId} FOR SHARE
-      `;
-      if (!actor || actor.status !== UserStatus.ACTIVE) return "unauthenticated";
-      if (actor.role !== Role.ADMIN) return "forbidden";
-
-      // Keep the verified foreign keys stable until the delete commits.
-      await transaction.$executeRaw`LOCK TABLE "projects", "project_members", "tasks", "task_comments", "task_activities", "notifications", "task_attachments" IN ROW EXCLUSIVE MODE`;
-      const [dependencies] = await transaction.$queryRaw<{ expected: boolean }[]>`
-        WITH inbound_keys AS (
-          SELECT fk.conrelid AS child, fk.confrelid AS parent,
-            fk.confdeltype = 'c' AND fk.convalidated
-              AND cardinality(fk.conkey) = 1 AND cardinality(fk.confkey) = 1
-              AND child_column.attname = CASE WHEN fk.confrelid = '"tasks"'::regclass THEN 'taskId' ELSE 'projectId' END
-              AND parent_column.attname = 'id'
-              AND EXISTS (
-                SELECT 1 FROM pg_trigger
-                WHERE tgconstraint = fk.oid AND tgrelid = fk.confrelid AND tgisinternal
-                  AND (tgtype & 8) <> 0 AND tgenabled IN ('O', 'A')
-              ) AS expected_cascade
-          FROM pg_constraint fk
-          LEFT JOIN pg_attribute child_column ON child_column.attrelid = fk.conrelid AND child_column.attnum = fk.conkey[1]
-          LEFT JOIN pg_attribute parent_column ON parent_column.attrelid = fk.confrelid AND parent_column.attnum = fk.confkey[1]
-          WHERE fk.contype = 'f' AND fk.confrelid IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass, '"task_comments"'::regclass, '"task_activities"'::regclass, '"notifications"'::regclass, '"task_attachments"'::regclass)
-        )
-        SELECT current_setting('session_replication_role') IN ('origin', 'local') AND count(*) = 6
-          AND count(*) FILTER (WHERE parent = '"projects"'::regclass AND child = '"project_members"'::regclass AND expected_cascade) = 1
-          AND count(*) FILTER (WHERE parent = '"projects"'::regclass AND child = '"tasks"'::regclass AND expected_cascade) = 1
-          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"task_comments"'::regclass AND expected_cascade) = 1
-          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"task_activities"'::regclass AND expected_cascade) = 1
-          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"notifications"'::regclass AND expected_cascade) = 1
-          AND count(*) FILTER (WHERE parent = '"tasks"'::regclass AND child = '"task_attachments"'::regclass AND expected_cascade) = 1
-          AND NOT EXISTS (
-            SELECT 1 FROM pg_trigger
-            WHERE tgrelid IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass, '"task_comments"'::regclass, '"task_activities"'::regclass, '"notifications"'::regclass, '"task_attachments"'::regclass)
-              AND NOT tgisinternal AND (tgtype & 8) <> 0
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM pg_rewrite
-            WHERE ev_class IN ('"projects"'::regclass, '"project_members"'::regclass, '"tasks"'::regclass, '"task_comments"'::regclass, '"task_activities"'::regclass, '"notifications"'::regclass, '"task_attachments"'::regclass) AND ev_type = '4'
-          ) AS expected
-        FROM inbound_keys
-      `;
-      if (!dependencies?.expected) return "unsafe-dependencies";
-
-      const deleted = await transaction.project.deleteMany({ where: { id: projectId } });
-      return deleted.count === 1 ? "deleted" : "missing";
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2003" || error.code === "P2034")) {
-      return "conflict";
-    }
-    throw error;
-  }
 }

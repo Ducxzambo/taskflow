@@ -17,6 +17,11 @@ enum UserStatus {
   LOCKED
 }
 
+enum AuthActionPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum ProjectStatus {
   ACTIVE
   COMPLETED
@@ -39,7 +44,12 @@ model User {
   id            Int             @id @default(autoincrement())
   fullName      String
   email         String          @unique
-  passwordHash  String
+  phoneNumber   String?
+  jobTitle      String?
+  bio           String?
+  passwordHash  String?
+  googleSubject String?         @unique
+  emailVerifiedAt DateTime?     @db.Timestamptz(3)
   role          Role            @default(USER)
   status        UserStatus      @default(ACTIVE)
   ownedProjects Project[]
@@ -50,8 +60,41 @@ model User {
   notifications Notification[] @relation("NotificationRecipient")
   sentNotifications Notification[] @relation("NotificationActor")
   attachments TaskAttachment[]
+  authSessions AuthSession[]
+  authActionTokens AuthActionToken[]
 
   @@map("users")
+}
+
+model AuthActionToken {
+  id         String            @id @default(uuid()) @db.Uuid
+  digest     String            @unique @db.Char(64)
+  purpose    AuthActionPurpose
+  email      String
+  userId     Int?
+  user       User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime          @db.Timestamptz(3)
+  consumedAt DateTime?         @db.Timestamptz(3)
+  revokedAt  DateTime?         @db.Timestamptz(3)
+
+  @@index([purpose, email, createdAt])
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("auth_action_tokens")
+}
+
+model AuthSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("auth_sessions")
 }
 
 model Project {
