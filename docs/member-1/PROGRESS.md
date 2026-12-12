@@ -1,7 +1,129 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-06
+Last updated: 2026-12-12
+
+## Member 1 scope review on 2026-12-12
+
+The [backlog](TASKS.md) has 23 top-level entries. The roadmap also names two conditional or proposed items outside that count. Status reflects recorded review approval. Successful regression alone does not close a task.
+
+| Status | Items and scope |
+| --- | --- |
+| DONE (3) | TV1-USER-01 original self-service profile/password, TV1-ADMIN-01 account management, TV1-ADMIN-02 project oversight. Later extensions have their own review records. |
+| IN_REVIEW (14) | TV1-AUTH-02 authorization infrastructure, TV1-AUTH-03 protected UI, TV1-AUTH-04 field validation, TV1-RBAC-01 system permission audit, TV1-SESSION-01 session management, TV1-AUTH-GOOGLE, TV1-MAIL-01 transport, TV1-MAIL-02 security notices, TV1-VERIFY-01 registration verification, TV1-RECOVERY-01 password recovery, TV1-USER-02 private profile fields, TV1-ADMIN-03 owner-only project deletion, TV1-ADMIN-04 Admin account safeguards, TV1-TEST-01 integration testing. |
+| IN_PROGRESS (2) | TV1-SETUP-01 has working builds and an isolated test environment; application migration history needs reconciliation. TV1-AUTH-01 has approved login, current user, original logout and hardening work; the parent authentication contract awaits team acceptance. |
+| PROPOSED (4) | TV1-DOC-01 has all seven TV1 context files, with formal review still open. TV1-DOC-02 is the full implementation guide, TV1-AI-01 the shared AI provider and TV1-DEPLOY-01 public deployment. These three deliverables have no completed implementation recorded. |
+| Roadmap only | TV1-AUDIT-01 durable login/security history is unimplemented and needs a retention policy. TV1-MFA-01 TOTP and recovery codes are conditional and unimplemented. |
+
+**Cross-member work.** TV2 owns Project membership role storage, role APIs and reconciliation of the populated application's migration history. The last application audit found ten pending migrations and no Prisma history; this review used disposable databases and the existing test cluster. TV3 owns Task permission enforcement for MANAGER, submission/activity/Kanban work and assignment/cancellation email triggers. The mail templates exist; no Task producer calls them on this branch. TV3 owns the README correction on Admin Project deletion. TV2 owns the dashboard redesign. TV1 provides identity, mail delivery and cross-module regression; Project and Task routes already consume the shared authentication infrastructure. Final integration acceptance remains open. The implementation guide needs TV2/TV3 input; AI provider selection and deployment depend on the agreed project milestones.
+
+**Release evidence.** Live Gmail functional flows and Google first/returning sign-in, collision and revocation were observed. The operator also confirmed the Google error while locked. The live callback's internal cause cannot be recovered from its generic 401. The valid-identity lock regression passed. Immediately after unlock, #2 had zero active sessions. A subsequent sign-in at 21:53 ICT created one active session on the same verified account. Remaining mailbox and browser evidence is recorded per event in the [test plan](TEST_PLAN.md#live-gmail-readiness-on-2026-12-12). No feature or schema changes were made for this review.
+
+## Proposed pull request into develop
+
+The preparation fetch found new work on TV3's separate `feature/task-management` branch, including English localization, Task submissions and activity filters. At this check the PR base `develop` still pointed to `e5c377a`. Before combining those two feature branches, reconcile their overlapping Auth/Admin UI, shared routes and test fixtures, and retain both sets of migrations. TV3's `20261208000000_task_submissions_storage` and TV1's `20261208000000_user_profile` have distinct directory names with the same timestamp prefix. Verify their combined migration order on a disposable database when both sets are present.
+
+**Branch snapshot, 2026-12-12.** A read-only remote ref check confirmed `develop` at `e5c377a`, matching local `HEAD`. The remote had no `fix/authentication-administration` branch. The index was empty. The intended PR contains 49 tracked-file changes (including the removed Admin delete dialog) and 30 new files: eight client assets/components/helpers and 22 server files, including four new migrations. The six earlier migrations are unchanged. The root dependency cache, the unrelated untracked `server/prisma/bootstrap.sql`, private dotenv settings and ignored staging/test artifacts are outside the PR.
+
+| Proposed commit | Contents |
+| --- | --- |
+| `feat(mail): add dedicated Gmail delivery for TaskFlow` | Gmail transport, templates, bounded/deduplicated Email Service, its configuration and sample variables, smoke script, package script and mail unit tests. |
+| `feat(auth): integrate account security, private profiles and admin safeguards` | The four Prisma migrations with their matching schema, session-bound JWT middleware, Google and password authentication, verification, recovery and post-commit notices. Include private profile fields, Admin account and Project restrictions, Vietnamese client forms, session dialog, Google asset, routes, no-referrer policy and associated HTTP, migration, browser and TV2 integration tests. Keep the shared module imports and combined test fixtures together. |
+| `docs(tv1): record authentication contracts and integration evidence` | The six changed Member 1 documents: context, decisions, contract, backlog, progress and tests. |
+
+**Review and delivery order.** With authorization, stage explicit paths and split the sample configuration by commit. Inspect the staged path list and diff, ensure new modules and migration files are present, and run whitespace checks. Verify the committed candidate in a fresh checkout with Prisma Client generated from the new schema, unit and migration tests, browser integration, typechecks, lint and builds. Recheck the remote base. Push only `fix/authentication-administration`, then open a PR with base `develop`, head `fix/authentication-administration` and title **Integrate TaskFlow authentication and administration updates**. Include the evidence and rollout dependency below. TV2 reviews schema and TV2 test changes. TV3 reviews shared HTTP/browser test coverage and the workspace deletion contract. No merge is part of this plan.
+
+**Integration findings.** Project and Task production modules keep their existing Bearer-token interface. Existing tokens without a session ID require a new login. Registration clients that previously expected 201 must request verification (202), confirm it (204), then log in; the updated TV2 fixture exercises this contract without real mail. Admin project deletion through the former route returns 404; workspace owner deletion remains available. The combined integration rerun passed 377 HTTP assertions, three membership overlaps and the TV2 suite on disposable PostgreSQL. The previous Chrome run passed 379 assertions. No failing cross-module behavior was observed in those runs.
+
+The actual rollout blocker is the populated development database: this review reconfirmed users and projects but found no Prisma history or session/action-token tables. TV2 must reconcile the baseline against a copy before deploying the migration chain to that database. This blocks running the integrated backend there; it does not prevent opening or reviewing the code PR. Project MANAGER storage/enforcement and Task assignment/cancellation email producers affect their respective future TV2/TV3 features. Neither is a prerequisite for the existing authentication paths. TV3's README reference to Admin deletion needs alignment.
+
+## Live Gmail readiness on 2026-12-12
+
+The operator confirmed registration and verification, new sign-in notices, individual and bulk revocation notices, password change, reset and completion notices, and login using the new password. The session confirmation dialog passed the operator's browser retest. Staging logged successful mutations and Gmail acceptance for each mail event. The successful login after reset is operator-reported; it is absent from the retained log segment. [Live evidence](TEST_PLAN.md#live-gmail-readiness-on-2026-12-12)
+
+`TV1-AUTH-GOOGLE` is `IN_REVIEW`. The first and returning Google logins used user #2; the first notice reached Spam. Session B was revoked, a local email collision returned 409 without linking, and a Google callback while #2 was locked returned 401. The temporary lock was removed immediately after the attempt. The subsequent callback returned 200; the third stored session was created at 21:53 ICT. The operator confirmed the corresponding notice in Spam. [Live test evidence](TEST_PLAN.md#google-sign-in-configuration-check)
+
+`TV1-MAIL-02` remains `IN_REVIEW`. The operator reported Gmail acceptance and Inbox receipt of the sender smoke at 20:56 ICT on 2026-12-12 and confirmed correct Vietnamese text and HTML rendering. A separate loopback frontend and API are connected to a fresh PostgreSQL 17 test cluster with all ten existing migrations. Two back-to-back registration requests returned 202 and Gmail accepted one verification message. The operator confirmed one Inbox message at the designated address and reported account creation. The isolated API subsequently recorded verification completion (204), password sign-in (200) and one Gmail acceptance for the sign-in notice. The initial recovery request preceded activation and returned the generic 202 without sending. See the [live delivery checklist](TEST_PLAN.md#live-gmail-readiness-on-2026-12-12) for provider and receipt evidence for each operation.
+
+## Account security email on 2026-12-11
+
+`TV1-MAIL-02` is `IN_REVIEW`. Authentication now queues Vietnamese notices after a successful password change from Account, new password or Google sign-in, logout or explicit session revocation. The verified account address and scope-specific deduplication keys are selected on the server. Duplicate requests and expired or foreign sessions do not trigger a notice. Password recovery keeps its own completion notice.
+
+Delivery failures are isolated from committed operations. No schema change or application database migration was needed. Live Gmail delivery requires the dedicated sender configuration. See the [security mail contract](API_CONTRACT.md#tv1-mail-02-account-security-notices) and [test evidence](TEST_PLAN.md#account-security-email-on-2026-12-11).
+
+## Authentication integration audit on 2026-12-11
+
+`TV1-TEST-01` is `IN_REVIEW`. The isolated React, Express and PostgreSQL suites passed. The browser runner now also exercises changing a password from the Account screen. It confirmed that revoking a different browser session retains the current one. The audit changes test coverage and documentation only.
+
+The application database has existing data and no Prisma migration history. The read-only inspection found all ten migrations pending and confirmed that session and action-token tables are absent. The Google Sign-In and Gmail sender variables are unset in the inspected backend configuration. Live provider testing and application database rollout remain open. The reset-completion email was already wired at the audit. `TV1-MAIL-02` has since integrated the remaining security notices in its approved scope. See the [audit evidence and PR checklist](TEST_PLAN.md#authentication-integration-audit-on-2026-12-11) and [Gmail setup](API_CONTRACT.md#gmail-sender-configuration).
+
+## Password recovery on 2026-12-11
+
+`TV1-RECOVERY-01` is `IN_REVIEW`. Login links to the Vietnamese recovery request and reset pages. The backend reuses Email Service and purpose-bound action tokens, and atomically replaces the password, consumes the 15-minute link and revokes sessions and other recovery links. The completion notice is queued after commit.
+
+Recovery is limited to active accounts with verified email and a local password. Existing login access is preserved. The schema and deployment configuration are unchanged. Gmail tests used simulated mail. See the [recovery contract](API_CONTRACT.md#tv1-recovery-01-password-recovery) and [test evidence](TEST_PLAN.md#password-recovery-on-2026-12-11).
+
+## Email verification on 2026-12-08
+
+`TV1-VERIFY-01` is `IN_REVIEW`. The requester approved email-only registration followed by one-time confirmation with a password chosen by the mailbox owner. The Vietnamese verification screen covers check-email instructions, resend, invalid, expired and used links, and successful activation. The owner-only profile displays verification status.
+
+The backend stores purpose-specific digests and atomically activates one account. Registration and resend share per-address quota enforcement and return generic acceptance independently of Gmail. Legacy account access stays available without a backfill. New Google accounts are marked verified and active password or Google sessions still use the existing issuer. Deploy the additive migration and configure Gmail before rollout. The Password Reset workflow remains a separate task using the same purpose-scoped store. See the [verification contract](API_CONTRACT.md#tv1-verify-01-email-verification) and [test evidence](TEST_PLAN.md#email-verification-on-2026-12-08).
+
+## Shared Gmail delivery on 2026-12-08
+
+`TV1-MAIL-01` is `IN_REVIEW`. The backend has a Gmail API transport with a dedicated OAuth sender, bounded asynchronous delivery and duplicate suppression. Vietnamese HTML and plain text templates cover verification, password reset, password changes, security events, assignment and cancellation. The live sender smoke command targets only the configured mailbox.
+
+No HTTP endpoints, account behavior, Task logic or database changes were needed. Live delivery requires the team-owned OAuth configuration. Start the prepared handoff with Email Verification, then Password Reset. See the [internal delivery contract](API_CONTRACT.md#tv1-mail-01-internal-email-delivery), [Gmail setup](API_CONTRACT.md#gmail-sender-configuration) and [verification evidence](TEST_PLAN.md#gmail-delivery-verification-on-2026-12-08).
+
+## Google Sign-In on 2026-12-08
+
+`TV1-AUTH-GOOGLE` is `IN_REVIEW`. Login and Register use the official Google brand asset and Vietnamese feedback for start, callback, cancellation and errors. The backend exchanges authorization codes using S256 PKCE, validates Google ID tokens and uses `googleSubject` as the local identity key. A matching email with another or an unlinked account returns a conflict and leaves that account intact. Successful Google sign-in issues a normal TaskFlow session.
+
+Migration `20261208000200_google_sign_in` adds the unique nullable subject and allows a null password hash for Google-only accounts. Existing password accounts and sessions remain usable. The application migration and a live Google login are pending environment configuration. See [Google Cloud configuration](API_CONTRACT.md#google-cloud-configuration) and [isolated verification](TEST_PLAN.md#google-sign-in-verification-on-2026-12-08).
+
+## Server-backed login sessions on 2026-12-08
+
+`TV1-SESSION-01` is `IN_REVIEW`. TV2 approved `AuthSession` and migration `20261208000100_auth_sessions`. Successful password verification now creates a TaskFlow session and signs a JWT containing `sid`. The middleware checks ownership, expiry, revocation and active user state on every protected request. Logout revokes the current session. Account provides a Vietnamese session list with individual revocation and sign-out from all devices.
+
+Password changes and account locking revoke all sessions in the same transaction. Login and Admin writes use matching user-row lock boundaries. The shared password writer is ready for and tested independently of the future public password-reset flow. Google Sign-In was added to the backlog with the same provider-neutral session issuer. Deploy the additive migration before switching the backend. Legacy JWTs require sign-in again. See [verification](TEST_PLAN.md#session-management-verification-on-2026-12-08).
+
+## Admin account protection on 2026-12-08
+
+`TV1-ADMIN-04` is `IN_REVIEW`. The Admin API rejects self-locking and peer Admin locking. It rejects Admin demotion through the role route and requires an active `USER` for promotion. The Admin UI reflects these rules and refreshes after a rejected change. User locking, User unlocking and recovery of previously locked Admin accounts remain available to active Admins. Direct and concurrent API checks and the Vietnamese browser error passed. See the [test evidence](TEST_PLAN.md#admin-account-protection-verification-on-2026-12-08).
+
+The team lead approved the Project Manager role for delegated Task actions. TV2 and TV3 must approve schema and Task enforcement before implementation. At this checkpoint, the [AuthSession schema and revocation rules](API_CONTRACT.md#tv1-session-01-schema-and-revocation) were submitted for TV2 review.
+
+## System RBAC and private profile implementation on 2026-12-08
+
+`TV1-RBAC-01` is `IN_REVIEW`. Admin Project list and detail previously checked the active Admin role before starting a separate data transaction. They now reuse the same actor-access policy as Admin User operations and check the current role and account status in the project-data snapshot. Direct requests confirm that regular users cannot exercise Admin operations and that demoted or locked accounts lose Admin access. The system roles remain `USER` and `ADMIN`. Project role design remains with TV2 and TV3 for approval.
+
+`TV1-USER-02` is `IN_REVIEW`. Migration `20261208000000_user_profile` adds nullable phone, job title and bio. Self-service reads and writes scope data to the active caller, and login, Admin User and Project Member responses exclude the private fields. The Vietnamese profile form validates fields individually, sends only changed values and supports clearing optional fields. The application database migration is pending TV2 coordination. See the [verification results](TEST_PLAN.md#system-rbac-and-private-profile-verification-on-2026-12-08).
+
+At this checkpoint, `TV1-SESSION-01` was proposed with a session table, JWT `sid` binding and a cutover for legacy JWTs.
+
+## RBAC and Authentication planning on 2026-12-08
+
+The requester shifted implementation priority to Role and Authentication. The [roadmap](TASKS.md#rbac-and-authentication-roadmap-for-team-review) records the inspected baseline, permission matrix, sequential tasks, database implications and ownership handoffs. The requester subsequently approved the system roles and authorized `TV1-RBAC-01`. The Project Manager scope and TV2 and TV3 enforcement boundaries still require approval.
+
+The previous profile work separated personal details, account metadata and password controls in the Account interface before the priority change. The requester confirmed TV2 approval for nullable phone, job title and bio fields and later authorized finishing the profile alongside the system authorization review. The README wording correction stays with TV3 by the requester's direction. `TV1-AUTH-04` and `TV1-ADMIN-03` retain their review records.
+
+The baseline passed `npm.cmd test` (14 tests), `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build` and `git diff --check`. `npm.cmd run test:integration` passed 137 HTTP checks, three membership-removal overlaps and the Member 2 integration suite on disposable PostgreSQL 17. The roadmap acceptance matrix covers future implementation checks.
+
+## Owner-only project deletion on 2026-12-08
+
+The requester approved `TV1-ADMIN-03`. Admin Project Management now exposes the project list and details through its existing read-only API. The Admin deletion action, confirmation dialog, client request, controller and service were removed. An authenticated active ADMIN who calls the former endpoint receives the API's standard 404. The existing workspace route allows deletion by the project owner, including an owner with the `ADMIN` system role.
+
+The task is `IN_REVIEW`. The integration suite checks attempts against both routes, verifies that a rejected Admin request preserves project data and confirms the existing cascade through the workspace owner route. The Admin Project list and detail, Admin User management, and the Vietnamese Admin interface are covered in the [verification evidence](TEST_PLAN.md#owner-only-project-deletion-verification-on-2026-12-08).
+
+## Post-review form validation on 2026-12-08
+
+The requester approved `TV1-AUTH-04`. Login, Register, Edit Profile and Change Password use labelled inputs and Vietnamese field feedback. Custom validation distinguishes blank values from invalid values, associates feedback with the input and moves focus to the first field needing correction. The Register email conflict and Change Password field responses use the existing API statuses and messages. Failed authentication retains a generic credentials message. The four API routes independently validate inputs with Zod.
+
+The task is `IN_REVIEW`. Typecheck, lint, build, unit tests, migration tests and combined HTTP tests passed. The targeted check passed 31 Chrome checks and 11 direct API checks. The combined browser smoke test also passed. See the [verification evidence](TEST_PLAN.md#post-review-form-validation-on-2026-12-08). The requester reported that the six committed migrations have yet to be applied to the application database. Inspect its schema and migration history with Member 2 before deploying, especially if existing tables were created outside Prisma migration history.
+
+At this checkpoint, the Admin route permitted an active system administrator to delete another user's project. [Decision D18](DECISIONS.md) later retired the Admin route and kept the owner-scoped workspace route as the deletion path. Additional editable profile fields require an agreed field list, visibility and Member 2 coordination if storage changes.
+
+Member 2 owns Project Member roles and both dashboard views. Member 1 provides system identity and coordinates permission tests, while Member 3 maps project roles to task actions. Member 3 owns Task cancellation, submissions, activity and Kanban. The current assignment inbox depends on its task and cascades on task deletion. Coordinate cancellation semantics, recipient selection and notification retention before adding that event. There is no mail transport in the current application. Member 1 can own backend mail delivery after the team chooses the provider and triggers. Member 2 coordinates persistent delivery state if approved, and Member 3 owns task-triggered events. Agree on the interface language and terminology across all three members for the remaining UI and form changes.
 
 ## Completed work
 
@@ -64,7 +186,7 @@ Backend typecheck and build: PASS.
 - Passed all 28 runtime checks on `taskflow_local`: 10 current-user, 10 Login regression and eight Register regression checks. Backend typecheck, build and `git diff --check` passed. See [current-user verification](TEST_PLAN.md#current-user-verification).
 - Verified that the endpoint returns the token subject's profile when the request supplies a different user ID. The isolated account was restored to `ACTIVE` and the original token worked again.
 
-### Stateless logout
+### Original stateless logout
 
 - Implemented `POST /api/auth/logout` with the existing `authenticate` middleware. A valid token for an `ACTIVE` user receives `204 No Content` with an empty response body.
 - Passed all 37 runtime checks on `taskflow_local`: nine Logout checks and the full 28-case Register, Login and current-user regression suite. Backend typecheck, build and `git diff --check` passed. See [Logout verification](TEST_PLAN.md#logout-verification).
@@ -95,11 +217,10 @@ Backend typecheck and build: PASS.
 
 - Implemented `GET /api/admin/projects` and `GET /api/admin/projects/:id` on `feature/authentication-frontend`. Both require an active ADMIN account and use PostgreSQL data for project owners, membership and task counts, task status, deadlines and progress.
 - Added Admin list and detail screens with project name search, 20-item pagination, statistics and responsive layouts. Verified 14/14 API and PostgreSQL checks and 7/7 Chrome checks. All 37 authentication regression and 17 hardening checks, client and server typecheck and build, and `git diff --check` passed.
-- The requester withdrew D16, restored Admin project deletion to scope and approved confirmed hard deletion. The Admin detail page now offers a confirmation dialog with the project name, membership count and task count. On success, the list reloads the current search and all four statistics.
-- `DELETE /api/admin/projects/:id` rechecks and locks the acting account in the deletion transaction, verifies the actual database dependencies and deletes only the chosen project. Local checks verified both cascades, rollback, simultaneous requests and preservation of user accounts and unrelated project data. The checked-in Prisma schema omits explicit cascade actions, and this branch has no checked-in Prisma migrations. Confirm the schema and downstream dependencies with Members 2 and 3 before deploying deletion to another environment.
+- D17 originally approved Admin hard deletion with confirmation and dependency checks. D18 retired that action and endpoint on 2026-12-08.
 - The requester approved the complete local implementation and results on 2026-12-06. Deletion verification passed 10 API/PostgreSQL checks and six Chrome checks. See [project management verification](TEST_PLAN.md#admin-project-management-verification).
 
-## Current status
+## Earlier baseline status (December 6)
 
 - TV1-SETUP-01: IN_PROGRESS
 - TV1-AUTH-01: IN_PROGRESS
@@ -112,11 +233,12 @@ Backend typecheck and build: PASS.
 - Authentication security hardening: implemented, tested and approved on 2026-12-06.
 - TV1-USER-01: DONE. Backend, Account UI and local verification approved on 2026-12-06.
 - TV1-ADMIN-01: DONE. The requester signed in as ADMIN, verified the Admin User UI and approved implementation and test results on 2026-12-06.
-- TV1-ADMIN-02: DONE. Local implementation and verification approved. Deployment schema alignment remains part of integration.
+- TV1-ADMIN-02: DONE. Admin read capabilities were approved on 2026-12-06.
+- TV1-ADMIN-03: IN_REVIEW. Project deletion is scoped to workspace owners under decision D18.
 
 ## Open issues
 
-- The default client lint script requires a TypeScript config loader and its JS/JSX pattern excludes the TypeScript client. The Auth files were checked separately with the installed TypeScript ESLint parser and React rules.
+- The current client ESLint configuration covers TypeScript and TSX; the root lint command passed in the December 12 regression.
 - Coordinate database schema and migration management with Member 2.
 - Root node_modules and bootstrap.sql remain untracked.
 - Review limiter behavior before deploying with a reverse proxy or multiple processes. The demo limiter is scoped to a process and the immediate connection peer.
@@ -126,7 +248,6 @@ Backend typecheck and build: PASS.
 
 1. Obtain team agreement on the authentication API contract and complete the remaining integration acceptance checks for `TV1-AUTH-01`.
 2. Coordinate role-aware frontend routes and shared Project/Task integration under `TV1-AUTH-03`.
-3. Coordinate deployment foreign-key and dependency checks with the Project and Task owners before enabling Admin deletion outside the verified local database.
 
 ## Review record
 
