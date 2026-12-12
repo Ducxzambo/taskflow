@@ -1,7 +1,13 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-06
+Last updated: 2026-12-12
+
+## Shared AI provider
+
+- TV1-AI-01 is IN_REVIEW on `feature/ai-provider`, based on develop `e5c377a`. The backend service and synthetic smoke command are available for TV2/TV3 integration.
+- Offline smoke, 13 provider tests, 14 existing tests, PostgreSQL, HTTP, Chrome, typecheck, lint and build passed. The requester ran the live synthetic smoke twice in the AI worktree on 2026-12-12. The first run returned `timeout`. The second run printed `AI smoke: Gemini passed`. Live connectivity is PASS on the second attempt. The first timeout has no confirmed cause. [Test evidence](TEST_PLAN.md#tv1-ai-01-shared-provider-verification)
+- Member 2 owns the Project AI consumer and Member 3 owns the Task AI consumer. Both can start in mock mode using the [examples and configuration guide](API_CONTRACT.md#shared-gemini-provider-tv1-ai-01).
 
 ## Completed work
 
