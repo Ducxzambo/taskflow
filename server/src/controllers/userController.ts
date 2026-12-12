@@ -1,11 +1,22 @@
 import type { RequestHandler, Response } from "express";
-import { updatePassword, updateProfile } from "../services/userService.js";
+import { getProfile, updatePassword, updateProfile } from "../services/userService.js";
 import { updatePasswordSchema, updateProfileSchema } from "../validators/userValidator.js";
 
 function unauthorized(response: Response) {
   response.set("WWW-Authenticate", "Bearer");
   response.status(401).json({ success: false, message: "Authentication required" });
 }
+
+export const readProfile: RequestHandler = async (request, response) => {
+  const userId = request.auth?.userId;
+  const profile = userId === undefined ? null : await getProfile(userId);
+  if (!profile) {
+    unauthorized(response);
+    return;
+  }
+
+  response.json({ success: true, message: "Profile retrieved", data: profile });
+};
 
 export const editProfile: RequestHandler = async (request, response) => {
   const userId = request.auth?.userId;
@@ -20,7 +31,7 @@ export const editProfile: RequestHandler = async (request, response) => {
     return;
   }
 
-  const user = await updateProfile(userId, input.data.fullName);
+  const user = await updateProfile(userId, input.data);
   if (!user) {
     unauthorized(response);
     return;
@@ -30,8 +41,8 @@ export const editProfile: RequestHandler = async (request, response) => {
 };
 
 export const changePassword: RequestHandler = async (request, response) => {
-  const userId = request.auth?.userId;
-  if (userId === undefined) {
+  const auth = request.auth;
+  if (!auth) {
     unauthorized(response);
     return;
   }
@@ -42,7 +53,7 @@ export const changePassword: RequestHandler = async (request, response) => {
     return;
   }
 
-  switch (await updatePassword(userId, input.data)) {
+  switch (await updatePassword(auth.userId, auth.sessionId, input.data)) {
     case "updated":
       response.status(204).end();
       return;
@@ -57,5 +68,8 @@ export const changePassword: RequestHandler = async (request, response) => {
       return;
     case "conflict":
       response.status(409).json({ success: false, message: "Password was updated by another request" });
+      return;
+    case "password-unavailable":
+      response.status(409).json({ success: false, code: "password-unavailable", message: "This account has no TaskFlow password" });
   }
 };

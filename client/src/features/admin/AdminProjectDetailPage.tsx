@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { AccountLayout, UserAvatar } from '../auth/AccountLayout'
 import { AuthIcon } from '../auth/AuthIcon'
 import { useAuth } from '../auth/authContext'
 import { adminProjectError, getAdminProject } from './adminProjectApi'
 import type { AdminProjectDetail, AdminProjectTask } from './adminProjectApi'
-import { AdminProjectDeleteDialog } from './AdminProjectDeleteDialog'
 import './adminUsers.css'
 import './adminProjects.css'
 
@@ -90,11 +89,9 @@ function UpcomingTasks({ tasks }: { tasks: AdminProjectTask[] }) {
 export function AdminProjectDetailPage() {
   const { id = '' } = useParams()
   const { search } = useLocation()
-  const navigate = useNavigate()
   const { requestWithSession } = useAuth()
   const [state, setState] = useState<DetailState | null>(null)
   const [retry, setRetry] = useState(0)
-  const [deleteTarget, setDeleteTarget] = useState<AdminProjectDetail | null>(null)
   const key = `${id}:${retry}`
 
   useEffect(() => {
@@ -127,9 +124,9 @@ export function AdminProjectDetailPage() {
             <button type="button" className="tf-button tf-button-secondary" onClick={() => setRetry((value) => value + 1)}>Thử lại</button>
           </div>
         ) : project && <>
-          <div className="tf-account-title tf-project-detail-heading">
-            <div><h1>{project.name}</h1><p>Chủ sở hữu: {project.owner.fullName}</p></div>
-            <button type="button" className="tf-button tf-project-delete-trigger" onClick={() => setDeleteTarget(project)}>Xóa dự án</button>
+          <div className="tf-account-title">
+            <h1>{project.name}</h1>
+            <p>Chủ sở hữu: {project.owner.fullName}</p>
           </div>
           <div className="tf-admin-stats" role="group" aria-label="Thống kê công việc">
             {summary.map(({ label, value, icon }) => <div className="tf-admin-stat" key={label}>
@@ -137,14 +134,6 @@ export function AdminProjectDetailPage() {
               <strong>{value}</strong>
             </div>)}
           </div>
-          {deleteTarget?.id === project.id && <AdminProjectDeleteDialog project={deleteTarget}
-            onCancel={() => setDeleteTarget(null)} onDeleted={() => {
-              const listQuery = new URLSearchParams(search)
-              listQuery.delete('page')
-              void navigate({ pathname: '/admin/projects', search: listQuery.toString() }, {
-                replace: true, state: { deletedProjectName: project.name },
-              })
-            }} />}
           <div className="tf-project-detail-grid">
             <div className="tf-project-stack">
               <TaskProgress project={project} />

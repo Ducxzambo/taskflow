@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react'
-import type { AuthUser } from './authApi'
-import type { PasswordUpdate } from './userApi'
+import type { AuthUser, LoginSession } from './authApi'
+import type { PasswordUpdate, ProfileUpdate, UserProfile } from './userApi'
 
-export type AuthNotice = { kind: 'error' | 'success'; message: string }
+export type AuthNotice = { kind: 'error' | 'success' | 'info'; message: string }
 
 export type AuthSession =
   | { status: 'checking' }
@@ -13,11 +13,13 @@ export type AuthSession =
 export type AuthContextValue = {
   session: AuthSession
   signIn: (input: { email: string; password: string }) => Promise<void>
+  signInWithGoogle: (code: string, state: string) => Promise<void>
   signOut: () => Promise<void>
+  revokeSession: (target: LoginSession | 'all') => Promise<void>
   retryRestore: () => void
   refreshCurrentUser: (signal?: AbortSignal) => Promise<void>
   requestWithSession: <Result>(request: (token: string) => Promise<Result>) => Promise<Result>
-  updateProfile: (fullName: string) => Promise<void>
+  updateProfile: (input: ProfileUpdate) => Promise<UserProfile>
   changePassword: (input: PasswordUpdate) => Promise<void>
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AccountLayout, UserAvatar } from '../auth/AccountLayout'
 import { AuthIcon } from '../auth/AuthIcon'
 import { useAuth } from '../auth/authContext'
@@ -20,7 +20,6 @@ type ListState = { key: string } & ({ data: AdminProjectList } | { message: stri
 
 export function AdminProjectsPage() {
   const { requestWithSession } = useAuth()
-  const { state: navigationState } = useLocation()
   const [params, setParams] = useSearchParams()
   const [state, setState] = useState<ListState | null>(null)
   const [retry, setRetry] = useState(0)
@@ -65,9 +64,6 @@ export function AdminProjectsPage() {
           <h1>Quản lý dự án</h1>
           <p>Theo dõi chủ sở hữu, thành viên và tiến độ của các dự án.</p>
         </div>
-        {typeof navigationState?.deletedProjectName === 'string' && <div className="tf-notice tf-notice-success tf-project-feedback" role="status">
-          <AuthIcon name="check" size={18} />Đã xóa dự án {navigationState.deletedProjectName}.
-        </div>}
         <div className="tf-admin-stats" role="group" aria-label="Thống kê dự án">
           {cards.map(({ label, field, icon }) => <div className="tf-admin-stat" key={field}>
             <div className="tf-admin-stat-heading"><span>{label}</span><AuthIcon name={icon} size={17} /></div>

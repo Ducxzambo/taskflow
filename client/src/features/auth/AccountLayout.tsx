@@ -24,12 +24,14 @@ export function AccountLayout({ area, page, children }: { area: string; page: st
   if (session.status !== 'signedIn') return null
 
   const isAdmin = session.user.role === 'ADMIN'
+  const vietnameseNavigation = isAdmin || area === 'Tài khoản'
   return (
     <div className="tf-account-layout">
       <aside className={`tf-sidebar${isAdmin ? ' tf-sidebar-admin' : ''}`} data-navigation-open={navigationOpen}>
         <Link className="tf-brand-link" to="/account"><TaskFlowBrand /></Link>
-        <button type="button" className="tf-button tf-button-secondary tf-navigation-toggle" aria-expanded={navigationOpen} aria-controls="workspace-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>Menu</button>
-        <nav id="workspace-navigation" aria-label="Workspace" onClick={() => setNavigationOpen(false)}>
+        <button type="button" className="tf-button tf-button-secondary tf-navigation-toggle" aria-expanded={navigationOpen}
+          aria-controls="workspace-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>{vietnameseNavigation ? 'Điều hướng' : 'Menu'}</button>
+        <nav id="workspace-navigation" aria-label={vietnameseNavigation ? 'Không gian làm việc' : 'Workspace'} onClick={() => setNavigationOpen(false)}>
           <p className="tf-nav-group">CÁ NHÂN</p>
           <NavLink to="/dashboard" className={navClass}><AuthIcon name="calendar" size={19} /> Tổng quan</NavLink>
           <NavLink to="/account" className={navClass}><AuthIcon name="user" size={19} /> Hồ sơ</NavLink>
