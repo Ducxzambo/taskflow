@@ -128,6 +128,13 @@
 }
 
 .tf-auth-form { display: grid; gap: 16px; }
+.tf-auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--tf-muted); font-size: 13px; }
+.tf-auth-divider::before, .tf-auth-divider::after { content: ''; flex: 1; border-top: 1px solid var(--tf-line); }
+.tf-button.tf-google-button { width: 100%; min-height: 44px; padding-inline: 12px; border: 1px solid #747775; background: #fff; color: #1f1f1f; }
+.tf-button.tf-google-button img { flex: 0 0 20px; object-fit: contain; }
+.tf-button.tf-google-button:hover:not(:disabled) { background: #f8faff; }
+.tf-button.tf-google-button:focus-visible { outline: 2px solid var(--tf-purple); outline-offset: 3px; }
+.tf-notice.tf-notice-info { border-color: var(--tf-line); background: var(--tf-bg); color: var(--tf-ink); }
 .tf-field label { display: block; margin-bottom: 6px; font-weight: 640; }
 .tf-input-wrap { position: relative; display: flex; align-items: center; }
 .tf-input-wrap > svg { position: absolute; left: 12px; color: #6b7489; pointer-events: none; }
@@ -358,9 +365,22 @@
 .tf-avatar-large { width: 62px; height: 62px; font-size: 20px; }
 .tf-account-main { width: min(1280px, 100%); padding: 38px 32px; }
 .tf-account-title { margin-bottom: 28px; }
-.tf-account-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); align-items: start; gap: 20px; }
+.tf-profile-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 20px);
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid var(--tf-line);
+  border-radius: var(--tf-radius);
+  background: linear-gradient(120deg, var(--tf-surface) 30%, var(--tf-purple-soft));
+  overflow-wrap: anywhere;
+}
+.tf-profile-heading .tf-avatar { border: 3px solid var(--tf-surface); box-shadow: 0 2px 8px #28226716; }
+.tf-profile-heading p { font-size: 16px; }
+.tf-account-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); align-items: start; gap: 20px; }
 .tf-account-card { min-width: 0; padding: 22px; }
-.tf-account-card h2 { margin: 0; font-size: 16px; font-weight: 690; }
+.tf-account-card h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 16px; font-weight: 690; }
+.tf-account-card h2 svg { flex: 0 0 auto; color: var(--tf-purple); }
 .tf-account-card-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .tf-account-compact { min-height: 36px; padding: 6px 11px; font-size: 13px; }
 .tf-account-secondary { display: grid; min-width: 0; align-content: start; gap: 20px; }
@@ -368,13 +388,39 @@
 .tf-account-editor { border-top: 1px solid var(--tf-line); margin-top: 18px; padding-top: 16px; }
 .tf-account-editor .tf-notice, .tf-profile-notice { margin-bottom: 0; }
 .tf-profile-notice { margin-top: 17px; }
+.tf-profile-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--tf-line);
+  border-radius: 8px;
+  background: var(--tf-surface);
+  color: var(--tf-ink);
+  font: inherit;
+}
+.tf-profile-input:focus-visible { outline: 2px solid var(--tf-purple); outline-offset: 2px; }
+.tf-profile-input[aria-invalid='true'] { border-color: #bd485b; }
+textarea.tf-profile-input { resize: vertical; }
+.tf-profile-bio { white-space: pre-wrap; }
+.tf-account-sessions { list-style: none; margin: 14px 0; padding: 0; }
+.tf-account-sessions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--tf-line); }
+.tf-account-sessions li > div { display: grid; gap: 3px; }
+.tf-account-sessions li span { color: var(--tf-muted); font-size: 12px; }
+.tf-session-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100svh - 32px);
+  margin: auto;
+  padding: 22px;
+  border: 1px solid var(--tf-line);
+  border-radius: var(--tf-radius);
+  background: var(--tf-surface);
+  color: var(--tf-ink);
+}
+.tf-session-dialog::backdrop { background: #25233d66; }
+.tf-session-dialog .tf-account-actions { margin-top: 18px; }
 .tf-account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .tf-account-actions .tf-button { min-height: 40px; }
-.tf-profile-identity { display: flex; align-items: center; gap: 14px; padding: 21px 0; }
-.tf-profile-identity > div, .tf-details dd { min-width: 0; overflow-wrap: anywhere; }
-.tf-profile-name { margin: 0; font-size: 19px; font-weight: 700; }
-.tf-profile-email { margin: 3px 0 0; color: var(--tf-muted); }
-.tf-details { margin: 0; }
+.tf-details { margin: 16px 0 0; }
 .tf-details > div {
   display: grid;
   grid-template-columns: minmax(110px, 32%) minmax(0, 1fr);
@@ -386,11 +432,7 @@
 
 .tf-details > div:last-child { padding-bottom: 0; }
 .tf-details dt { color: var(--tf-muted); }
-.tf-details dd { margin: 0; font-weight: 600; }
-.tf-access-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tf-access-heading > svg { color: var(--tf-muted); }
-.tf-access-details { margin-top: 16px; }
-.tf-access-details > div { grid-template-columns: minmax(95px, 1fr) auto; align-items: center; }
+.tf-details dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .tf-badge {
   display: inline-flex;
   align-items: center;
@@ -404,12 +446,14 @@
 }
 
 .tf-badge-active::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tf-badge.tf-profile-active { background: #e8f5ee; color: #226249; }
 .tf-session-screen { display: grid; min-height: 100svh; place-items: center; padding: 24px; }
 .tf-session-card { width: min(420px, 100%); }
 .tf-session-content { display: grid; align-items: center; gap: 14px; margin-top: 24px; }
 .tf-session-content h1 { font-size: 21px; letter-spacing: -.3px; }
 .tf-session-content .tf-spinner { color: var(--tf-purple); }
 .tf-session-content .tf-notice { margin: 0; }
+.tf-verification-link { color: var(--tf-purple); font-weight: 650; width: fit-content; }
 
 @media (max-width: 910px) {
   .tf-account-grid { grid-template-columns: minmax(0, 1fr); }
@@ -453,7 +497,6 @@
   .tf-brand-mark { width: 30px; height: 30px; border-radius: 8px; }
   .tf-header-action { padding-inline: 9px; font-size: 13px; }
   .tf-details > div { grid-template-columns: 1fr; gap: 3px; }
-  .tf-access-details > div { grid-template-columns: minmax(0, 1fr) auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

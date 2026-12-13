@@ -30,6 +30,10 @@ const files = [
   "prisma/migrations/20261207000100_task_created_at/migration.sql",
   "prisma/migrations/20261207000200_task_collaboration/migration.sql",
   "prisma/migrations/20261207000300_task_attachments/migration.sql",
+  "prisma/migrations/20261208000000_user_profile/migration.sql",
+  "prisma/migrations/20261208000100_auth_sessions/migration.sql",
+  "prisma/migrations/20261208000200_google_sign_in/migration.sql",
+  "prisma/migrations/20261208000300_email_verification/migration.sql",
   "test/migrationAssertions.sql",
 ];
 const sql = files.map((file) => readFileSync(join(serverRoot, file), "utf8")).join("\n\n")

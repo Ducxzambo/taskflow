@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { authErrorMessage, currentUser, isForbidden, isUnauthorized, login, logout } from './authApi'
+import { authErrorMessage, completeGoogleSignIn, currentUser, isForbidden, isUnauthorized, login, logout, revokeLoginSession } from './authApi'
+import type { LoginResult, LoginSession } from './authApi'
 import { AuthContext } from './authContext'
 import type { AuthNotice, AuthSession } from './authContext'
 import { changeUserPassword, editUserProfile } from './userApi'
-import type { PasswordUpdate } from './userApi'
+import type { PasswordUpdate, ProfileUpdate } from './userApi'
 
 const sessionKey = 'taskflow.auth.token'
 const expiredNotice = { kind: 'error', message: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.' } as const
@@ -137,21 +138,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [session, clearSession])
 
-  async function signIn(input: { email: string; password: string }) {
-    const { token, user } = await login(input)
+  const applyLogin = useCallback(({ token, user }: LoginResult) => {
     tokenRef.current = { value: token }
     saveToken(token)
     setSession({ status: 'signedIn', user })
+  }, [])
+
+  async function signIn(input: { email: string; password: string }) {
+    applyLogin(await login(input))
   }
+
+  const signInWithGoogle = useCallback(async (code: string, state: string) => {
+    const attempt = tokenRef.current
+    const result = await completeGoogleSignIn(code, state)
+    if (tokenRef.current === attempt) applyLogin(result)
+  }, [applyLogin])
 
   async function signOut() {
     const token = tokenRef.current
-    clearSession({ kind: 'success', message: 'Bạn đã đăng xuất.' })
-    if (!token) return
-    try {
-      await logout(token.value)
-    } catch {
-      // Stateless logout already cleared the local session.
+    let notice: AuthNotice = { kind: 'success', message: 'Bạn đã đăng xuất.' }
+    if (token) {
+      try {
+        await logout(token.value)
+      } catch (error) {
+        if (!isUnauthorized(error)) notice = { kind: 'error', message: 'Đã thoát trên trình duyệt này. Chưa thể xác nhận thu hồi phiên trên máy chủ.' }
+      }
+    }
+    if (tokenRef.current === token) clearSession(notice)
+  }
+
+  async function revokeSession(target: LoginSession | 'all') {
+    const token = tokenRef.current
+    await requestWithSession((value) => revokeLoginSession(value, target === 'all' ? undefined : target.id))
+    if (tokenRef.current === token && (target === 'all' || target.current)) {
+      clearSession({ kind: 'success', message: target === 'all' ? 'Đã đăng xuất khỏi tất cả thiết bị.' : 'Đã thu hồi phiên đăng nhập hiện tại.' })
     }
   }
 
@@ -160,18 +180,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAttempt((value) => value + 1)
   }
 
-  async function updateProfile(fullName: string) {
+  async function updateProfile(input: ProfileUpdate) {
     const token = tokenRef.current
     if (!token) throw new Error('Authentication required')
 
     try {
-      const user = await editUserProfile(token.value, fullName)
+      const user = await editUserProfile(token.value, input)
       if (tokenRef.current === token) {
         profileRevision.current++
         setSession((current) => current.status === 'signedIn'
           ? { status: 'signedIn', user: { ...current.user, fullName: user.fullName } }
           : current)
       }
+      return user
     } catch (error) {
       if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
       throw error
@@ -194,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, signIn, signOut, retryRestore, refreshCurrentUser, requestWithSession, updateProfile, changePassword }}>
+    <AuthContext.Provider value={{ session, signIn, signInWithGoogle, signOut, revokeSession, retryRestore, refreshCurrentUser, requestWithSession, updateProfile, changePassword }}>
       {children}
     </AuthContext.Provider>
   )

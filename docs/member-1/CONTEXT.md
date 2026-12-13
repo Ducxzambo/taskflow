@@ -1,6 +1,6 @@
 # Member 1 - Authentication & Administration
 
-Status: DRAFT for team review | Updated: 2026-12-06
+Status: DRAFT for team review | Updated: 2026-12-12
 
 ## Project overview
 TaskFlow is a full-stack project and task management application. The team separates system identity and administration, project/member management, and task management into three ownership areas.
@@ -12,7 +12,7 @@ TaskFlow is a full-stack project and task management application. The team separ
 | 3 | Tasks, assigned shared UI, task-level AI, README and presentation contributions |
 
 ## Technology stack
-- Client: React, TypeScript, Vite; React Router and Axios are planned for integration.
+- Client: React, TypeScript, Vite, React Router and Axios.
 - Server: Node.js 22, Express, TypeScript (ES2022/NodeNext), Prisma 6 and PostgreSQL.
 - Security: bcrypt password hashing, JWT (HS256), Zod validation, server-side permission checks.
 - Development: Git/GitHub, VS Code and Postman.
@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 ## Current baseline
-The `feature/authentication` branch implements Register, Login, Current User and Stateless Logout. The authentication middleware verifies HS256, requires a string `sub` and expiry, checks ACTIVE user status in the database and sets `request.auth.userId`. The shared API contract remains in draft for team review.
+On `fix/authentication-administration`, password and Google sign-in share the same server-backed session model. Protected routes validate the JWT, session and active user. Registration verifies mailbox ownership; password changes, recovery and account locks revoke sessions. The Gmail sender uses its own OAuth client. System roles are USER and ADMIN. Project delegation and the populated application database rollout require coordination. See the [current scope review](PROGRESS.md#member-1-scope-review-on-2026-12-12) and [live and regression evidence](TEST_PLAN.md#google-sign-in-configuration-check).
 
 ## Frontend design source
 

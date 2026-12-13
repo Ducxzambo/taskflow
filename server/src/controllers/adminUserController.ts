@@ -6,15 +6,18 @@ const failures = {
   unauthenticated: { status: 401, message: "Authentication required" },
   forbidden: { status: 403, message: "Administrator access required" },
   missing: { status: 404, message: "User not found" },
-  self: { status: 403, message: "Cannot lock or demote your own administrator account" },
-  "last-admin": { status: 409, message: "At least one active administrator is required" },
+  "self-lock": { status: 403, message: "Cannot lock your own administrator account" },
+  "admin-lock": { status: 403, message: "Cannot lock another administrator account" },
+  "self-demotion": { status: 403, message: "Cannot demote your own administrator account" },
+  "admin-demotion": { status: 403, message: "Cannot demote another administrator account" },
+  "locked-user-promotion": { status: 409, message: "Unlock the account before granting administrator access" },
   conflict: { status: 409, message: "Another administrator changed this data. Refresh and try again" },
 } as const;
 
 function sendFailure(response: Response, outcome: keyof typeof failures) {
   const { status, message } = failures[outcome];
   if (status === 401) response.set("WWW-Authenticate", "Bearer");
-  response.status(status).json({ success: false, message });
+  response.status(status).json({ success: false, message, code: outcome });
 }
 
 export const getAdminUsers: RequestHandler = async (request, response) => {

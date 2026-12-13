@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { deleteProjectForAdmin, getProjectForAdmin, listProjectsForAdmin } from "../controllers/adminProjectController.js";
+import { getProjectForAdmin, listProjectsForAdmin } from "../controllers/adminProjectController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
 
@@ -13,4 +13,3 @@ adminProjectRouter.use((_request, response, next) => {
 adminProjectRouter.use(authenticate, requireAdmin);
 adminProjectRouter.get("/", listProjectsForAdmin);
 adminProjectRouter.get("/:id", getProjectForAdmin);
-adminProjectRouter.delete("/:id", deleteProjectForAdmin);
