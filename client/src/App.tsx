@@ -6,6 +6,9 @@ import { AdminProjectDetailPage } from './features/admin/AdminProjectDetailPage'
 import { AuthIcon } from './features/auth/AuthIcon'
 import { AuthPage, TaskFlowBrand } from './features/auth/AuthPage'
 import { AuthProvider } from './features/auth/AuthProvider'
+import { GoogleCallbackPage } from './features/auth/GoogleCallbackPage'
+import { ForgotPasswordPage, ResetPasswordPage } from './features/auth/PasswordRecoveryPage'
+import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { RequireAdmin } from './features/auth/RequireAdmin'
 import { useAuth } from './features/auth/authContext'
 import { TaskWorkspace } from './features/tasks/TaskWorkspace'
@@ -53,6 +56,10 @@ function AuthenticationRoutes() {
 
   return (
     <Routes>
+      <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<GuestRoutes />}>
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/register" element={<AuthPage key="register" mode="register" />} />

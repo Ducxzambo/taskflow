@@ -18,7 +18,7 @@ export type AdminUserList = {
 
 export type AdminUserChange = { user: AuthUser } & (
   | { kind: 'status'; value: AuthUser['status'] }
-  | { kind: 'role'; value: AuthUser['role'] }
+  | { kind: 'role'; value: 'ADMIN' }
 )
 
 const client = axios.create({ baseURL: '/api/admin/users', timeout: 8_000 })
@@ -40,19 +40,22 @@ export async function updateAdminUser(token: string, change: AdminUserChange) {
 }
 
 export function adminUserErrorMessage(error: unknown) {
-  if (!axios.isAxiosError<{ message?: string }>(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
+  if (!axios.isAxiosError<{ code?: string }>(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
   const response = error.response
   if (!response) return 'Không thể kết nối đến TaskFlow. Vui lòng thử lại.'
+  switch (response.data?.code) {
+    case 'self-lock': return 'Bạn không thể tự khóa tài khoản của mình.'
+    case 'admin-lock': return 'Bạn không thể khóa tài khoản quản trị viên khác.'
+    case 'self-demotion': return 'Bạn không thể tự hạ quyền tài khoản của mình.'
+    case 'admin-demotion': return 'Bạn không thể hạ quyền tài khoản quản trị viên khác.'
+    case 'locked-user-promotion': return 'Hãy mở khóa tài khoản trước khi cấp quyền quản trị.'
+  }
   switch (response.status) {
     case 400: return 'Thông tin chưa hợp lệ. Vui lòng kiểm tra và thử lại.'
     case 401: return 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.'
-    case 403: return response.data?.message === 'Cannot lock or demote your own administrator account'
-      ? 'Bạn không thể tự khóa hoặc tự hạ quyền tài khoản của mình.'
-      : 'Bạn không có quyền thực hiện thao tác quản trị này.'
+    case 403: return 'Bạn không có quyền thực hiện thao tác quản trị này.'
     case 404: return 'Không tìm thấy tài khoản này.'
-    case 409: return response.data?.message === 'At least one active administrator is required'
-      ? 'Cần giữ ít nhất một quản trị viên đang hoạt động.'
-      : 'Dữ liệu vừa thay đổi. Hãy tải lại danh sách rồi thử lại.'
+    case 409: return 'Dữ liệu vừa thay đổi. Hãy đóng hộp thoại và thử lại.'
     default: return 'TaskFlow chưa thể xử lý yêu cầu. Vui lòng thử lại.'
   }
 }

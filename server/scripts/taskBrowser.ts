@@ -4,8 +4,21 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from 'node:net';
+import type { issueAuthSession } from '../src/services/authSessionService.js';
 
-export async function verifyTaskBrowser(api: string, projectId: number, email: string, password: string) {
+export async function verifyTaskBrowser(api: string, projectId: number, email: string, password: string, admin: {
+  adminEmail: string;
+  protectedEmail: string;
+  targetEmail: string;
+  promoteTarget: () => Promise<void>;
+}, googleSession: NonNullable<Awaited<ReturnType<typeof issueAuthSession>>>, mail: {
+  token: (kind: 'verify-email' | 'reset-password', email: string) => string | undefined;
+  recoveryEmail: string;
+  expiredResetToken: string;
+}, passwordChange: {
+  token: string;
+  newPassword: string;
+}) {
   const profile = mkdtempSync(join(process.cwd(), "work/browser-"));
   const probe = createServer();
   await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
@@ -51,6 +64,120 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     const until = (expression: string, label: string) => wait(() => evaluate(expression), label);
     const click = (label: string) => evaluate(`[...document.querySelectorAll('button,a')].find(element => element.textContent === ${text(label)}).click()`);
     const set = (selector: string, value: string) => evaluate(`(() => { const input = document.querySelector(${text(selector)}); const proto = input.tagName === 'SELECT' ? HTMLSelectElement.prototype : input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(input, ${text(value)}); input.dispatchEvent(new Event('input', {bubbles:true})); input.dispatchEvent(new Event('change', {bubbles:true})); })()`);
+
+    async function mockGoogleResponse(path: string, trigger: () => Promise<unknown>, status: number, response: object, loading: string) {
+      let requestId: string | undefined;
+      const listener = ({ data }: MessageEvent) => {
+        const message = JSON.parse(String(data));
+        if (message.method === 'Fetch.requestPaused') requestId = message.params.requestId;
+      };
+      ws!.addEventListener('message', listener);
+      await command('Fetch.enable', { patterns: [{ urlPattern: origin + path }] });
+      try {
+        await trigger();
+        await wait(() => requestId, path);
+        await until(loading, 'Google loading feedback');
+        await command('Fetch.fulfillRequest', {
+          requestId, responseCode: status,
+          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          body: Buffer.from(JSON.stringify(response)).toString('base64'),
+        });
+      } finally {
+        ws!.removeEventListener('message', listener);
+        await command('Fetch.disable');
+      }
+    }
+
+    await command('Page.navigate', { url: origin + '/register' });
+    await until("document.querySelector('.tf-google-button img')?.naturalWidth > 0", 'Google button and local brand image on register');
+    await mockGoogleResponse('/api/auth/google/start', () => click('Đăng nhập bằng Google'), 503,
+      { success: false, code: 'google-unavailable' }, "document.querySelector('.tf-google-button')?.disabled === true");
+    await until("document.querySelector('[role=alert]')?.textContent.includes('Đăng nhập bằng Google hiện chưa khả dụng')", 'localized Google error');
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'email' && document.querySelector('#email-error')?.textContent.includes('Nhập địa chỉ email')", 'registration custom validation');
+    assert.equal(await evaluate("!!document.querySelector('input[required]') || !!document.querySelector('#password')"), false);
+    const registrationEmail = 'browser-verification@example.test';
+    await set('#email', registrationEmail);
+    await click('Gửi liên kết xác minh');
+    await until("location.pathname === '/verify-email' && document.querySelector('h1')?.textContent === 'Kiểm tra email của bạn'", 'verification inbox instructions');
+    await click('Gửi lại liên kết');
+    await until("document.querySelector('form')?.getAttribute('aria-busy') === 'false' && !!document.querySelector('[role=status]')", 'generic resend feedback');
+    const verifiedLinkToken = mail.token('verify-email', registrationEmail);
+    assert(verifiedLinkToken, 'The browser verification fixture must capture the mail token');
+    const verificationUrl = `${origin}/verify-email#token=${verifiedLinkToken}`;
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
+    await command('Page.navigate', { url: verificationUrl });
+    await until("!!document.querySelector('#fullName') && location.hash === ''", 'browser scrubs the verification fragment');
+    assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth && !document.querySelector('input[required]')"), true);
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'fullName' && document.querySelector('#password-message')?.getAttribute('role') === 'alert'", 'setup field errors');
+    await set('#fullName', 'Browser Verification');
+    await set('#password', 'browser-verification-password');
+    await set('#confirmation', 'browser-verification-password');
+    await click('Xác minh và tạo tài khoản');
+    await until("document.querySelector('h1')?.textContent === 'Xác minh thành công'", 'confirmed browser verification');
+    await command('Page.navigate', { url: verificationUrl });
+    await until("!!document.querySelector('#fullName') && location.hash === ''", 'browser verification replay form');
+    await set('#fullName', 'Browser Verification');
+    await set('#password', 'browser-verification-password');
+    await set('#confirmation', 'browser-verification-password');
+    await click('Xác minh và tạo tài khoản');
+    await until("[...document.querySelectorAll('[role=status]')].some(element => element.textContent.includes('đã được sử dụng'))", 'browser replay feedback');
+    await command('Emulation.clearDeviceMetricsOverride');
+    console.log('Chrome passed email registration, resend, fragment removal, mobile validation, verification and replay feedback.');
+    await command('Page.navigate', { url: origin + '/auth/google/callback?error=access_denied' });
+    await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('Bạn đã hủy đăng nhập bằng Google')", 'localized cancellation');
+    assert.equal(await evaluate("!!document.querySelector('.tf-google-button')"), true);
+    await mockGoogleResponse('/api/auth/google/complete', () => command('Page.navigate', { url: origin + '/auth/google/callback?code=qa-code&state=qa-state' }), 200,
+      { success: true, data: googleSession }, "document.querySelector('#google-title')?.textContent.includes('Đang xác thực với Google') && !location.search");
+    await until("location.pathname === '/account' && document.body.textContent.includes('Tài khoản này chưa có mật khẩu TaskFlow')", 'Google session and Google-only account UI');
+    await until("document.body.textContent.includes('Đã xác minh')", 'read-only verification status for Google profile');
+    await evaluate("document.querySelector('.tf-signout').click()");
+    await until("location.pathname === '/login'", 'Google session logout');
+    console.log('Chrome passed Google buttons, loading, localized error and cancellation, callback session handoff and Google-only account UI.');
+
+    await click('Quên mật khẩu?');
+    await until("location.pathname === '/forgot-password' && document.querySelector('h1')?.textContent === 'Quên mật khẩu'", 'forgot password from login');
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'email' && !!document.querySelector('#email-error')", 'recovery email validation');
+    assert.equal(await evaluate("!!document.querySelector('input[required]')"), false);
+    await set('#email', mail.recoveryEmail);
+    await click('Gửi liên kết đặt lại mật khẩu');
+    await until("document.querySelector('[role=status]')?.textContent.includes('Nếu địa chỉ đủ điều kiện')", 'generic recovery request feedback');
+    await click('Gửi lại liên kết');
+    await until("document.querySelector('form')?.getAttribute('aria-busy') === 'false' && !!document.querySelector('[role=status]')", 'recovery resend feedback');
+    const resetToken = mail.token('reset-password', mail.recoveryEmail);
+    assert(resetToken, 'Browser recovery must use the link captured by the test transport');
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
+    async function openResetLink(token: string) {
+      await command('Page.navigate', { url: `${origin}/reset-password#token=${token}` });
+      await until("location.pathname === '/reset-password' && !location.hash && !!document.querySelector('#new-password')", 'reset link fragment removal');
+    }
+    async function fillResetPasswords(confirmation = 'browser-reset-password') {
+      await set('#new-password', 'browser-reset-password');
+      await set('#confirm-password', confirmation);
+      await click('Lưu mật khẩu mới');
+    }
+    await openResetLink(resetToken);
+    assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth && !document.querySelector('input[required]')"), true);
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'new-password' && document.querySelector('#new-password-message')?.getAttribute('role') === 'alert'", 'reset password field validation');
+    await fillResetPasswords('incorrect-confirmation');
+    await until("document.activeElement.id === 'confirm-password' && document.querySelector('#confirm-password-message')?.textContent.includes('chưa khớp')", 'reset confirmation mismatch');
+    await fillResetPasswords();
+    await until("document.querySelector('h1')?.textContent === 'Đặt lại mật khẩu thành công'", 'successful password reset');
+    assert.equal(await evaluate("sessionStorage.getItem('taskflow.auth.token')"), null);
+    await openResetLink(resetToken);
+    await fillResetPasswords();
+    await until("document.querySelector('[role=status]')?.textContent.includes('đã được sử dụng')", 'reset replay feedback');
+    await openResetLink(mail.expiredResetToken);
+    await fillResetPasswords();
+    await until("document.querySelector('[role=alert]')?.textContent.includes('đã hết hạn')", 'expired reset feedback');
+    await click('Yêu cầu liên kết mới');
+    await until("location.pathname === '/forgot-password' && !!document.querySelector('#email')", 'return from expired reset to resend');
+    await command('Emulation.clearDeviceMetricsOverride');
+    console.log('Chrome passed forgot password, resend, mobile validation, fragment removal, reset without sign-in, replay and expiry.');
+
     await command("Page.navigate", { url: `${origin}/projects/${projectId}/tasks` });
     await until("!!document.querySelector('input[type=email]')", "sign in");
     await set('input[type=email]', email);
@@ -181,8 +308,59 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click('Menu');
     assert.equal(await evaluate("document.querySelector('.tf-navigation-toggle').getAttribute('aria-expanded')"), 'true');
     await evaluate("document.querySelector('.tf-sidebar a[href=\"/account\"]').click()");
-    await until("!!document.querySelector('.tf-account-main')", 'account in shared mobile layout');
-    await click('Menu');
+    await until("document.querySelector('#profile-heading') && document.querySelector('[aria-labelledby=profile-heading]')?.textContent.includes('Chức danh')", 'profile in shared mobile layout');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Chỉnh sửa hồ sơ');
+    assert.equal(await evaluate("!document.querySelector('#profile-editor [required]') && [...document.querySelectorAll('#profile-editor input, #profile-editor textarea')].every(field => field.labels.length && field.getAttribute('aria-describedby'))"), true);
+    await set('#profile-phone', 'invalid');
+    await set('#profile-title', 'a'.repeat(81));
+    await set('#profile-bio', 'a'.repeat(301));
+    await click('Lưu thay đổi');
+    await until("document.activeElement.id === 'profile-phone' && document.querySelectorAll('#profile-editor .tf-field-error').length === 3", 'profile validation and focus');
+    await set('#profile-phone', '+84 912 345 678');
+    await set('#profile-title', 'Điều phối dự án');
+    await set('#profile-bio', 'Giới thiệu kiểm thử');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Lưu thay đổi');
+    await until("!document.querySelector('#profile-editor') && document.querySelector('.tf-profile-notice')?.textContent.includes('Đã cập nhật hồ sơ')", 'profile saved');
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await command('Page.reload');
+    await until("document.querySelector('[aria-labelledby=profile-heading]')?.textContent.includes('+84912345678') && document.querySelector('.tf-profile-bio')?.textContent === 'Giới thiệu kiểm thử'", 'profile values persisted after reload');
+    assert.equal(await evaluate("document.querySelector('[aria-labelledby=access-heading]')?.textContent.includes('Email đăng nhập') && document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Chỉnh sửa hồ sơ');
+    await set('#profile-phone', '');
+    await set('#profile-bio', '');
+    await click('Lưu thay đổi');
+    await until("document.querySelector('.tf-profile-bio')?.textContent === 'Chưa điền' && document.querySelector('.tf-profile-notice')?.textContent.includes('Đã cập nhật hồ sơ')", 'optional fields cleared');
+    console.log('Chrome passed private profile editing, validation, persistence and optional field clearing at 375px and 1440px.');
+    await until("document.querySelectorAll('.tf-account-sessions li').length === 2", 'current session and another active session');
+    const sessionModal = "document.querySelector('dialog:modal[aria-labelledby=confirm-session-revocation]')";
+    await evaluate("[...document.querySelectorAll('.tf-account-sessions button')].find(b => b.textContent === 'Thu hồi phiên').scrollIntoView({block:'end'})");
+    await click('Thu hồi phiên');
+    assert.equal(await evaluate(`(() => {
+      const dialog = ${sessionModal};
+      const button = dialog?.querySelector('button');
+      if (!button || document.activeElement !== button) return false;
+      const bounds = button.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight && button.textContent === 'Hủy';
+    })()`), true, 'Selecting a session must reveal and focus its confirmation inside the viewport');
+    await click('Hủy');
+    await until(`!${sessionModal} && document.querySelectorAll('.tf-account-sessions li').length === 2`, 'cancel preserves both sessions');
+    await click('Thu hồi phiên');
+    await command('Fetch.enable', { patterns: [{ urlPattern: origin + '/api/auth/sessions/*' }] });
+    try {
+      await click('Xác nhận');
+      await until(`${sessionModal}?.querySelector('button:disabled') && ${sessionModal}.textContent.includes('Đang xử lý')`, 'in-flight revocation feedback');
+      await until(`${sessionModal}?.querySelector('[role=alert]') && !${sessionModal}.querySelector('button:disabled')`, 'stalled DELETE times out and releases confirmation controls');
+      await click('Hủy');
+    } finally {
+      await command('Fetch.disable');
+    }
+    await click('Thu hồi phiên');
+    await click('Xác nhận');
+    await until("document.querySelectorAll('.tf-account-sessions li').length === 1 && document.querySelector('[aria-labelledby=sessions-heading] [role=status]')?.textContent.includes('Đã thu hồi phiên')", 'other session revoked without disconnecting the current browser');
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+    await evaluate("document.querySelector('button[aria-controls=workspace-navigation]').click()");
     await evaluate("document.querySelector('.tf-sidebar a[href=\"/tasks/me\"]').click()");
     await until("document.querySelector('h1')?.textContent === 'My Tasks'", 'mobile menu task navigation');
     await until("[...document.querySelectorAll('.my-tasks a')].some(link => link.textContent === 'Browser task edited')", 'mobile assigned task loaded');
@@ -206,5 +384,74 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click("Confirm delete");
     await until(`location.pathname === '/projects/${projectId}/tasks' && document.body.textContent.includes('No tasks in this project.')`, "deletion");
     console.log("Chrome passed shared login, project creation, member invitation, project-to-task navigation, create/edit/assign/status, attachment upload/download/delete, comments/activity/notifications, dashboard counts and task links, My Tasks, week/month calendars and agendas, title filter, mobile Kanban, and deletion.");
+
+    await command('Page.navigate', { url: origin + '/account' });
+    await until("document.querySelector('.tf-account-sessions li')?.textContent.includes('Phiên hiện tại')", 'session list on mobile');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Đăng xuất khỏi tất cả thiết bị');
+    await click('Xác nhận');
+    await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('Đã đăng xuất khỏi tất cả thiết bị')", 'signed out of all sessions');
+    console.log('Chrome passed the active session list, individual revocation and sign-out from all devices.');
+    await command('Page.navigate', { url: origin + '/login?qa=admin' });
+    await until("location.search === '?qa=admin' && !!document.querySelector('#email')", 'fresh Admin login');
+    await set('#email', admin.adminEmail);
+    await set('#password', password);
+    await evaluate("document.querySelector('#email').form.requestSubmit()");
+    await until("location.pathname === '/account' && !!document.querySelector('.tf-sidebar-admin')", 'Admin signed in');
+    await click('Điều hướng');
+    await evaluate("document.querySelector('.tf-sidebar a[href=\"/admin/users\"]').click()");
+
+    const row = (email: string) => `[...document.querySelectorAll('.tf-admin-table tbody tr')].find(row => row.querySelector('.tf-admin-email')?.textContent === ${text(email)})`;
+    const rowButton = (email: string, label: string) => `Array.from((${row(email)})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === ${text(label)})`;
+    const clickRow = (email: string, label: string) => evaluate(`(${rowButton(email, label)}).click()`);
+    await until("!!document.querySelector('.tf-admin-search input')", 'Admin user search loaded');
+    async function findAdminUser(email: string) {
+      await set('.tf-admin-search input', email);
+      await until(`!!(${row(email)})`, 'matching Admin user loaded');
+    }
+    for (const email of [admin.adminEmail, admin.protectedEmail]) {
+      await findAdminUser(email);
+      assert.equal(await evaluate(`(${rowButton(email, 'Khóa')})?.disabled && (${rowButton(email, 'Cấp quyền quản trị')})?.disabled`), true);
+    }
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+
+    await findAdminUser(admin.targetEmail);
+    await clickRow(admin.targetEmail, 'Khóa');
+    await click('Xác nhận');
+    await until(`!!(${rowButton(admin.targetEmail, 'Mở khóa')})`, 'USER locked through Admin UI');
+    assert.equal(await evaluate(`(${rowButton(admin.targetEmail, 'Cấp quyền quản trị')})?.disabled`), true);
+    await clickRow(admin.targetEmail, 'Mở khóa');
+    await click('Xác nhận');
+    await until(`!!(${rowButton(admin.targetEmail, 'Khóa')})`, 'USER unlocked through Admin UI');
+
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await clickRow(admin.targetEmail, 'Khóa');
+    await admin.promoteTarget();
+    await click('Xác nhận');
+    await until("document.querySelector('dialog [role=alert]')?.textContent.includes('Bạn không thể khóa tài khoản quản trị viên khác.')", 'stale lock dialog reports Admin protection in Vietnamese');
+    await click('Hủy');
+    await until(`(${rowButton(admin.targetEmail, 'Khóa')})?.disabled`, 'promoted Admin protected after list refresh');
+    console.log('Chrome passed account protection, USER lock and unlock, and the localized server rejection after a concurrent promotion.');
+    await evaluate("document.querySelector('.tf-signout').click()");
+    await until("location.pathname === '/login'", 'Admin signed out from the current session');
+
+    await evaluate(`sessionStorage.setItem('taskflow.auth.token', ${text(passwordChange.token)})`);
+    await command('Page.navigate', { url: origin + '/account' });
+    await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Đổi mật khẩu' && !button.disabled)", 'password change available for password account');
+    await click('Đổi mật khẩu');
+    await until("!!document.querySelector('#password-editor')", 'password change form');
+    assert.equal(await evaluate("!!document.querySelector('#password-editor input[required]')"), false);
+    await evaluate("document.querySelector('#password-editor').requestSubmit()");
+    await until("document.activeElement.id === 'currentPassword' && document.querySelector('#currentPassword-message')?.getAttribute('role') === 'alert'", 'password change client-side validation');
+    await set('#currentPassword', 'incorrect-fixture-password');
+    await set('#newPassword', passwordChange.newPassword);
+    await set('#confirmNewPassword', passwordChange.newPassword);
+    await evaluate("document.querySelector('#password-editor').requestSubmit()");
+    await until("document.activeElement.id === 'currentPassword' && document.querySelector('#currentPassword-message')?.textContent.includes('không đúng')", 'current password rejection shown at the correct field');
+    await set('#currentPassword', password);
+    await evaluate("document.querySelector('#password-editor').requestSubmit()");
+    await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('Đổi mật khẩu thành công')", 'password change forces sign-in again');
+    assert.equal(await evaluate("sessionStorage.getItem('taskflow.auth.token')"), null);
+    console.log('Chrome passed authenticated password change, field validation, current-password rejection and session clearing.');
   } finally { ws?.close(); chrome.kill(); vite.kill(); }
 }

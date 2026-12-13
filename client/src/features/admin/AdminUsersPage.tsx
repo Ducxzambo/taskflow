@@ -82,6 +82,7 @@ export function AdminUsersPage() {
       refresh()
     } catch (error) {
       setChangeError(adminUserErrorMessage(error))
+      refresh()
     } finally {
       setSaving(false)
     }
@@ -147,9 +148,19 @@ export function AdminUsersPage() {
             <div className="tf-admin-table-scroll">
               <table className="tf-admin-table">
                 <thead><tr><th scope="col">Người dùng</th><th scope="col">Email</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
-                <tbody>{result.users.map((user) => (
-                  <tr key={user.id}>
-                    <th scope="row"><div className="tf-admin-user"><UserAvatar fullName={user.fullName} /><span>{user.fullName}{user.id === ownId && <small>Bạn</small>}</span></div></th>
+                <tbody>{result.users.map((user) => {
+                  const isSelf = user.id === ownId
+                  const isAdmin = user.role === 'ADMIN'
+                  const isLocked = user.status === 'LOCKED'
+                  const roleDisabled = isSelf || isAdmin || isLocked
+                  const statusDisabled = isSelf || (isAdmin && !isLocked)
+                  const restrictionId = `admin-user-${user.id}-restriction`
+                  const restriction = isSelf ? 'Bạn không thể tự khóa hoặc tự hạ quyền.'
+                    : isAdmin ? (isLocked ? 'Không thể hạ quyền quản trị viên.' : 'Không thể khóa hoặc hạ quyền quản trị viên.')
+                    : isLocked ? 'Mở khóa tài khoản trước khi cấp quyền quản trị.' : null
+
+                  return <tr key={user.id}>
+                    <th scope="row"><div className="tf-admin-user"><UserAvatar fullName={user.fullName} /><span>{user.fullName}{isSelf && <small>Bạn</small>}</span></div></th>
                     <td className="tf-admin-email">{user.email}</td>
                     <td data-label="Vai trò"><span className={`tf-badge${user.role === 'USER' ? ' tf-admin-neutral' : ''}`}>
                       {user.role === 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}
@@ -157,16 +168,21 @@ export function AdminUsersPage() {
                     <td data-label="Trạng thái"><span className={`tf-badge ${user.status === 'ACTIVE' ? 'tf-badge-active' : 'tf-admin-locked'}`}>
                       {user.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
                     </span></td>
-                    <td><div className="tf-admin-actions">
-                      <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={user.id === ownId}
-                        onClick={() => askToChange({ user, kind: 'role', value: user.role === 'ADMIN' ? 'USER' : 'ADMIN' })}>Đổi vai trò</button>
-                      <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={user.id === ownId}
-                        onClick={() => askToChange({ user, kind: 'status', value: user.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' })}>
-                        {user.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
-                      </button>
-                    </div></td>
+                    <td>
+                      <div className="tf-admin-actions">
+                        <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={roleDisabled}
+                          aria-describedby={roleDisabled ? restrictionId : undefined}
+                          onClick={() => askToChange({ user, kind: 'role', value: 'ADMIN' })}>Cấp quyền quản trị</button>
+                        <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={statusDisabled}
+                          aria-describedby={statusDisabled ? restrictionId : undefined}
+                          onClick={() => askToChange({ user, kind: 'status', value: isLocked ? 'ACTIVE' : 'LOCKED' })}>
+                          {isLocked ? 'Mở khóa' : 'Khóa'}
+                        </button>
+                      </div>
+                      {restriction && <p className="tf-admin-action-note" id={restrictionId}>{restriction}</p>}
+                    </td>
                   </tr>
-                ))}</tbody>
+                })}</tbody>
               </table>
             </div>
           )}

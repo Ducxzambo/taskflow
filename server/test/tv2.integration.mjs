@@ -8,12 +8,20 @@ assert.match(databaseUrl.pathname, /^\/taskflow_tv2_test_[a-z0-9_]+$/);
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname), 'Use a disposable local PostgreSQL database.');
 process.env.DATABASE_URL = databaseUrl.href;
 process.env.JWT_SECRET = randomBytes(32).toString('hex');
+process.env.EMAIL_TRANSPORT = 'disabled';
 
 const { prisma } = await import('../dist/config/database.js');
 const { app } = await import('../dist/app.js');
+const { emailService } = await import('../dist/config/email.js');
 
 test('TV1 login authenticates TV2 routes and enforces project boundaries', async () => {
   let server;
+  const originalSend = emailService.send;
+  const verificationLinks = new Map();
+  emailService.send = async ({ to, template }) => {
+    if (template.kind === 'verify-email') verificationLinks.set(to, template.token);
+    return 'accepted';
+  };
   try {
     const [users, projects, tasks] = await Promise.all([
       prisma.user.count(), prisma.project.count(), prisma.task.count(),
@@ -41,7 +49,10 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
 
     async function signIn(fullName, email) {
       const password = randomBytes(18).toString('base64url');
-      await call('/auth/register', 201, { method: 'POST', body: { fullName, email, password } });
+      await call('/auth/register', 202, { method: 'POST', body: { email } });
+      const token = verificationLinks.get(email);
+      assert.ok(token, 'The disposable verification mailbox must contain a link');
+      await call('/auth/email-verification/confirm', 204, { method: 'POST', body: { token, fullName, password } });
       const session = await call('/auth/login', 200, { method: 'POST', body: { email, password } });
       assert.equal(session.user.email, email);
       assert.ok(!Object.hasOwn(session.user, 'passwordHash'));
@@ -121,7 +132,14 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     await call('/admin/projects/' + atlas.id, 403, outsider);
     await prisma.user.update({ where: { id: outsider.user.id }, data: { role: 'ADMIN' } });
     await call(path, 404, outsider);
-    await call('/admin/projects/' + atlas.id, 200, outsider);
+    await call(path, 404, { ...outsider, method: 'DELETE' });
+    const adminProjects = await call('/admin/projects?q=atlas&page=1', 200, outsider);
+    assert.deepEqual(adminProjects.projects.map(({ id }) => id), [privateProject.id, atlas.id]);
+    assert.equal(adminProjects.stats.totalProjects, 3);
+    assert.equal((await call('/admin/projects/' + atlas.id, 200, outsider)).owner.id, owner.user.id);
+    await call('/admin/projects?page=0', 400, outsider);
+    await call('/admin/projects/invalid', 400, outsider);
+    await call('/admin/projects/' + privateProject.id, 404, { ...outsider, method: 'DELETE' });
     await call(path, 204, { ...owner, method: 'DELETE' });
     assert.equal(await prisma.task.count({ where: { projectId: atlas.id } }), 0);
     assert.equal(await prisma.projectMember.count({ where: { projectId: atlas.id } }), 0);
@@ -131,22 +149,32 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     await prisma.notification.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, recipientId: owner.user.id } });
     const fileBytes = Buffer.from('%PDF-1.7\n%%EOF');
     await prisma.taskAttachment.create({ data: { taskId: archiveTask.id, uploaderId: owner.user.id, filename: 'cascade.pdf', contentType: 'application/pdf', size: fileBytes.length, data: fileBytes } });
-    // Unknown dependencies must still block deletion with the expanded whitelist.
-    await prisma.$executeRawUnsafe('CREATE TABLE attachment_guard_probe ("attachmentId" INTEGER REFERENCES task_attachments(id) ON DELETE CASCADE)');
-    try {
-      await call('/admin/projects/' + archive.id, 409, { ...outsider, method: 'DELETE' });
-      assert.equal(await prisma.taskAttachment.count(), 1);
-      assert(await prisma.project.findUnique({ where: { id: archive.id } }));
-    } finally { await prisma.$executeRawUnsafe('DROP TABLE attachment_guard_probe'); }
-    await call('/admin/projects/' + archive.id, 204, { ...outsider, method: 'DELETE' });
+    const archiveAdminPath = '/admin/projects/' + archive.id;
+    await call(archiveAdminPath, 404, { ...outsider, method: 'DELETE' });
+    assert.equal((await call(archiveAdminPath, 200, outsider)).taskCount, 1);
+    assert.equal(await prisma.taskAttachment.count({ where: { taskId: archiveTask.id } }), 1);
+    await call('/projects/' + archive.id, 204, { ...owner, method: 'DELETE' });
+    await call(archiveAdminPath, 404, outsider);
     assert.equal(await prisma.taskComment.count(), 0);
     assert.equal(await prisma.taskActivity.count(), 0);
     assert.equal(await prisma.notification.count(), 0);
     assert.equal(await prisma.taskAttachment.count(), 0);
+    assert.equal((await call('/projects/' + privateProject.id, 200, outsider)).isOwner, true);
+    await call('/projects/' + privateProject.id, 204, { ...outsider, method: 'DELETE' });
+
+    const adminUsers = await call('/admin/users?q=' + encodeURIComponent(member.user.email), 200, outsider);
+    assert.deepEqual(adminUsers.users.map(({ id }) => id), [member.user.id]);
+    const memberAdminPath = '/admin/users/' + member.user.id;
     await call('/auth/logout', 204, { ...owner, method: 'POST' });
-    await prisma.user.update({ where: { id: member.user.id }, data: { status: 'LOCKED' } });
+    await call('/auth/me', 401, owner);
+    assert.equal((await call(memberAdminPath + '/status', 200, { ...outsider, method: 'PATCH', body: { status: 'LOCKED' } })).status, 'LOCKED');
     await call('/projects', 401, member);
+    assert.equal((await call(memberAdminPath + '/status', 200, { ...outsider, method: 'PATCH', body: { status: 'ACTIVE' } })).status, 'ACTIVE');
+    await call('/auth/me', 401, member);
+    assert.equal((await call(memberAdminPath + '/role', 200, { ...outsider, method: 'PATCH', body: { role: 'ADMIN' } })).role, 'ADMIN');
+    await call(memberAdminPath + '/role', 403, { ...outsider, method: 'PATCH', body: { role: 'USER' } });
   } finally {
+    emailService.send = originalSend;
     if (server) await new Promise((resolve) => server.close(resolve));
     await prisma.$disconnect();
   }

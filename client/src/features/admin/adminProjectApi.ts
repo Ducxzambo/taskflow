@@ -51,23 +51,6 @@ export async function getAdminProject(token: string, id: string, signal: AbortSi
   return response.data.data
 }
 
-export async function deleteAdminProject(token: string, id: number, signal: AbortSignal) {
-  await client.delete(`/${id}`, { headers: { Authorization: `Bearer ${token}` }, signal })
-}
-
-export function adminProjectDeleteError(error: unknown) {
-  if (axios.isAxiosError(error) && error.response?.status === 409) {
-    return error.response.data?.message === 'Project deletion is blocked by database dependencies'
-      ? 'Không thể xóa vì cấu hình liên kết dữ liệu chưa phù hợp. Vui lòng báo cho nhóm quản trị.'
-      : 'Không thể xóa do xung đột dữ liệu. Vui lòng tải lại dự án rồi thử lại.'
-  }
-
-  if (axios.isAxiosError(error) && (!error.response || error.response.status >= 500)) {
-    return 'Chưa xác nhận được kết quả xóa. Vui lòng tải lại danh sách để kiểm tra.'
-  }
-  return adminProjectError(error)
-}
-
 export function adminProjectError(error: unknown) {
   if (!axios.isAxiosError(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
   if (!error.response) return 'Không thể kết nối đến TaskFlow. Vui lòng thử lại.'

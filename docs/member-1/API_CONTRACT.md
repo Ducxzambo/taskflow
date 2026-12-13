@@ -8,8 +8,8 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 
 ## Observed shared interfaces
 - Base API prefix: `/api`.
-- `GET /api/health`: existing code returns 200 with `{ success: true, message: "TaskFlow API is running", database: "connected" }` if DB query succeeds, otherwise 503. Runtime tests pending.
-- Protected requests: `Authorization: Bearer <token>`. Existing `authenticate` verifies HS256 and claims (`sub` is a positive integer encoded as a string, `exp` required), checks ACTIVE user status, and attaches `request.auth.userId`. Missing/invalid token or inactive user returns 401 with `WWW-Authenticate: Bearer`.
+- `GET /api/health`: existing code returns 200 with `{ success: true, message: "TaskFlow API is running", database: "connected" }` if DB query succeeds, otherwise 503. The live staging health check returned 200 with database connected.
+- Protected requests use `Authorization: Bearer <token>`. `authenticate` verifies HS256, `sub`, `exp` and UUID `sid`. It checks the matching owned, unexpired, unrevoked session and active user, then attaches `request.auth.userId` and `sessionId`. Missing, invalid or legacy tokens and inactive sessions receive `401` with `WWW-Authenticate: Bearer`.
 - Observed error response shape: `{ success: false, message: string }`. Existing fallback is 404 and central unexpected-error handler is 500.
 - Admin routes compose `authenticate` and `requireAdmin`. `requireAdmin` reads the current role and status for `request.auth.userId` on each request. Missing authentication or an inactive account returns 401 with `WWW-Authenticate: Bearer`. An authenticated active non-admin receives 403. The browser guard refreshes `/auth/me` to align navigation with the server role.
 
@@ -17,24 +17,33 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 
 | Method/path | Access | Input | Observed result |
 | --- | --- | --- | --- |
-| `POST /api/auth/register` | Public | `fullName`, `email`, `password` | 201 safe user, 409 duplicate email, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/register` | Public | `email` | 202 generic acceptance, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/email-verification/resend` | Public | `email` | 202 generic acceptance, 400 invalid input, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/email-verification/confirm` | Public, bearer of the mailed link | `token`, `fullName`, `password` | 204 verified, 400 invalid, 409 already used, 410 expired, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/forgot-password` | Public | `email` | 202 generic acceptance, 400 invalid input, 413 oversized request, 415 unsupported charset or encoding, 429 peer rate limit |
+| `POST /api/auth/reset-password` | Public, bearer of the mailed link | `token`, `newPassword` | 204 reset, 400 invalid, 409 used, 410 expired, 413 oversized request, 415 unsupported charset or encoding, 429 peer rate limit |
 | `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/google/start` | Public, same frontend origin | Empty body | 200 Google authorization URL and flow cookie, 403 invalid origin, 429 rate limited, 503 unavailable |
+| `POST /api/auth/google/complete` | Public, same frontend origin | `code`, `state` and flow cookie | 200 TaskFlow token and safe user, 400 invalid input, 401 invalid authorization or inactive account, 403 invalid origin, 409 email conflict, 429 rate limited, 503 unavailable |
 | `GET /api/auth/me` | Authenticated | `Authorization: Bearer <token>` | 200 current active user, 401 invalid session or inactive account |
-| `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 empty response, 401 invalid session or inactive account |
-| `PATCH /api/users/me` | Authenticated | `fullName` | 200 updated safe user, 400 invalid input, 401 invalid session or inactive account |
+| `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 after revoking the current session, 401 invalid session or inactive account |
+| `GET /api/auth/sessions` | Authenticated | Bearer token | 200 caller-owned active session metadata, 401 invalid session |
+| `DELETE /api/auth/sessions/:id` | Authenticated | Session UUID | 204 revoked caller-owned session, 400 malformed ID, 401 invalid session, 404 unknown or foreign session |
+| `DELETE /api/auth/sessions` | Authenticated | Bearer token | 204 after revoking all caller-owned sessions, 401 invalid session |
+| `GET /api/users/me` | Active account owner | Bearer token | 200 private self-service profile, 401 invalid session or inactive account |
+| `PATCH /api/users/me` | Active account owner | Nonempty subset of `fullName`, `phoneNumber`, `jobTitle`, `bio` | 200 updated private profile, 400 invalid input, 401 invalid session or inactive account |
 | `PATCH /api/users/me/password` | Authenticated | `currentPassword`, `newPassword` | 204 empty response, 400 invalid input or password, 401 invalid session or inactive account, 409 concurrent update, 429 rate limited |
 | `GET /api/admin/users` | ADMIN | Optional `q`, `role`, `status`, `page` | 200 paginated safe user list and database statistics |
-| `PATCH /api/admin/users/:id/status` | ADMIN | `status: ACTIVE` or `LOCKED` | 200 updated safe user, 403 self-lock, 404 unknown user, 409 last-admin protection or concurrent update |
-| `PATCH /api/admin/users/:id/role` | ADMIN | `role: USER` or `ADMIN` | 200 updated safe user, 403 self-demotion, 404 unknown user, 409 last-admin protection or concurrent update |
+| `PATCH /api/admin/users/:id/status` | ADMIN | `status: ACTIVE` or `LOCKED` | 200 updated safe user, 403 attempted Admin lock, 404 unknown user, 409 concurrent update |
+| `PATCH /api/admin/users/:id/role` | ADMIN | `role: USER` or `ADMIN` | 200 updated safe user, 403 attempted Admin demotion, 404 unknown user, 409 locked-user promotion or concurrent update |
 | `GET /api/admin/projects` | ADMIN | Optional `q` and `page` | 200 paginated projects and global statistics, 400 invalid query, 401 invalid session or inactive account, 403 active non-admin |
 | `GET /api/admin/projects/:id` | ADMIN | Positive integer project ID | 200 project detail, 400 invalid ID, 401 invalid session or inactive account, 403 active non-admin, 404 unknown project |
-| `DELETE /api/admin/projects/:id` | ADMIN | Positive integer project ID, no body | 204 empty response, 400 invalid ID, 401 invalid session or inactive account, 403 active non-admin, 404 unknown project, 409 dependency or transaction conflict |
 
 ### `POST /api/auth/login`
 
 - Send `Content-Type: application/json` with `email` and `password`. The email is trimmed, lowercased and checked for a valid format. The password must be a non-empty string of at most 72 UTF-8 bytes. Extra fields are rejected. The JSON body limit is 16 KB (16,384 bytes).
 - A `200` response contains `success: true`, `message: "Login successful"` and `data: { token, user }`. The `user` fields are `id`, `fullName`, `email`, `role` and `status`.
-- The current implementation issues an HS256 JWT with the user ID encoded as a string in `sub` and an `exp` one hour after issue. Use `Authorization: Bearer <token>` for authenticated requests. The team still needs to agree on the final token lifetime and session policy.
+- A successful login creates an `AuthSession` and issues an HS256 JWT with the local user ID in `sub`, session UUID in `sid` and one-hour `exp` shared with the session row. Use `Authorization: Bearer <token>` for authenticated requests.
 
 | Status | Condition | `message` when `success` is `false` |
 | --- | --- | --- |
@@ -47,6 +56,26 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 
 See [local test evidence](TEST_PLAN.md#local-auth-verification).
 
+### `TV1-AUTH-GOOGLE` browser flow
+
+- `POST /api/auth/google/start` returns `{ success: true, data: { authorizationUrl } }` and sets a signed, host-only, `HttpOnly`, `SameSite=Lax` cookie for ten minutes. HTTPS deployments use a `Secure` `__Host-` cookie. The server creates independent `state`, nonce and PKCE verifier values. The authorization request uses S256 PKCE and the `openid email profile` scopes.
+- Google returns the code and `state` to `${CLIENT_URL origin}/auth/google/callback`. The frontend removes them from the address bar and posts `{ code, state }` to `POST /api/auth/google/complete`. Use the same frontend origin for the page and `/api`. Both endpoints require the configured frontend `Origin`.
+- The server checks the flow cookie and state before exchanging the code with Google. It verifies the ID token locally against Google's published keys, validates signature, issuer, audience, expiry and nonce, and requires verified email. The flow cookie is cleared once a valid state is received. Google enforces one-time authorization code use.
+- A matching Google `sub` identifies the existing TaskFlow account. For a new `sub`, a matching TaskFlow email returns `409` with `code: "google-email-conflict"`. Email alone does not link or replace an account. Otherwise the server creates a `USER` with a null `passwordHash` and sets `emailVerifiedAt` from the successful Google verification at account creation. The backend checks the active account when creating the TaskFlow session and returns the same token and safe user response as password login. No provider token is persisted in the session or returned to the browser.
+- A Google-only account receives the same generic `401` as a failed password login. Its private profile includes `canChangePassword: false`. The password-change endpoint returns `409` with `code: "password-unavailable"`. The Account view explains that the account has no TaskFlow password. The rest of the account, profile and session endpoints use the existing TaskFlow JWT.
+- The two Google endpoints have independent per-peer-IP limits of 15 requests per five minutes and use the existing Auth `Cache-Control: no-store` policy. Invalid flow or token responses and verified identities denied a session for inactive account status share `401 google-invalid`. The staging HTTP log records this status without the internal outcome. Missing configuration or a transient Google endpoint failure uses `google-unavailable`. Google `access_denied` is handled as a cancellation on the frontend.
+
+[Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) · [Google branding guidelines](https://developers.google.com/identity/branding-guidelines)
+
+### Google Cloud configuration
+
+1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview), select the Google Cloud project and configure **Branding** and **Audience**. For an external app in Testing, add the Google accounts that will test sign-in under **Test users**.
+2. In the team's TaskFlow project, create a separate **Web application** under **Clients** named **TaskFlow Google Sign-In**. Leave **Authorized JavaScript origins** empty for the server-side authorization code flow. Under **Authorized redirect URIs**, add `http://localhost:5173/auth/google/callback` (development) and `http://127.0.0.1:15384/auth/google/callback` (the local test instance). Each URI must match the browser host, scheme, port and path exactly. The frontend handles the callback. Its POST to the backend completion endpoint is a separate request.
+3. Copy the **Client ID** and **Client secret** into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the backend's local configuration. The committed [environment example](../../server/.env.example) contains empty placeholders. Set `CLIENT_URL` to the exact browser origin, such as `http://localhost:5173`, and restart the backend. Keep the client secret on the backend.
+4. Coordinate applying `20261208000200_google_sign_in` and any prerequisite migrations before using the new build against an application database. Existing password hashes are preserved. When either Google credential is missing, the Google entry returns `503` and the local password flow remains available.
+
+The local Gmail test harness sets its own runtime `CLIENT_URL`. Pin its listener to the registered port when reloading the test backend; its original launcher picks an available port and creates a fresh cluster on each launch. Keep the default development origin in the development configuration. The Sign-In client requests `openid email profile` and requires neither a Gmail refresh token nor access to a user's mailbox. Use a fresh authorized Google identity for first sign-in and a Google identity whose email already belongs to a local password account for the conflict check. In the Gmail test harness the recipient allowlist also needs to include the designated mailbox for live security-notice delivery.
+
 ### `GET /api/auth/me`
 
 - Send `Authorization: Bearer <token>`. The current user is determined by `request.auth.userId` from `authenticate`. Client-supplied user IDs do not affect the lookup.
@@ -58,9 +87,8 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 
 - Send `Authorization: Bearer <token>` with an empty request body. A valid token for an `ACTIVE` user receives `204 No Content` with an empty response body.
 - A missing, malformed, expired, tampered or invalid-signature token, or a locked account, receives `401` with `WWW-Authenticate: Bearer` and `{ success: false, message: "Authentication required" }`.
-- MVP logout is stateless. A `204` acknowledges the request and does not revoke the JWT. A retained copy can still authenticate until it expires while its signature is valid and the account remains `ACTIVE`.
-- The frontend must clear its stored token and authentication state on logout, stop sending the Bearer header, and return to an unauthenticated view.
-- The requester approved the verified MVP behavior on 2026-12-06. The shared contract remains a draft pending team approval. See [Logout verification](TEST_PLAN.md#logout-verification).
+- A `204` confirms server-side revocation of the current session. The JWT fails its next authorization check. Other active sessions for the same account remain usable.
+- The frontend clears its local token and authentication state. If a network or server error prevents confirmation, the frontend reports that local sign-out completed and server revocation could not be confirmed. See [session management verification](TEST_PLAN.md#session-management-verification-on-2026-12-08).
 
 ### Authentication response headers and limits
 
@@ -71,47 +99,152 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 - Register and Login return `415` with `{ success: false, message: "Unsupported request charset or encoding" }` when the JSON parser rejects the charset or content encoding. Malformed JSON returns `400` and bodies larger than 16 KB return `413` when admitted by the limiter.
 - See [authentication hardening verification](TEST_PLAN.md#authentication-hardening-verification).
 
-### `PATCH /api/users/me`
+### `GET /api/users/me` and `PATCH /api/users/me`
 
-- The server identifies the active account through `request.auth.userId`. Send only `fullName`, trimmed to 2–100 characters. Additional fields, including `id`, `email`, `role` and `status`, are rejected with `400`.
-- A `200` response contains `success: true`, `message: "Profile updated"` and `data` with the same five safe fields as `/auth/me`.
+- The server selects the active account through `request.auth.userId`. Both responses contain the five account fields from `/auth/me`, nullable `phoneNumber`, `jobTitle` and `bio`, and the `canChangePassword` boolean. Private fields are selected only for this self-service profile. Existing login, Admin User and Project Member response projections exclude them.
+- Send a nonempty subset of `fullName` (2–100 characters after trimming), `phoneNumber` (7–15 ASCII digits with an optional leading `+` after stripping spaces, periods, parentheses and hyphens, up to 40 characters before normalization), `jobTitle` (a single line, up to 80 trimmed characters), or `bio` (up to 300 trimmed characters). Omitted fields retain their values. Send `null` to clear any of the three optional fields. `id`, `email`, `role`, `status` and unrecognized fields return `400`.
+- Both routes use `Cache-Control: no-store`. The migration `20261208000000_user_profile` adds the three nullable columns and preserves existing user data.
 
 ### `PATCH /api/users/me/password`
 
 - Send `currentPassword` and `newPassword`. The current password is required and verified with bcrypt. The new password must differ, contain at least eight characters and fit within 72 UTF-8 bytes. The current password also has a 72-byte limit. The confirmation field is checked by the frontend.
 - A successful conditional write returns `204 No Content`. A concurrent write that replaces the verified hash returns `409`. Incorrect current passwords, reuse and invalid bodies return `400`.
 - The endpoint allows five admitted requests per 15 minutes per connection IP after authentication. Excess requests return `429` with `Retry-After`. It uses a separate, process-local limiter.
-- On success, the frontend clears the current tab session and redirects to Login. Previously issued JWTs remain usable while unexpired and the account is active under the stateless policy.
+- On success, the server revokes all the user's sessions in the password-write transaction. The frontend clears the current tab session and redirects to Login.
 
-Both User endpoints set `Cache-Control: no-store` and use a 16 KB JSON limit. Malformed JSON returns `400`, oversized bodies return `413`, and unsupported charset or content encoding returns `415`. Missing or invalid credentials and inactive accounts return `401` with `WWW-Authenticate: Bearer`. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
+The User routes set `Cache-Control: no-store`. PATCH requests use a 16 KB JSON limit. Malformed JSON returns `400`, oversized bodies return `413`, and unsupported charset or content encoding returns `415`. Missing or invalid credentials and inactive accounts return `401` with `WWW-Authenticate: Bearer`. See [profile and password verification](TEST_PLAN.md#profile-and-password-verification).
 
 ### Admin User Management
 
 - All three endpoints apply `authenticate`, `requireAdmin` and `Cache-Control: no-store`. Missing or invalid credentials and inactive users receive 401 with the Bearer challenge. An active non-admin receives 403.
 - `GET` searches for `q` (up to 100 characters after trimming) by case-insensitive name or email substring. It combines optional `role` and `status` filters and returns 20 results per page in descending user ID order. The page defaults to 1. The success envelope contains `data: { users, total, page, pageSize, stats }`. `total` counts matches and `stats` contains global `totalUsers`, `activeUsers`, `lockedUsers` and `adminUsers` counts. `adminUsers` counts both active and locked users with the ADMIN role.
 - The two `PATCH` endpoints accept a positive integer user ID and only the indicated field. A `200` response contains the same safe user fields as `/auth/me`. Invalid query values, IDs or bodies return 400. The JSON parser returns 413 for bodies above 16 KB and 415 for unsupported charset or encoding.
-- Changes recheck the caller and target in a serializable transaction. Self-locking and self-demotion return 403. Missing users return 404. Removing the last active ADMIN or a conflicting concurrent update returns 409. A previously issued JWT uses the current account state and role on the next Admin request.
+- Admins can lock and unlock `USER` accounts and promote active `USER` accounts. Attempts to lock an `ADMIN` or to demote an `ADMIN` through the role route return `403`, including attempts on the caller's own account. An existing locked `ADMIN` can be unlocked by an active Admin. Promoting a locked `USER` returns `409`. Requesting the existing role is idempotent.
+- Policy failures include `code` alongside `success` and `message`. Locking returns `self-lock` or `admin-lock` for an Admin target. Demotion returns `self-demotion` or `admin-demotion`. Locked-user promotion returns `locked-user-promotion`. A serialization conflict returns `409` with `code: "conflict"`.
+- The service locks actor and target rows in ID order and then rechecks permissions and state in a `ReadCommitted` transaction. A concurrent lock and promotion of the same active `USER` can commit either an active Admin or a locked User. The other operation is rejected. Locking revokes all target sessions in the same transaction. The Admin UI refreshes the list after a failed change and translates the failure in the confirmation dialog.
 - See [Admin User verification](TEST_PLAN.md#admin-user-management-verification).
 
 ### Admin Project Management
 
-- Both endpoints apply `authenticate`, `requireAdmin` and `Cache-Control: no-store`. A `401` includes the Bearer challenge. A `200` returns `{ success: true, data }`.
+- Both endpoints apply `authenticate`, `requireAdmin` and `Cache-Control: no-store`. The service checks the current active Admin role again in the same `RepeatableRead` transaction used for project data. A `401` includes the Bearer challenge. A `200` returns `{ success: true, data }`.
 - The list accepts a case-insensitive, literal project name substring `q` of up to 100 characters after trimming and an integer `page` from 1 to 100,000, defaulting to 1. Only `q` and `page` are accepted. Results are ordered by descending project ID with 20 projects per page.
 - List `data` contains `projects`, `total`, `page`, `pageSize` and `stats`. `total` counts matches. `stats` contains global `totalProjects`, `totalMemberships`, `totalTasks` and `completedTasks` counts independent of the search.
 - Each project summary contains `id`, `name`, `owner: { id, fullName }`, `memberCount`, `taskCount`, `completedTasks` and `progress`. `memberCount` counts membership rows. `progress` is the whole-number percentage of tasks in `DONE` and is `0` when the project has no tasks.
 - Detail adds `taskStats: { todo, inProgress, done, overdue }`, `recentTasks` and `upcomingTasks`. An overdue task has a deadline before the request's reference time and is still open. Recent tasks are the latest 10 by descending task ID. Upcoming tasks are the next three open tasks with deadlines at or after the reference time, ordered by deadline and then ID. Task entries expose `id`, `title`, `status`, `priority` and nullable `deadline` only.
 
-### `DELETE /api/admin/projects/:id`
+### Retired Admin project deletion endpoint
 
-- The requester approved this endpoint and its local verification on 2026-12-06. An active ADMIN can delete a project owned by another user. Member 2's separate owner-scoped endpoint keeps its existing authorization policy.
-- Reuse `authenticate`, `requireAdmin`, `Cache-Control: no-store` and positive integer project ID validation. Derive the actor from `request.auth.userId` and verify the current role and status inside the deletion transaction. The request takes no body. The Admin UI must confirm the project name and explain the permanent loss of its memberships and tasks before sending the request.
-- Return `204 No Content` after the transaction commits, `400` for an invalid ID, `401` with the Bearer challenge for an invalid session or inactive actor, `403` for an active non-admin, `404` for a missing project and `409` for a concurrent transaction or dependency conflict that prevents deletion.
-- Delete the target project by ID in one transaction. On a verified deployment, PostgreSQL `ON DELETE CASCADE` removes only memberships and tasks linked to that project. The owner and other user accounts, other projects and their records are preserved. A database failure rolls back the entire operation.
-- The transaction verifies the actual foreign keys and rejects incompatible dependencies with `409` before deleting any row. `taskflow_local` has both cascade constraints. The current Prisma schema omits explicit cascade actions. Confirm the database dependencies in each target deployment with the schema and task owners. Schema changes or alternative cleanup require separate review.
-- See [project management verification](TEST_PLAN.md#admin-project-management-verification).
+- `DELETE /api/admin/projects/:id` was removed under [decision D18](DECISIONS.md). An active ADMIN receives the API's `404 Route not found` response for that method. The Admin router still returns `401` for invalid or inactive sessions and `403` for active non-admin callers.
+- Project deletion is available to the project owner through `DELETE /api/projects/:projectId`. The workspace applies the ownership check to every caller, including users whose system role is `ADMIN`. See the [workspace project contract](../member-2/API_CONTRACT.md#project-endpoints).
+
+## TV1-MAIL-01 internal email delivery
+
+Backend callers import `emailService` from `server/src/config/email.ts` and call `send({ eventId, to, template })`. There is no public send route. Use the same stable, non-secret event ID when reprocessing a business event and resolve the recipient on the server from the authorized account or event. The template and normalized recipient are also part of the deduplication key.
+
+| Template kind | Fields besides `kind` | Intended caller |
+| --- | --- | --- |
+| `verify-email` | `token` | Registration ownership verification or an authorized resend |
+| `reset-password` | `token` | An eligible password recovery request |
+| `password-reset-complete` | None | A successful reset after the credential and session transaction commits |
+| `password-changed` | None | Committed password change from the Account password form |
+| `account-security` | `event` is `new-sign-in` or `sessions-revoked` | Committed session creation, logout or self-service revocation |
+| `task-assigned`, `task-cancelled` | `taskTitle` | Future TV3 event handlers with authorized recipients |
+| `delivery-test` | None | The operator smoke check to the configured sender's own mailbox |
+
+- Auth links use `CLIENT_URL` and the frontend paths `/verify-email#token=…` and `/reset-password#token=…`. Both views read and clear the fragment, then submit the token only with an explicit POST. Template tokens are opaque URL-safe strings of 32 to 128 characters. HTTPS is required outside loopback development.
+- `accepted` means Gmail accepted the send request and does not guarantee inbox delivery. `failed` means the transport did not send or Gmail explicitly rejected the request. `uncertain` covers a timeout, connection failure or ambiguous Gmail response after attempting to send. `disabled`, `busy` and `invalid` represent skipped sends.
+- Four sends can run in parallel with up to sixteen jobs in flight or waiting. In-flight calls for the same key share one result. Accepted and uncertain outcomes suppress repeats for one hour. The service tracks up to 1,000 keys and returns `busy` at capacity. The queue and deduplication state are process-local and reset on restart. A durable outbox and cross-instance deduplication require a separate TV2 rollout decision.
+- Each Google request has a five-second timeout. An explicit Gmail `401` triggers a single token refresh and resend. No automatic retry follows ambiguous results. A caller can arrange a bounded retry for a definite transient rejection after respecting Gmail quota backoff. Diagnostics contain only the template kind and result, with no recipient, token, provider body or message content.
+- Best-effort notifications are scheduled after a business transaction commits. Their delivery result does not change the business response. Registration verification, password recovery and the security events below use the service. A future builder for another Project or Task event can extend the typed template registry without granting raw HTML or arbitrary links to callers.
+
+### TV1-MAIL-02 account security notices
+
+| Committed trigger | Email behavior |
+| --- | --- |
+| `POST /api/auth/login` or `POST /api/auth/google/complete` | One `new-sign-in` notice per created TaskFlow session. Refreshing the account or checking a session does not create a notice. |
+| `PATCH /api/users/me/password` | One `password-changed` notice, which also says that old sessions were revoked. Password recovery continues to use its separate completion notice. |
+| `POST /api/auth/logout` or `DELETE /api/auth/sessions/:id` | One `sessions-revoked` notice when the operation actually revokes a live owned session. Repeated requests, foreign IDs and expired sessions do not send a notice. |
+| `DELETE /api/auth/sessions` | One `sessions-revoked` notice for the successful batch. The individual sessions do not each produce an email. |
+
+Use only the account's stored verified email. Legacy accounts with no verification date remain eligible for their usual sign-in and session actions without a notice. The existing security templates carry no session identifiers, tokens, passwords or device details. Sign-in notices describe a newly established session rather than asserting a new device. Session expiry and administrative account locking are outside these email triggers.
+
+Event IDs derive from the committed session and the specific operation. The Email Service uses the existing deduplication policy. Repeated and concurrent session writes resolve under the user-row lock. Password changes and resets use their dedicated templates for implicit revocations, so recipients receive one email for that operation. Gmail acceptance, timeout or failure does not affect the result of the committed operation. No public API or schema changes are needed.
+
+### Gmail sender configuration
+
+1. Select the email sender's team-owned project in Google Cloud Console. Open **APIs & Services** → **Library**, find **Gmail API** and select **Enable**. Use a dedicated Gmail or Google Workspace mailbox that the TaskFlow team controls.
+2. In **Google Auth Platform**, complete **Branding** with the app name and support and contact information. In **Audience**, choose **Internal** only if the Workspace organization supports it for this app. For **External** in **Testing**, add the sender itself under **Test users**. People receiving TaskFlow emails do not grant OAuth access. Under **Data Access** add only `https://www.googleapis.com/auth/gmail.send`. Refresh tokens from an external app in Testing expire after seven days for this scope.
+3. Under **Clients**, choose **Create client** and select **Web application**. Create a mail-specific OAuth client and add exactly `https://developers.google.com/oauthplayground` as an **Authorized redirect URI**. Keep this client separate from the [Google Sign-In client](#google-cloud-configuration).
+4. In Google's OAuth 2.0 Playground settings, enable **Use your own OAuth credentials** and enter the mail OAuth client ID and secret. Set **Access type** to **Offline** and **Force prompt** to **Consent Screen**. In Step 1 enter the full `gmail.send` scope URL above, select **Authorize APIs**, and grant access while signed in as the TaskFlow sender. In Step 2 select **Exchange authorization code for tokens** and save the refresh token securely.
+5. Use the placeholders in `server/.env.example` to set `EMAIL_TRANSPORT=gmail`, `GMAIL_FROM_EMAIL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` in the backend's private configuration. `GMAIL_FROM_EMAIL` is the same mailbox used in Step 4. `CLIENT_URL` is the exact frontend origin, such as `http://localhost:5173` in development or the HTTPS origin in production. Restart a running backend after changing its configuration. Blank mode defaults to `disabled`.
+6. From the repository root, run `npm.cmd --prefix server run mail:smoke` when ready to send one real email to the configured sender itself. The command can run independently of the application database. `Gmail smoke check: accepted` confirms provider acceptance. In Gmail, search for **Kiểm tra email TaskFlow**, including Spam, and verify the recipient and sender and that the Vietnamese text is readable. An accepted result alone does not establish inbox delivery.
+7. On a migrated disposable or staging database, register with a separate Gmail test inbox and use the verification link there. Sign in, request a password reset and confirm the reset from the received link. Check for **Đã đặt lại mật khẩu TaskFlow** and confirm that an old session can no longer access the workspace. Sign in on two devices, revoke one session and then change the password from Account. Check the corresponding sign-in, revocation and password-change emails in the same verified inbox. Record only pass or fail and the event type. Keep authorization codes, tokens and full email links out of logs and review evidence.
+
+If the smoke command reports missing configuration, check the backend variable names and mail mode. If Gmail rejects a send during setup, check the enabled Gmail API, the sender's consent, the selected OAuth client and whether its refresh token expired. An expired or revoked token must be obtained again with the dedicated sender.
+
+[Gmail API sending guide](https://developers.google.com/workspace/gmail/api/guides/sending) · [Gmail API scopes](https://developers.google.com/workspace/gmail/api/auth/scopes) · [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground/) · [Google refresh token lifetime](https://developers.google.com/identity/protocols/oauth2#expiration)
+
+## TV1-VERIFY-01 email verification
+
+- New password registration starts with an email address. Both public request endpoints return the same `202` body `{ success: true, message: "Verification request accepted" }` for eligible, existing, locked and throttled addresses. A resend for an unknown address gives the same response and creates no request. Normal valid input has a 200 ms response floor and the API does not await Gmail. Malformed input and peer-level throttling still return their validation or transport status.
+- Register, resend and confirm respectively permit 10, 5 and 15 requests per peer per 15 minutes. Register and resend share a persisted address budget of three links per rolling hour and a one-minute cooldown, serialized across application instances by normalized email. The peer counters remain process-local. Confirm requires a 43-character base64url token and the name and password chosen by the mailbox owner. The Zod schema requires a 2–100 character name, at least eight password characters and at most 72 UTF-8 bytes.
+- The server generates 32 random bytes and stores only the purpose-separated SHA-256 digest of the token with the address, expiry and consumption/revocation timestamps. Links expire after 30 minutes. Sending a replacement leaves earlier unexpired links valid until one succeeds. Confirmation atomically creates one verified `USER`, consumes the accepted token and revokes other links for the address. Responses expose `verification-invalid`, `verification-used` or `verification-expired` without account data. GET never consumes a link.
+- Before confirmation there is no account, password or session to use. After `204`, the user signs in through the existing password endpoint and receives the standard AuthSession only if active. Verified Google registration skips this flow. Legacy password and Google accounts keep their existing access and no date is backfilled. The caller-only `GET/PATCH /api/users/me` response includes nullable `emailVerifiedAt`. The write validator rejects it, and other user projections stay unchanged.
+- Deploy migration `20261208000300_email_verification` and configure the dedicated Gmail sender before exposing the new registration flow. With disabled or failing Gmail the same safe response is returned, no account is created and a later eligible resend can recover. The API does not guarantee inbox delivery. Arrange expired action-token retention with deployment owners before ongoing production use.
+
+[Email verification security guidance](https://cheatsheetseries.owasp.org/cheatsheets/Email_Validation_and_Verification_Cheat_Sheet.html)
+
+## TV1-RECOVERY-01 password recovery
+
+- The forgot-password endpoint accepts only a normalized email address. It returns `202` with `{ success: true, message: "Password recovery request accepted" }` for active, unknown, locked, unverified, Google-only and address-throttled requests. Valid requests have a 200 ms response floor. Delivery is scheduled after commit and is independent of the response. Login remains available for legacy users whose verification date is null. Recovery requires a verified email, an existing password hash and an active account.
+- First requests and resends use the same endpoint. There are 10 request attempts and 15 confirmation attempts per peer IP per 15 minutes, with separate process-local counters and `Retry-After` on `429`. The normalized-address budget is three links per rolling hour and a one-minute cooldown. The database user-row lock serializes eligible issuance across processes. A resend leaves earlier valid links usable until a reset succeeds.
+- Links expire after 15 minutes. Use a 43-character base64url token generated from 32 random bytes. Persist its purpose-separated SHA-256 digest in `AuthActionToken` with `purpose=PASSWORD_RESET` and the target user ID. The token email must still match the verified account. Verification-purpose tokens cannot authorize resets, and a GET does not consume a token.
+- Reset requires an explicit POST with the token and an 8-character minimum, 72 UTF-8 byte maximum password. Under the user-row lock, recheck purpose, account eligibility and link state. Update the credential, revoke every AuthSession and every other active recovery link, and mark this token consumed in one transaction. A successful response is an empty `204`. Sign-in remains a separate action. Errors identify only the presented link state with `reset-invalid`, `reset-used` or `reset-expired`.
+- Schedule the reset-completion email to the verified address after the transaction commits. Its content contains no recovery link. Gmail outages do not expose eligibility or undo a successful reset. This feature reuses the Email Verification schema and requires no additional migration.
+
+[OWASP forgot password guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+## Planned RBAC and Authentication contract review
+
+The [roadmap](TASKS.md#rbac-and-authentication-roadmap-for-team-review) proposes changes for individual review. The implemented contracts above describe the current routes.
+
+- TV2 owns Project role assignment and Project response fields. TV3 owns task permissions and task-facing DTOs. Grant and mutation requests must reject client-supplied actor roles, out-of-scope targets and protected fields.
+- Verification and recovery use generic acceptance and purpose-bound tokens. Their responses exclude token storage fields and password hashes.
+
+## TV1-SESSION-01 schema and revocation
+
+TV2 approved `AuthSession` and its additive migration `20261208000100_auth_sessions`. `User.authSessions` relates to the session rows below. The database stores session metadata without JWTs or refresh tokens.
+
+```prisma
+model AuthSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+```
+
+Apply the migration before deploying the new backend. Legacy JWTs without `sid` receive `401` and users sign in again. Already-issued session JWTs cease to authenticate when expired, revoked or associated with a locked user. No session rows are created for historical JWTs.
+
+| Trigger | Behavior |
+| --- | --- |
+| `POST /api/auth/logout` | Set `revokedAt` for the current caller-owned `sid` before returning `204`. |
+| `PATCH /api/users/me/password` and `POST /api/auth/reset-password` | Revoke all sessions and active recovery links in the same transaction as the password-hash update. A reset consumes the presented token instead of revoking it. |
+| Lock `USER` through `PATCH /api/admin/users/:id/status` | Commit the status change and revoke all sessions and active recovery links together. Unlocking allows a new login and does not restore revoked sessions or links. |
+| `GET /api/auth/sessions` | Return `{ success: true, data: [...] }` with caller-owned active session entries `id`, `createdAt`, `expiresAt` and `current`. Sort newest first with ID as the tie breaker. |
+| `DELETE /api/auth/sessions/:id` | Revoke only a caller-owned session. Return `204` for an already revoked owned session while the caller is authenticated through another session. Return `404` for unknown or foreign session IDs. The client clears its state when revoking its current `sid`. |
+| `DELETE /api/auth/sessions` | Revoke all the caller's sessions, including the current one, before returning `204`. The client clears its session and redirects to Login. |
+
+Session creation, all-session revocation, password updates and account locking synchronize on the user row. Password login rechecks the verified hash and active status before issuing the session. Revocation takes effect on the next authorization check. Google sign-in uses the same `issueAuthSession` service after validating the Google identity and mapping it to an active local user. The API accepts TaskFlow's own Bearer token on protected routes.
 
 ## Security and unresolved details
 - Never expose passwordHash, passwords or signing secrets. Registration must not grant ADMIN from client input. Derive identity from the verified token, not request body IDs. System roles must be checked server-side against current database data.
 - Proposed validation: fullName 2-100 characters, valid normalized email, password at least 8 characters and at most 72 UTF-8 bytes. Confirm with approved functional specification.
 - 401 means unauthenticated; 403 means authenticated but forbidden. Locking the test account also caused `GET /api/auth/me` to return 401 for its previously valid JWT. Resource permissions remain with TV2/TV3.
-- Agree on the final DTOs, token lifetime, browser storage, session policy, pagination, profile email editing and error handling for proposed endpoints. Any server-side revocation design needs separate review.
+- Confirm retention of expired and revoked session records as part of operations. Review any future refresh-token or profile-email policy separately.
