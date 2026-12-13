@@ -12,12 +12,12 @@ Status: IN_PROGRESS. Local authentication, hardening and frontend browser eviden
 | A02 | Login correct/wrong credentials; LOCKED user | Token for valid active user; invalid/locked rejected | PASS, L01–L10 |
 | A03 | /auth/me with valid, missing, malformed, expired, tampered or invalid-signature token | 200 safe user or 401 | PASS, M01-M10 |
 | A04 | Lock a user who already has a valid token | Protected API immediately rejects locked user | PASS on `/auth/me`, M09-M10 |
-| A05 | Stateless Logout and subsequent protected request | 204, 401 without Bearer, and an unexpired JWT still works while the account is ACTIVE | Backend O01-O09 and browser Logout and refresh checks PASS. See [frontend verification](#frontend-authentication-verification). |
+| A05 | Logout and subsequent protected request | `204` after revocation and `401` for the former Bearer token | PASS. See [session management verification](#session-management-verification-on-2026-12-08). |
 | U01 | Update own full name and reject forbidden fields | Safe profile returned, name persists and supplied identity or privileges cannot change | PASS in API and Chrome |
 | U02 | Password verification, reuse, concurrency and authentication after change | Wrong or reused password rejected. One concurrent write succeeds. Old password fails and new password works. | PASS in API and Chrome |
 | AD01 | USER calls an admin-protected route; ADMIN calls the same route | 403 for USER; ADMIN allowed per policy | PASS in the authorization harness and on the real Admin User routes. |
 | AD02 | Admin self-lock/self-demote and valid user role change | Self-actions rejected; new role enforced | PASS in live Admin API and browser checks. |
-| AD03 | Admin project deletion and unknown ID | Agreed cascade policy; 404 unknown | NOT RUN |
+| AD03 | Project deletion through Admin and workspace routes | Admin DELETE returns `404`. The workspace allows only the owner to delete, with the existing cascade. | PASS, `TV1-ADMIN-03` integration |
 | I01 | User outside project accesses Project/Task | Denied by TV2/TV3 resource rules | NOT RUN |
 | I02 | Auth/Profile/Admin UI loading, empty and error states | Correct states; responsive and usable | NOT RUN |
 | SEC01 | Inspect response/logs and Git staging | No password hashes, tokens, secrets or .env staged | NOT RUN |
@@ -86,6 +86,8 @@ Status: IN_PROGRESS. Local authentication, hardening and frontend browser eviden
 | L01-L10 | 200 and a JWT for valid credentials, 401 for wrong password, unknown email and locked status, 400 for invalid email, empty password and malformed JSON, and 413 for a 16,521-byte body. Password fields were absent. HS256, string `sub` and future `exp` matched, and the JWT worked on `/auth/me`. Login returned 200 after restoring the fixture. | 10/10 PASS |
 
 ## Logout verification
+
+These cases record the original stateless policy. [Server-backed session verification](#session-management-verification-on-2026-12-08) records the current behavior.
 
 - Date and task: 2026-12-06, `TV1-AUTH-01`, `feature/authentication`. Tested the Logout working-tree changes based on `d088301`.
 - Result: **37/37 PASS**. The Node.js HTTP harness used the built Express app on loopback with a temporary signing key and PostgreSQL `taskflow_local`. Only the newly registered test account was locked. A database read verified restoration to `ACTIVE`.
@@ -220,6 +222,7 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 ## Admin project management verification
 
 - Date and task: 2026-12-06, `TV1-ADMIN-02`, `feature/authentication-frontend`.
+- The deletion results below describe the retired Admin endpoint. See [owner-only project deletion verification](#owner-only-project-deletion-verification-on-2026-12-08) for the current policy.
 - Environment: real Express API, PostgreSQL `taskflow_local`, and Chrome at 1440 px and 390 px. The deletion suite used isolated, labelled fixtures; existing demo data and user accounts were preserved.
 - Read coverage: 14 API/PostgreSQL checks and seven Chrome checks passed. Verified access, validation, literal case-insensitive name search, 20-row pagination, global statistics, owner and membership data, only approved response fields, status counts, overdue and upcoming tasks, progress, empty projects, loading, retry and responsive layout.
 
@@ -238,7 +241,238 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 | Chrome access, mobile and error handling | USER could not open the Admin detail page; 390 px dialog fit; connection failure showed feedback and preserved the fixture | PASS |
 | Chrome success path and final copy | Filter retained, deleted row removed, four statistics refreshed; dialog distinguished lost project access from user account deletion | PASS |
 
-All 37 authentication regression checks, 17 hardening checks, client and server typecheck and build, and whitespace checks passed. Cascade constraints were verified on `taskflow_local`. The project and task owners must verify the deployed foreign keys and dependencies before enabling deletion in another environment.
+All 37 authentication regression checks, 17 hardening checks, client and server typecheck and build, and whitespace checks passed at that checkpoint. Cascade constraints were verified on `taskflow_local`.
+
+## Post-review form validation on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| Chrome at 390 px against the production client build and Express | 31 checks passed across Login, Register, Edit Profile and Change Password. Checks covered labels, no native `required` attributes, described errors, focus, empty fields, malformed email, password length in UTF-8 bytes, confirmation mismatches, duplicate email, incorrect current password, generic login feedback, saving the profile and signing in with the new password. |
+| Direct HTTP against Express on disposable PostgreSQL 17 | 11 checks passed. Invalid email, overlong passwords, short names and passwords, and disallowed role or email fields were rejected. Unauthenticated self-service and non-admin access were denied. The old password failed and the new password worked. |
+| `npm.cmd test` | 14 tests passed. |
+| `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build`, `git diff --check` | Passed. |
+| `npm.cmd run test:db` | All six committed migrations ran on disposable PostgreSQL 17 with legacy fixtures. |
+| `npm.cmd run test:http` | 137 HTTP assertions, three membership-removal overlaps and the Member 2 integration suite passed on disposable PostgreSQL 17. |
+| Combined Chrome smoke test | Passed using a temporary copy of the repository runner with compatible Chrome launch flags. It covered shared login, projects, membership, tasks, activity, assignment notifications, attachments, calendars, the dashboard and mobile Kanban. |
+
+The targeted Chrome check used an isolated browser profile and loaded the locally built client. The default headless launch failed to start its GPU process under the Windows execution environment. Both browser runs passed with compatibility flags on their loopback-only test instances. PostgreSQL scripts used local version 17 binaries via `POSTGRES_BIN` and disposable databases.
+
+## Owner-only project deletion verification on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| Removed Admin route | Active ADMIN requests to the former `DELETE /api/admin/projects/:id` returned `404` for another user's project and for the admin's own project. Admin detail still returned the other user's project and task count, and the attachment row remained in PostgreSQL. |
+| Workspace deletion | ADMIN received `404` when attempting to delete another user's project through the workspace. A USER owner and an ADMIN owner each deleted their own workspace project with `204`. The cascade removed the targeted project's memberships, tasks, comments, activity, notifications and attachments. |
+| Admin API regressions | Project search, statistics, detail and Zod input validation passed. Admin User search, role and status changes passed against existing routes. |
+| Chrome at 375 px and 1440 px | The Admin project list and detail omitted deletion controls, kept Vietnamese labels and displayed project details and statistics. Search persisted when returning from details, Admin User management loaded, and an admin who owned a project deleted it through the workspace confirmation. The shared Chrome smoke test also passed. |
+| `npm.cmd run test:integration` | 137 task and collaboration HTTP checks, three membership-removal overlaps and the Member 2 integration suite passed on disposable PostgreSQL 17. |
+| `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build`, `git diff --check` | Passed. `npm.cmd test` ran 14 unit tests. |
+
+The Chrome checks ran on loopback using a temporary copy of the browser runner with Windows-compatible launch flags. All project and user mutations ran on disposable PostgreSQL 17 fixtures.
+
+## System RBAC and private profile verification on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| Admin API and service checks | Regular users received `403` for Admin reads and mutation attempts. Registration and the Admin role endpoint rejected disallowed role payloads. Admin self-lock and self-demotion were denied. A demoted account with its original JWT received `403`, and a locked account received `401`. Admin Project services independently denied both states. The previous Admin DELETE and non-owner workspace DELETE returned `404`. |
+| Private profile API | GET and PATCH require an active caller. Tested initial nulls, normalization, name-only compatibility, explicit clearing, invalid values and rejected `id`, `email`, `role` and `status`. The name, role and status were preserved after rejected writes. Login-session details, Admin User search and Project Member results exposed none of the private fields or a password hash. |
+| Chrome | At 375 px and 1440 px, the form displayed accessible labels and field errors, focused the first invalid input, persisted data through a reload and cleared optional fields. The shared Project and Task browser smoke test also passed. |
+| `npm.cmd run test:db` | The new migration kept legacy user identity and privileges and left optional fields null. Existing migration assertions passed. |
+| `npm.cmd run test:integration` | 183 HTTP checks, three membership-removal overlaps and the Member 2 integration suite passed on disposable PostgreSQL 17. |
+| `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build`, `git diff --check` | Passed. The unit script ran 14 tests. |
+
+The Chrome run used a temporary test-runner copy with Windows-compatible launch flags. The application database was not used for these tests.
+
+## Admin account protection verification on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| Admin protection through direct API | Self-lock, peer lock, self-demotion and peer demotion returned the corresponding `403` codes. A mixed role and status payload returned `400`. Concurrent peer demotion and lock both returned `403` and preserved the Admin account. |
+| User status and role | User lock and unlock returned `200`. A locked User could not be promoted and received `409`. Promotion of an active User succeeded. A previously locked Admin could be unlocked. |
+| Concurrent promotion and lock | Three overlaps with two active Admin callers preserved the invariant. Exactly one action committed. PostgreSQL contained either `USER/LOCKED` or `ADMIN/ACTIVE`. |
+| Chrome at 375 px and 1440 px | Own and peer Admin controls respected the restrictions. User lock and unlock worked. A lock confirmation opened before a concurrent promotion showed the server rejection in Vietnamese and refreshed the row. The profile and combined Project and Task smoke checks also passed. |
+| `npm.cmd run test:integration` | 201 HTTP checks, three membership-removal overlaps and the Member 2 suite passed. The optional Chrome run also passed, with 202 HTTP checks including the promotion used by the browser fixture. |
+| `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build`, `git diff --check` | Passed. The unit script ran 14 tests. The HTTP and browser scripts passed a separate strict TypeScript check. |
+
+The database tests used disposable PostgreSQL 17. Chrome ran using a temporary runner with Windows-compatible launch flags.
+
+## Session management verification on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| JWT and session validation | Password login created an owned session with UUID `sid` and the same expiry as the JWT. Legacy JWTs without `sid`, expired JWTs, expired rows and mismatched subjects returned `401`. |
+| Session ownership and revocation | Active lists contain safe metadata only. Revoking another user's session returned `404` and left it usable. Individual revocation, revoking the current session, all-device sign-out and Logout invalidated their target JWTs. An authenticated caller repeating revocation of its own session received `204`. |
+| Credential and account changes | A password change invalidated both active sessions and prevented a racing old-password login from leaving a usable token. The shared writer for future recovery revoked its sessions in the credential transaction. Account locking and a racing issuance left no usable session, even after unlock. |
+| Chrome | The Vietnamese session list, individual revocation on desktop, and all-device sign-out on mobile passed. Profile, Admin protection and shared Project and Task flows also passed. |
+| `npm.cmd run test:integration` and migrations | The new migration passed against legacy fixtures on disposable PostgreSQL 17. Integration passed with 239 HTTP assertions, three membership-removal overlaps and the Member 2 suite. The Chrome run passed with 240 HTTP assertions, including an Admin fixture action. |
+| Static and unit checks | `npm.cmd test` passed all 14 tests. Typecheck, lint, build, separate strict TypeScript checking of test runners and `git diff --check` passed. |
+
+The Chrome run used a temporary runner with Windows-compatible launch flags. All database writes used disposable fixtures.
+
+## Google Sign-In verification on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| Google token and callback validation | Local OIDC fixtures exercised the authorization-code exchange with PKCE, signature verification and checks for issuer, audience, expiration, nonce, verified email and authorized party. Missing cookie, invalid state, mixed role input, foreign origin and replayed code were rejected. |
+| User and session behavior | First sign-in created a `USER` even with an `ADMIN` claim. Returning sign-in used the same `sub` despite a changed email claim. Conflicting Google email did not attach to an existing Admin. A locked Google account could not sign in. Logout and account locking revoked Google-created TaskFlow sessions. |
+| Google-only accounts | Password login returned the generic `401`. Private profile exposed `canChangePassword: false` without a password hash, and password change returned `409`. Existing password login and Session Management regressions passed. |
+| Chrome | The login and registration buttons, official local asset, loading, Vietnamese errors, cancellation and callback handoff to the Google-only Account view passed. Browser tests simulated provider responses while the HTTP suite validated signed Google-style fixture tokens. |
+| Database and regression checks | 36 Google HTTP checks were included in 275 integration HTTP assertions. Three membership-removal overlaps and the Member 2 suite passed. The Chrome variant passed 276 HTTP assertions. Typecheck, lint, build, Prisma validate, SQL migration checks, 14 unit tests and `git diff --check` passed. |
+
+Google-facing requests in verification were simulated. No production OAuth credentials or application database migrations were used.
+
+## Gmail delivery verification on 2026-12-08
+
+| Command or check | Result |
+| --- | --- |
+| `npm.cmd test` | 26 tests passed, including 12 new delivery tests. In-memory and fetch fixtures covered Vietnamese HTML and text, fixed action links, escaped task titles, strict recipients and tokens, bounded scheduling, duplicate suppression, safe diagnostics, base64url multipart MIME and OAuth refresh. |
+| Provider failures and timeout | Explicit `401` recovered after one refresh or stopped after a second rejection. Quota rejection returned failure without an automatic resend. HTTP `503` and an abort-driven timeout were uncertain and did not resend. Invalid token replies never reached Gmail's send endpoint. |
+| `npm.cmd --prefix server run mail:smoke` in disabled mode | The script exited with code 1 and setup guidance, without contacting Gmail. Live delivery to the dedicated mailbox remains pending OAuth settings. |
+| `npm.cmd run test:integration` | 275 HTTP assertions and three membership-removal overlaps passed on disposable PostgreSQL, including 36 Google Sign-In checks. The original Member 2 integration suite passed. |
+| Static checks and build | Root typecheck and client lint passed. Strict TypeScript checking of the new test and CLI, server and client builds, and `git diff --check` passed. |
+
+Automated runs used synthetic OAuth values, an injected transport or fetch fixtures, and no live mailbox. The application database and environment file were not used.
+
+## Email verification on 2026-12-08
+
+| Check | Result |
+| --- | --- |
+| Registration, confirmation and access | 38 HTTP checks passed in the verification suite on disposable PostgreSQL. Generic request acceptance covered eligible, existing, locked, unrecognized, capped and mail-failure cases. Before confirmation, direct password login and protected API access failed. Confirmation created only a verified `USER`, and password login then issued a normal session. |
+| Expiry, replay and concurrency | Random, expired, revoked and cross-purpose tokens were rejected. Two requests submitting the same token returned one `204` and one `409`. The account and consumed digest were persisted together. A GET request could not consume a link. Server-side per-peer confirmation limits and normalized-address cooldown and quotas passed. |
+| Read and write boundaries | The caller's profile returned the verification timestamp. The User API rejected direct writes to it. The locked account could neither acquire a session nor reuse its previous session. Legacy profiles kept null verification dates and still authenticated. Signed Google fixtures verified new Google profiles without the mail step. |
+| Chrome and regression | Chrome passed registration feedback, resend, fragment scrubbing, mobile layout and custom validation, confirmation, same-tab replay and verified profile display. The Chrome run used loopback with an isolated browser profile and temporary Windows launch flags. The disposable suites passed 313 HTTP checks without Chrome and 314 with Chrome, plus three membership-removal overlaps and the Member 2 project suite. |
+| Static and database checks | 26 unit tests, TypeScript including the HTTP and browser runners, lint, client/server build, Prisma schema validation, isolated SQL migration checks and `git diff --check` passed. Migration tests verified null legacy dates, digest uniqueness and the linked-account requirement for reset-purpose tokens. |
+
+No live email was sent. Verification used the existing disabled mail transport and captured or failing test transports. The application database was not migrated.
+
+## Password recovery on 2026-12-11
+
+| Check | Result |
+| --- | --- |
+| Recovery and replay | 40 password recovery HTTP checks on disposable PostgreSQL. Valid recovery used a purpose-bound digest with a 15-minute lifetime. Invalid, expired, used, wrong-purpose and wrong-account tokens failed. Two simultaneous submissions returned one `204` and one `409`. The successful response had no body or session cookie. |
+| Session and account security | Previous JWTs failed on Auth and Project routes. The old password failed, and the new password acquired a fresh session with the original role. Other reset links were revoked. Authenticated password changes and Admin locking also revoked pending reset links. Crafted links could not reset locked or Google-only accounts. |
+| Privacy, quotas and provider failure | Eligible, unknown, locked, unverified legacy and Google-only request bodies matched and used the same normal response floor. Tests covered normalized-address cooldown, overlapping resends, address quota and the two peer limits. Disabled mail and simulated Gmail failures did not disclose eligibility or undo a committed reset. |
+| Browser | Chrome covered the login link, email validation, resend, the 375px form, field errors and mismatch, fragment removal, success without sign-in, expired links and replay. The browser used the disposable API and captured mail, with Windows launch flags in a temporary runner. |
+| Regression and static verification | 353 HTTP checks passed without Chrome and 354 with Chrome, including 36 Google Sign-In and 38 Email Verification checks, plus three membership-removal overlaps and the Member 2 suite. The unit suite passed 27 tests. Build, lint, TypeScript, strict test-runner typechecking, disposable migration checks and `git diff --check` passed. |
+
+The tests used synthetic accounts, a local database and a simulated mail transport. Live Gmail delivery still requires the dedicated sender configuration. The schema and application database were unchanged for this task.
+
+## Authentication integration audit on 2026-12-11
+
+Tested the `fix/authentication-administration` working tree based on `e5c377a`. The integration suite started a disposable PostgreSQL cluster and used a real local Express API. Chrome drove the Vite frontend and a real database through that API. Google token validation used signed fixtures. Chrome simulated Google authorization and callback responses. Mail used a capture or failure transport. The Chrome runner used temporary flags for the isolated Windows environment.
+
+| Flow | Verified result |
+| --- | --- |
+| Registration and email confirmation | Generic acceptance, resend, normalized-address throttling, no pre-verification account or session, valid and expired links, simultaneous confirmation, replay, role protection and read-only profile status passed. Chrome exercised fragment removal and field validation at 375px. |
+| Password sign-in and change | Password login, old-password rejection after a change, new-password sign-in, generic errors, session restoration and lock enforcement passed. Chrome exercised local field validation, server rejection of a wrong current password and successful return to Login. The database stored the resulting hash and rejected the previous JWT. |
+| Google Sign-In | 36 HTTP checks covered token signature, issuer, audience, expiry, nonce and verified email, account identity by subject, email conflict without linking, locked accounts and logout. Chrome exercised entry points, loading, cancel/error states and the session handoff. The unconfigured start route returned a sanitized `503` and `Cache-Control: no-store`. A real Google consent flow still needs credentials. |
+| Password recovery | 40 checks covered generic acceptance, peer and address limits, cross-purpose and invalid tokens, expiry, replay, concurrent consumption, revoked sessions, locked and Google-only accounts and mail failures. Chrome exercised resend, field errors, same-tab replay and expiry and confirmed that a reset does not sign in the caller. |
+| Session management | The suite verified expired, revoked, foreign and legacy sessions. Chrome revoked a different session while retaining the current session, then signed out all devices. |
+| Mail and security notices | Fixtures verified Gmail OAuth refresh, MIME encoding, timeouts, safe failure logging, duplicate suppression and the post-reset completion notice. The disabled smoke command stopped before sending. The subsequent [TV1-MAIL-02 verification](#account-security-email-on-2026-12-11) covers authenticated change, new sign-in and session-revocation notices. |
+
+The audit passed 27 unit tests, 353 HTTP assertions without Chrome and 355 with Chrome, including 38 Email Verification checks, and three membership-removal overlaps. The Member 2 suite, TypeScript, lint, strict TypeScript checks for the test runners, server and client builds, Prisma validation, disposable migration checks and `git diff --check` passed.
+
+### Configuration and database evidence
+
+| Check | Observed result |
+| --- | --- |
+| Backend configuration | `DATABASE_URL`, `JWT_SECRET` and `CLIENT_URL` are present. The JWT secret meets the minimum size and the frontend configuration is an exact loopback HTTP origin. Google Sign-In OAuth variables and the Gmail sender variables are unset. Mail defaults to disabled. No configuration values are included in the evidence. |
+| Application migration status | The Prisma status command found ten pending migration directories and exited 1. A separate read-only PostgreSQL metadata query confirmed existing User, Project and Task rows, no `_prisma_migrations`, no `auth_sessions` or `auth_action_tokens`, and no Profile, Google identity or verification columns added by the current TV1 migrations. |
+| Security boundaries | The recovery and verification token namespaces are distinct, mail links are scrubbed from the browser address, protected requests recheck session ownership and status, and OAuth uses the configured frontend origin. Peer IP limits and mail deduplication are process-local. Review ingress IP attribution and multi-instance limits if the deployment architecture changes. |
+
+### Before opening a Pull Request
+
+1. Review the additive migration sequence with TV2. Compare the populated application database with the migration history on a backup or disposable clone, identify which baseline accurately reflects it, and agree on the commands before applying any pending migration. The audit did not modify its rows or history. See [Prisma migration history](https://www.prisma.io/docs/orm/v6/prisma-migrate/understanding-prisma-migrate/migration-histories).
+2. The dedicated sender smoke and the registration, reset and security notice receipt checks were completed on staging. See the [event-by-event record](#live-gmail-readiness-on-2026-12-12). [Gmail setup](API_CONTRACT.md#gmail-sender-configuration)
+3. The separate Google client, first sign-in and return were verified live. Google cancellation was exercised in Chrome with a fixture; live cancellation is unrecorded. See the [Google test record](#google-sign-in-configuration-check). [Google configuration](API_CONTRACT.md#google-cloud-configuration)
+4. Review the files intended for the PR, including the untracked feature files and migrations that belong to it. Keep local `.env` and the root `node_modules/` out of the PR. Review the untracked `server/prisma/bootstrap.sql` separately before including it.
+
+## Account security email on 2026-12-11
+
+| Check | Result |
+| --- | --- |
+| Password and Google sign-in | Password sign-in created a session and returned before a delayed send completed. Google first and returning sign-ins each queued a notice. Refreshes, invalid credentials, a locked user, failed Google checks and an unverified legacy address produced no notice. |
+| Owned session revocation | Concurrent deletes of the same session both returned `204` with one notice. The current session still worked. Cross-account and expired sessions produced no notice. Logout still revoked the session when delivery failed. Concurrent sign-out-all requests produced one notice for the successful batch. |
+| Account password change | A wrong or unchanged password produced no notice. Concurrent updates produced one successful change and one password notice. When delivery failed, the updated hash stayed committed and both previous JWTs were invalid. Chrome exercised the actual Account form and the fixture captured one notice to its verified address. |
+| Message safety and deduplication | Replaying the same internal email request used the existing delivery key. The captured notices excluded passwords, JWTs and session identifiers. Transport diagnostics contained only template kind and outcome. |
+| Regression and delivery | 24 new HTTP checks passed on disposable PostgreSQL. The combined run passed 377 HTTP checks without Chrome and 379 with Chrome, plus three membership-removal overlaps and the Member 2 suite. All 27 unit tests, builds, TypeScript, lint and `git diff --check` passed. No live email was sent. |
+
+Live Gmail sign-in, revocation and password-change delivery remain deployment checks. See the [sender smoke and staging steps](API_CONTRACT.md#gmail-sender-configuration).
+
+## Live Gmail readiness on 2026-12-12
+
+The initial smoke stopped before sending because the sender was unconfigured. The operator subsequently configured the backend, ran `npm.cmd --prefix server run mail:smoke` and confirmed the result below. For integration the operator chose the sender mailbox itself. The test instance uses a fresh PostgreSQL 17 cluster bound to loopback with a test-only password and JWT key. All ten existing migrations completed in that cluster. The built client serves the registration, verification, reset and account routes; the API health endpoint reported database connectivity. The test mail transport is restricted to the designated recipient.
+
+`npm.cmd run build` and all 27 unit tests passed. The separate simulated integration suite passed 377 HTTP assertions, including 38 verification, 40 recovery and 24 security mail checks. Failure injection preserved committed operations. Duplicate session revocations produced one notice. The live run uses the real provider. Record folder and message count per event from the mailbox owner. Inspect individual messages in Gmail conversations because sign-in and revocation share a subject.
+
+| Trigger | Expected mailbox evidence | Received |
+| --- | --- | --- |
+| Sender smoke | Operator reported `Gmail smoke check: accepted`. | PASS, Inbox, 20:56 ICT on 2026-12-12. Operator confirmed correct Vietnamese text and HTML. |
+| Start password registration | Two immediate requests returned 202. The mail adapter reported one Gmail acceptance for “Xác minh email TaskFlow”. | Delivery PASS: the operator confirmed the intended recipient, one Inbox message and a working link. The isolated API confirmed activation with 204 and subsequent sign-in with 200. |
+| Password sign-in | Both Chrome windows signed in and showed two active sessions. Staging recorded two Gmail acceptances for new sign-ins. | Operator confirmed receipt in Gmail. Exact count and folder were not reported. |
+| Explicitly revoke a second live session | Staging recorded DELETE 204, session list 200 and one Gmail acceptance for revocation. Subsequent user checks returned 401 and 200. | PASS. Operator confirmed revoking B, receipt and successful browser retest of the dialog. |
+| Sign out all devices | DELETE /api/auth/sessions returned 204, Gmail accepted a revocation notice and a subsequent /me returned 401. | PASS. Operator confirmed sign-out-all and receipt. The log does not identify each browser. |
+| Change password in Account | PATCH /api/users/me/password returned 204. Gmail accepted the password-changed notice. A subsequent password login returned 401; the log omits credentials. | PASS. Operator confirmed password change and receipt. |
+| Request and complete password reset | A request before activation returned 202 without delivery. The later eligible request returned 202 with reset-password accepted. POST /api/auth/reset-password returned 204 with password-reset-complete accepted. | PASS by operator confirmation, including receipt and sign-in with the new password. The retained log segment has no successful password login after the reset. |
+
+The operator confirmed the live functional flows above. Except where explicitly recorded, exact mailbox folder, message count per event and timestamps were not reported. Concurrent duplicate operations, timeout and provider failure were exercised with controlled transports. No live outage was induced.
+
+### Google Sign-In configuration check
+
+| Live case | Evidence on the isolated staging instance |
+| --- | --- |
+| First Google sign-in | Callback 200, one new-sign-in mail accepted. The operator saw user #2 with verified email and confirmed receipt in Spam at 21:37 ICT. |
+| Returning Google identity | Second callback 200 and a second new-sign-in mail accepted. The operator saw the same user #2 at 21:41 ICT. Receipt of this specific second notice was not separately confirmed. |
+| Revoke Google session B | Single-session DELETE returned 204. The session list refreshed with 200, protected requests returned 200 and 401, and Gmail accepted the revocation notice. The operator confirmed A kept access and B lost it. Mailbox receipt of this Google-specific revocation notice was not reported. |
+| Existing local email | Callback 409. The operator observed rejection. A database check after the attempt found the local account still had a password and no Google subject. |
+| Sign-in after unlock | Google start and callback returned 200, followed by a successful session list and current-user read. The mail adapter recorded `new-sign-in accepted`. A read-only staging query confirmed the same verified ACTIVE account #2, three total session records, one active, newest created at 21:53 ICT on 2026-12-12. The operator confirmed receipt of that specific notice in Spam at 21:53. |
+| Temporarily locked Google user | The lock revoked the last active session for verified Google-only USER #2. Start returned 200 and complete returned 401 during the lock. The operator confirmed the generic Vietnamese sign-in error. The mail adapter recorded no new-sign-in send for this attempt. After unlock, a read-only check of the same cluster found ACTIVE, exactly the two original session records and zero active sessions. No mailbox-level check of absence was reported for the rejected attempt. |
+
+**Attribution of the live 401.** The staging request log records method, route and response status. Both invalid OAuth authorization and a verified identity mapped to an inactive account return `401 google-invalid` in the controller. Neither the public error nor the log records which branch was taken. The lock timing and session count support account-lock enforcement; the historical callback's internal cause cannot be established uniquely. In the isolated regression, the same signed test identity succeeds before the account is locked. A fresh valid authorization attempt after the lock returns 401, has zero unrevoked sessions and adds no security notice to the captured sends. The public error and logging behavior were preserved.
+
+The operator authorized two distinct test identities for first/returning sign-in and local email collision. Following approved staging-only credential rotation, the backend reopened on `127.0.0.1:15384`. Its cluster identifier matched the one recorded before shutdown; the same cluster on port 15385 contained ten completed migrations, one account, four session records and two action-token records before browser testing. The conflict account had a local password and no Google subject, and the fresh test address was absent. Old test JWTs require sign-in again. The designated test recipient and existing sender are allowed by the staging mail filter. No provider credentials were changed.
+
+Live preflight returned 200 for database health and Google start, with the registered staging callback, S256 PKCE and the expected identity scopes. The table above records the subsequent browser run.
+
+Before the reload, a fresh process generated a Google authorization request while the original staging process still returned 503 with its startup configuration.
+
+The development origin is `http://localhost:5173`. The original missing-credentials check reproduced `503 google-unavailable` on the staging origin.
+
+`npm.cmd run test:integration` passed 377 HTTP assertions on disposable PostgreSQL, including 36 Google checks using signed local fixtures, three membership overlaps and the Member 2 suite. Covered first and returning identities, local email conflict without linking, locked account rejection, session issuance and logout, and captured security notices. The fixture results are separate from live browser and mailbox evidence. [Configuration](API_CONTRACT.md#google-cloud-configuration)
+
+For the browser run, open email links on the computer hosting the loopback instance. The verification link opens `/verify-email` and allows 30 minutes to choose a name and test-only password. Open a regular window A and private window B and sign in through `/login` in each. From A, refresh the session list and revoke B. Refresh both account pages, then sign B back in. From A, sign out all devices and refresh both pages again. Count one revocation notice for each explicit operation. Sign back in to change the password from Account. Finally request recovery in `/forgot-password` and use the delivered link to `/reset-password` within 15 minutes. Check the reset-completion email before signing back in with the new password. Keep passwords and full action links in the browser.
+
+### Session revocation confirmation
+
+The first click selected a target, disabled the session controls and rendered an inline confirmation after the list. It could sit below the viewport without receiving focus. The only DELETE handler was on the confirmation button. During the reported wait, staging continued serving profile and session reads and no completed DELETE appeared in its log. Its health endpoint connected to PostgreSQL. The log records completed responses and does not provide a historical lock snapshot.
+
+The revised confirmation opens as a native modal and focuses Cancel. The Chrome regression opens it with the trigger at the viewport edge, cancels without losing a session, stalls a confirmed DELETE until the existing eight-second client timeout, checks that the error is visible and both actions unlock, then successfully revokes the other session. Independent PostgreSQL checks hold mail delivery pending while two concurrent deletes return 204, immediately reacquire the user row lock with `FOR UPDATE NOWAIT`, verify B receives 401 and A receives 200, and assert one revocation event.
+
+The full browser integration run passed 379 HTTP assertions, three membership-removal overlaps and the Member 2 suite on disposable PostgreSQL. All 27 unit tests, TypeScript, lint, builds and whitespace checks passed.
+
+### Final TV1 regression on 2026-12-12
+
+| Command at repository root | Result |
+| --- | --- |
+| `npm.cmd test` | 27 passed, zero failures. |
+| `npm.cmd run test:db` | PostgreSQL migration and legacy-data checks passed on a disposable cluster. |
+| `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` | 379 HTTP assertions, three membership-removal overlaps and the Member 2 suite passed. Includes 36 signed Google, 38 email verification, 40 recovery and 24 security-mail checks. Chrome exercised verification, Google cancellation and callback, recovery, session controls, profile and Admin flows. |
+| `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run build` | Both TypeScript projects, client ESLint and both production builds passed. |
+| `git diff --check` | Passed after documentation updates. |
+
+The automated run used PostgreSQL 17 test clusters and fixture mail. Deliberately failing database and mail fixtures emitted expected errors. The live staging read was limited to the cluster identity, account state, session counts and logging settings. No test ran against the populated development database.
+
+## RBAC and Authentication roadmap acceptance
+
+The cases below are planned acceptance tests on disposable databases for the [review roadmap](TASKS.md#rbac-and-authentication-roadmap-for-team-review).
+
+| Slice | Required coverage |
+| --- | --- |
+| Roles and scope | Test both system roles and each approved Project role with direct API calls. Cover two users with different roles across two projects, guessed IDs, forged identity or role fields, role grants by members or managers, changes to owners and stale privileges after a downgrade or membership removal. Regress self-demotion protection, the last active Admin, Admin Project reads, workspace-owner deletion and status-only writes by assigned members. Test overlaps between Task writes and Project role changes. |
+| Sessions | Verify that a revoked, expired or password-reset session fails on auth, project and task routes. Test idempotent revocation, self-only session list, logout invalidation with a second client holding the original token, and the approved cutover for legacy JWTs. Cover concurrent credential and session changes. |
+| Email and reset | Compare public status, body and response timing across unknown, verified, unverified and locked users. Test dual rate limits, mail provider failures, retries, verified sender configuration, pending registration, one-time token use, expired or cross-purpose tokens, confirmation opened by a mail scanner and concurrent reset submissions. Verify one successful consumption, revoked sessions, unchanged roles and masked logs. Use a test transport for automated tests. |
+| History and notifications | Verify self-only paginated history, retention, event order, absent credentials and tokens in logs, duplicate suppression and delivery retry behavior. Ensure a mail outage leaves authentication results and committed security changes consistent. |
+| Profile and MFA | Test caller-only profile reads and writes, rejection of role, status, email and ID edits, and the absence of phone data in Admin and membership payloads. For approved MFA, test setup, expired or replayed codes, throttling, factor reset, recovery-code consumption and the absence of a fully authenticated session before completing the challenge. |
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.

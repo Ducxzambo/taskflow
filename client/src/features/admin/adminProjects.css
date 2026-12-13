@@ -55,15 +55,6 @@
 .tf-project-return svg { transform: rotate(180deg); }
 .tf-project-return:hover { text-decoration: underline; }
 .tf-project-return:focus-visible { outline: 2px solid var(--tf-purple); outline-offset: 3px; }
-.tf-project-detail-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.tf-project-detail-heading > div { flex: 1 1 320px; min-width: 0; }
-.tf-button.tf-project-delete-trigger { border: 1px solid #e7bec6; color: #a1243a; background: #fff; }
-.tf-button.tf-project-delete-trigger:hover { background: #fff0f2; }
-.tf-button.tf-project-delete { color: #fff; background: #ab263d; }
-.tf-button.tf-project-delete:hover:not(:disabled) { background: #8c1b30; }
-.tf-button.tf-project-delete:disabled { opacity: .65; cursor: default; }
-.tf-section-icon.tf-project-delete-icon { color: #a1243a; background: #fdecef; }
-.tf-project-feedback { margin-bottom: 16px; overflow-wrap: anywhere; }
 .tf-project-detail-grid { display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(255px, 1fr); gap: 20px; align-items: start; }
 .tf-project-stack { display: grid; gap: 20px; min-width: 0; }
 .tf-project-panel { padding: 19px 20px; }
