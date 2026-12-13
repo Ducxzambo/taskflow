@@ -1,7 +1,7 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 ## Member 1 scope review on 2026-12-12
 
@@ -18,6 +18,12 @@ The [backlog](TASKS.md) has 23 top-level entries. The roadmap also names two con
 **Cross-member work.** TV2 owns Project membership role storage, role APIs and reconciliation of the populated application's migration history. The last application audit found ten pending migrations and no Prisma history; this review used disposable databases and the existing test cluster. TV3 owns Task permission enforcement for MANAGER, submission/activity/Kanban work and assignment/cancellation email triggers. The mail templates exist; no Task producer calls them on this branch. TV3 owns the README correction on Admin Project deletion. TV2 owns the dashboard redesign. TV1 provides identity, mail delivery and cross-module regression; Project and Task routes already consume the shared authentication infrastructure. Final integration acceptance remains open. The implementation guide needs TV2/TV3 input; AI provider selection and deployment depend on the agreed project milestones.
 
 **Release evidence.** Live Gmail functional flows and Google first/returning sign-in, collision and revocation were observed. The operator also confirmed the Google error while locked. The live callback's internal cause cannot be recovered from its generic 401. The valid-identity lock regression passed. Immediately after unlock, #2 had zero active sessions. A subsequent sign-in at 21:53 ICT created one active session on the same verified account. Remaining mailbox and browser evidence is recorded per event in the [test plan](TEST_PLAN.md#live-gmail-readiness-on-2026-12-12). No feature or schema changes were made for this review.
+
+## Shared AI provider
+
+- TV1-AI-01 is IN_REVIEW on `feature/ai-provider`, updated with develop `f80d09a`. The backend service and synthetic smoke command are available for TV2/TV3 integration.
+- Offline smoke, 13 provider tests, 14 existing tests, PostgreSQL, HTTP, Chrome, typecheck, lint and build passed. The requester ran the live synthetic smoke twice in the AI worktree on 2026-12-12. The first run returned `timeout`. The second run printed `AI smoke: Gemini passed`. Live connectivity is PASS on the second attempt. The first timeout has no confirmed cause. [Test evidence](TEST_PLAN.md#tv1-ai-01-shared-provider-verification)
+- Member 2 owns the Project AI consumer and Member 3 owns the Task AI consumer. Both can start in mock mode using the [examples and configuration guide](API_CONTRACT.md#shared-gemini-provider-tv1-ai-01).
 
 ## Proposed pull request into develop
 
