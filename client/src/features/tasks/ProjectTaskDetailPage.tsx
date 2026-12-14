@@ -13,9 +13,14 @@ import { useCallback, useState } from 'react'
 import { TaskActivity } from './TaskActivity'
 
 function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) {
+  const [taskRevision, setTaskRevision] = useState(0)
   const [activityRevision, setActivityRevision] = useState(0)
   const activityChanged = useCallback(() => setActivityRevision(value => value + 1), [])
-  const { outcome, retry } = useTaskRequest<ProjectTask>(client, path)
+  const taskChanged = useCallback(() => {
+    setTaskRevision(value => value + 1)
+    activityChanged()
+  }, [activityChanged])
+  const { outcome, retry } = useTaskRequest<ProjectTask>(client, path, taskRevision, { retainData: true })
 
   if (!outcome) {
     return <p className="project-task-message" role="status">Loading task details…</p>
@@ -37,10 +42,10 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
       <section className="task-requirements" aria-labelledby="task-requirements-heading">
         <h2 id="task-requirements-heading">Task requirements</h2>
         <p className="project-task-description">{task.description || 'No written requirements yet.'}</p>
-        <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={retry} />
+        <TaskActions client={client} projectId={path.split('/')[2]} task={task} onSaved={taskChanged} />
         <TaskAttachments key={path + '/attachments'} client={client} path={path} title="Requirement files" onChanged={activityChanged} />
       </section>
-      <TaskSubmissions key={path + '/submissions'} client={client} path={path} onTaskChanged={retry} />
+      <TaskSubmissions key={path + '/submissions'} client={client} path={path} revision={taskRevision} onTaskChanged={taskChanged} />
       <TaskDiscussion key={path} client={client} path={path} onChanged={activityChanged} />
       <TaskActivity client={client} path={path} revision={activityRevision} />
     </article>

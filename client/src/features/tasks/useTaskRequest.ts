@@ -4,7 +4,7 @@ import { getTaskData } from './projectTasksApi'
 
 type TaskOutcome<T> = { data: T } | { errorStatus: number | undefined }
 
-export function useTaskRequest<T>(client: AxiosInstance, path: string, revision = 0) {
+export function useTaskRequest<T>(client: AxiosInstance, path: string, revision = 0, { retainData = false } = {}) {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{
     client: AxiosInstance
@@ -34,9 +34,9 @@ export function useTaskRequest<T>(client: AxiosInstance, path: string, revision 
     return () => controller.abort()
   }, [client, path, attempt, revision])
 
-  const outcome = result?.client === client && result.path === path && result.attempt === attempt && result.revision === revision
-    ? result.outcome
-    : null
+  const matching = result?.client === client && result.path === path ? result : null
+  const current = matching?.attempt === attempt && matching.revision === revision
+  const outcome = matching && (current || (retainData && 'data' in matching.outcome)) ? matching.outcome : null
   const retry = useCallback(() => setAttempt(current => current + 1), [])
-  return { outcome, retry }
+  return { outcome, retry, refreshing: outcome !== null && !current }
 }

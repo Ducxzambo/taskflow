@@ -20,7 +20,10 @@ async function attachmentError(error: unknown): Promise<string> {
   return 'Could not complete the attachment request. Check your connection and try again.'
 }
 
-export function TaskAttachments({ client, path, title = 'Attachments', onChanged }: { client: AxiosInstance; path: string; title?: string; onChanged?: () => void }) {
+export function TaskAttachments({ client, path, title = 'Attachments', onChanged, mutationsDisabled = false, onMutationPending }: {
+  client: AxiosInstance; path: string; title?: string; onChanged?: () => void;
+  mutationsDisabled?: boolean; onMutationPending?: (pending: boolean) => void;
+}) {
   const headingId = useId()
   const inputId = useId()
   const { outcome, retry } = useTaskRequest<{ items: Attachment[]; canUpload: boolean }>(client, path + '/attachments')
@@ -32,12 +35,16 @@ export function TaskAttachments({ client, path, title = 'Attachments', onChanged
   const input = useRef<HTMLInputElement>(null)
   const pending = useRef(false)
 
-  async function act(work: () => Promise<void>, message: string) {
-    if (pending.current) return
+  async function act(work: () => Promise<void>, message: string, mutatesFiles = false) {
+    if (pending.current || (mutatesFiles && mutationsDisabled)) return
     pending.current = true; setBusy(true); setError(''); setSuccess('')
+    if (mutatesFiles) onMutationPending?.(true)
     try { await work(); setSuccess(message) }
     catch (caught) { setError(await attachmentError(caught)) }
-    finally { pending.current = false; setBusy(false) }
+    finally {
+      pending.current = false; setBusy(false)
+      if (mutatesFiles) onMutationPending?.(false)
+    }
   }
 
   async function upload(event: FormEvent) {
@@ -49,7 +56,7 @@ export function TaskAttachments({ client, path, title = 'Attachments', onChanged
       await client.post(path + '/attachments', file, { params: { filename: file.name }, headers: { 'Content-Type': contentType }, timeout: 60_000 })
       setFile(null); if (input.current) input.current.value = ''; retry()
       onChanged?.()
-    }, 'Attachment uploaded.')
+    }, 'Attachment uploaded.', true)
   }
 
   async function download(item: Attachment) {
@@ -68,8 +75,8 @@ export function TaskAttachments({ client, path, title = 'Attachments', onChanged
     <p>PNG, JPEG, WebP or PDF · up to 5 MB each · 10 files per section</p>
     {outcome && 'data' in outcome && outcome.data.canUpload && <form className="task-attachment-form" onSubmit={event => void upload(event)}>
       <label htmlFor={inputId}>Attach a document or image</label>
-      <input id={inputId} data-attachment-file ref={input} type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" disabled={busy} onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); setSuccess('') }} />
-      <button className="project-primary" disabled={busy || !file || !outcome || 'errorStatus' in outcome || outcome.data.items.length >= 10}>{busy ? 'Working…' : 'Upload attachment'}</button>
+      <input id={inputId} data-attachment-file ref={input} type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" disabled={busy || mutationsDisabled} onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); setSuccess('') }} />
+      <button className="project-primary" disabled={busy || mutationsDisabled || !file || !outcome || 'errorStatus' in outcome || outcome.data.items.length >= 10}>{busy ? 'Working…' : 'Upload attachment'}</button>
     </form>}
     {error && <p role="alert">{error}</p>}{success && <p role="status">{success}</p>}
     {!outcome ? <p role="status">Loading attachments…</p> : 'errorStatus' in outcome
@@ -82,10 +89,10 @@ export function TaskAttachments({ client, path, title = 'Attachments', onChanged
           <div className="task-feed-meta"><span>{(item.size / 1024).toFixed(1)} KB</span><span>{item.uploader?.fullName ?? 'Former user'}</span><time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time></div>
           <div className="task-create-actions">
             <button type="button" disabled={busy} onClick={() => void download(item)}>Download {item.filename}</button>
-            {item.canDelete && <button type="button" className="project-danger" disabled={busy} onClick={() => setDeleting(item.id)}>Delete attachment</button>}
+            {item.canDelete && <button type="button" className="project-danger" disabled={busy || mutationsDisabled} onClick={() => setDeleting(item.id)}>Delete attachment</button>}
           </div>
           {deleting === item.id && <div role="group" aria-label="Confirm attachment deletion"><p>Delete “{item.filename}”?</p>
-            <button type="button" className="project-danger" disabled={busy} onClick={() => void act(async () => { await client.delete(`${path}/attachments/${item.id}`); setDeleting(undefined); retry(); onChanged?.() }, 'Attachment deleted.')}>Confirm delete attachment</button>
+            <button type="button" className="project-danger" disabled={busy || mutationsDisabled} onClick={() => void act(async () => { await client.delete(`${path}/attachments/${item.id}`); setDeleting(undefined); retry(); onChanged?.() }, 'Attachment deleted.', true)}>Confirm delete attachment</button>
             <button type="button" disabled={busy} onClick={() => setDeleting(undefined)}>Cancel</button>
           </div>}
         </li>)}</ul>

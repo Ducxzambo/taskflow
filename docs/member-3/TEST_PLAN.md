@@ -1,5 +1,12 @@
 # Member 3 test plan
 
+## Task editing and submission regression on 2026-12-14
+
+- Chrome reproduced the baseline failure when saving an edit reverted a concurrent `IN_PROGRESS` status to `TODO`. The edit now sends only changed fields. The browser regression verifies the concurrent status survives and the comment draft and activity filters remain in place after saving.
+- Chrome also verifies an unsaved submission draft survives a requirements edit, saving and submitting are disabled during an intercepted file upload, and the submitted version includes the uploaded file. Submitting and accepting results refresh the activity timeline while preserving its active filter and the unsent comment.
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed Chrome, all 528 HTTP assertions, three membership-removal overlaps and Member 2's integration suite on disposable PostgreSQL.
+- All 44 unit tests passed with `npm.cmd test`. Root `npm.cmd run typecheck`, `npm.cmd run lint`, client and server builds, and strict typechecking of `server/scripts/testTaskHttp.ts` passed.
+
 ## Live Gemini task AI verification on 2026-12-14
 
 - Chrome used the saved `gemini-3.1-flash-lite` configuration through Vite, the authenticated Express API and a disposable PostgreSQL cluster with all 12 migrations. All four synthetic previews returned HTTP `200` from Gemini. Time from browser click to preview was 1.7 seconds for generation (three suggestions), 1.2 for breakdown, 1.7 for description and 1.1 for priority at a 375 px viewport.
