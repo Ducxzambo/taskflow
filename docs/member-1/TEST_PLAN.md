@@ -242,3 +242,29 @@ All 37 authentication regression checks, 17 hardening checks, client and server 
 
 ## Evidence template
 For each execution record date, commit SHA, command or request, test environment, expected vs actual status, PASS/FAIL, sanitized evidence and linked task. Never include real secrets or tokens.
+
+## TV1-AI-01 Gemini provider
+
+- `npm.cmd test` passed all 36 tests, including mocked Gemini calls for missing configuration, structured output, malformed or incomplete output, HTTP errors, network errors and an aborted response body. Mocks verify the target URL, API revision, `store: false`, token cap and per-call request count.
+- `npm.cmd run typecheck` and `npm.cmd run build` passed for the server and client. A standalone strict TypeScript check of `server/test/aiProvider.test.ts` also passed.
+- The compiled service returned `UNAVAILABLE` as expected before `GEMINI_API_KEY` was configured.
+- On 2026-12-14, the live smoke test ran the backend source with `node --import tsx --input-type=module -` from `server`, using the configured key and the default `gemini-4-hydrogen` model. The unchanged provider returned HTTP `200` and passed the Zod schema within its 20-second deadline. DEP-04 is verified.
+- Initial live attempts encountered sandbox DNS restrictions, then request timeouts and upstream `503` responses. The authenticated model lookup returned HTTP `200`. The final smoke test passed with the original provider configuration.
+
+Run from `server` after building. Supply the assigned key through the backend environment or ignored `.env` file.
+
+```powershell
+@'
+import { z } from "zod";
+import { generateStructured } from "./dist/services/aiProvider.js";
+
+const result = await generateStructured({
+  instructions: "Return a short title for this fictional task.",
+  input: "Prepare a demo release.",
+  schema: z.strictObject({ title: z.string().min(1).max(150) }),
+});
+
+console.log(result.ok ? "Gemini smoke test passed" : result.code);
+process.exitCode = result.ok ? 0 : 1;
+'@ | node --input-type=module -
+```

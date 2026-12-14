@@ -71,9 +71,9 @@ The requester explicitly requested two task areas, multiple submission attempts,
 | --- | --- | --- | --- | --- |
 | M3-13 | P2 | IN_REVIEW | M3-01, M3-06, DEP-01, DEP-03 | My Tasks shows tasks assigned to the authenticated caller in accessible projects. A project the caller can no longer access disappears from results. |
 | M3-14 | P2 | IN_REVIEW | M3-01, M3-07, DEP-02 | Kanban groups accessible tasks by approved status and reuses authorized status updates. Rejected moves leave the board consistent. |
-| M3-16 | P2 | BLOCKED | M3-01 through M3-12, DEP-04 | AI Task Generator previews task suggestions. Invalid/provider-limited responses are handled. Confirmed creation reuses authorized task creation and validation. |
-| M3-17 | P2 | BLOCKED | M3-16, M3-02 | AI Task Breakdown previews proposed steps for an accessible task. Any confirmed save uses the approved data model and rechecks permissions and validation. |
-| M3-18 | P2 | BLOCKED | M3-16, M3-04 | AI Task Description previews suggested text. A confirmed edit uses the existing task edit flow and rechecks access and payload limits. |
-| M3-19 | P2 | BLOCKED | M3-16, M3-08 | AI Priority Suggestion previews a valid enum value. A confirmed change uses the existing priority flow and rechecks permissions and validation. |
+| M3-16 | P2 | IN_REVIEW | M3-01 through M3-12, DEP-04 | AI Task Generator previews task suggestions. Invalid/provider-limited responses are handled. Confirmed creation reuses authorized task creation and validation. |
+| M3-17 | P2 | IN_REVIEW | M3-16, M3-02 | AI Task Breakdown previews ordered steps. The Owner can append them to the description draft and explicitly save through the existing task edit flow. |
+| M3-18 | P2 | IN_REVIEW | M3-16, M3-04 | AI Task Description previews suggested text. A confirmed edit uses the existing task edit flow and rechecks access and payload limits. |
+| M3-19 | P2 | IN_REVIEW | M3-16, M3-08 | AI Priority Suggestion previews a valid enum value and rationale. A confirmed change uses the existing task edit flow and rechecks permissions and validation. |
 
-On 2026-12-07 the requester authorized completion of all Member 3 functionality before a combined review. AI tasks remain blocked by the missing shared provider under DEP-04. Record actual verification in [Progress](PROGRESS.md) and [Test Plan](TEST_PLAN.md), then wait for review before marking it `DONE`.
+On 2026-12-07 the requester authorized completion of all Member 3 functionality before a combined review. The [Gemini smoke test](../member-1/TEST_PLAN.md#tv1-ai-01-gemini-provider) verified DEP-04 on 2026-12-14. The requester approved the four task AI tools and resolved [D-09](DECISIONS.md#task-ai-context-and-confirmation-on-2026-12-14). See the [verification record](TEST_PLAN.md#task-ai-verification-on-2026-12-14) for review evidence.

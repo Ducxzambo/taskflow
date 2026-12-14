@@ -85,6 +85,17 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Create task')", 'project task link');
     await click("Create task");
     await until("!!document.querySelector('#task-title-input')", "create form");
+    await click('Cancel');
+    await click('Generate tasks with AI');
+    await until("document.activeElement === document.querySelector('.task-ai-panel textarea')", 'AI generator keyboard focus');
+    await set('.task-ai-panel textarea', 'Prepare release notes for a fictional demo.');
+    await click('Generate preview');
+    await until("document.querySelector('.task-ai-results h3')?.textContent === 'AI release task'", 'AI task preview');
+    assert.equal(await evaluate("[...document.querySelectorAll('tbody a')].some(link => link.textContent === 'AI release task')"), false);
+    await click('Use suggestion');
+    await until("document.querySelector('#task-title-input')?.value === 'AI release task'", 'AI prefilled task editor');
+    assert.equal(await evaluate("document.querySelector('#task-description-input').value"), 'Prepare the release notes.');
+    assert.equal(await evaluate("document.querySelector('#task-priority-input').value"), 'MEDIUM');
     await set("#task-title-input", "Browser task");
     await evaluate("document.querySelector('#task-title-input').form.requestSubmit()");
     await until("[...document.querySelectorAll('tbody a')].some(link => link.textContent === 'Browser task')", "created list");
@@ -100,6 +111,36 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click("Save changes");
     await until("document.querySelector('#task-title')?.textContent === 'Browser task edited' && !document.querySelector('#task-title-input')", "saved detail");
     await until("document.querySelector('.task-activity')?.textContent.includes('Updated task')", 'activity after task update');
+    const requirements = '.task-requirements > .project-task-description';
+    for (const [tool, preview, apply] of [
+      ['Break down with AI', '.task-ai-steps li', 'Add steps to description'],
+      ['Suggest description with AI', '.task-ai-panel .project-task-description', 'Use suggestion'],
+      ['Suggest priority with AI', '.task-ai-panel [data-priority=HIGH]', 'Use suggestion'],
+    ]) {
+      const before = await evaluate(`document.querySelector(${text(requirements)}).textContent`);
+      await until(`[...document.querySelectorAll('button')].some(button => button.textContent === ${text(tool)})`, tool);
+      await click(tool);
+      await until("!!document.querySelector('.task-ai-panel textarea')", 'AI task context');
+      assert.equal(await evaluate("document.querySelector('.task-ai-panel textarea').value"), '');
+      await set('.task-ai-panel textarea', 'A fictional release is due today.');
+      await click('Generate preview');
+      await until(`!!document.querySelector(${text(preview)})`, `${tool} preview`);
+      assert.equal(await evaluate(`document.querySelector(${text(requirements)}).textContent`), before);
+      await click(apply);
+      await until("!!document.querySelector('#task-description-input')", `${tool} confirmation form`);
+      if (tool === 'Break down with AI') {
+        assert.equal(await evaluate("document.querySelector('#task-description-input').value"),
+          'Prepare the release notes.\n\nSuggested steps\n1. Collect the changes.\n2. Verify the release notes.');
+      }
+      assert.equal(await evaluate(`document.querySelector(${text(requirements)}).textContent`), before);
+      await click('Save changes');
+      await until(`[...document.querySelectorAll('button')].some(button => button.textContent === ${text(tool)})`, `${tool} saved`);
+      if (tool === 'Suggest priority with AI') {
+        assert.equal(await evaluate("document.querySelector('.project-task-detail__fields [data-priority=HIGH]')?.textContent"), 'High');
+      } else {
+        assert.equal(await evaluate(`document.querySelector(${text(requirements)}).textContent.includes(${text(tool === 'Break down with AI' ? 'Suggested steps' : 'Verify the release package')})`), true);
+      }
+    }
     await until("document.querySelector('.task-attachments')?.textContent.includes('No attachments yet.')", 'empty attachments');
     const pdfPath = join(profile, 'browser-report.pdf');
     writeFileSync(pdfPath, '%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF');
@@ -267,6 +308,10 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("[...document.querySelectorAll('.my-tasks a')].some(link => link.textContent === 'Browser task edited')", 'mobile assigned task loaded');
     await click('Browser task edited');
     await until("!!document.querySelector('#task-title')", 'mobile task detail');
+    await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Break down with AI')", 'mobile AI tools');
+    await click('Break down with AI');
+    assert.equal(await evaluate("document.querySelector('.task-ai-panel textarea').getBoundingClientRect().right <= innerWidth"), true);
+    await click('Close AI tools');
     assert.equal(await evaluate("document.querySelectorAll('main').length"), 1);
     await click('Back to tasks');
     await until("!!document.querySelector('.task-filters[aria-label=\"Task filters\"]')", 'mobile task list');
@@ -284,6 +329,6 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click("Delete task");
     await click("Confirm delete");
     await until(`location.pathname === '/projects/${projectId}/tasks' && document.body.textContent.includes('No tasks in this project.')`, "deletion");
-    console.log("Chrome passed shared login, project creation, member invitation, project-to-task navigation, create/edit/assign/status, requirement/result attachments, private drafts, revision requests, second submissions, owner acceptance, preserved versions, comments/activity/notifications, dashboard counts and task links, My Tasks, week/month calendars, title filter, mobile Kanban, and deletion.");
+    console.log("Chrome passed the four AI previews and confirmed saves, mobile AI controls, shared login, project creation, member invitation, project-to-task navigation, create/edit/assign/status, requirement/result attachments, private drafts, revision requests, second submissions, owner acceptance, preserved versions, comments/activity/notifications, dashboard counts and task links, My Tasks, week/month calendars, title filter, mobile Kanban, and deletion.");
   } finally { ws?.close(); chrome.kill(); vite.kill(); }
 }

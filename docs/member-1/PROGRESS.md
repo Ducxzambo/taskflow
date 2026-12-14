@@ -1,7 +1,11 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-06
+Last updated: 2026-12-14
+
+## Shared Gemini provider
+
+TV1-AI-01 is `IN_REVIEW`. The requester selected Gemini and approved the backend integration after core Task Management verification. `generateStructured` accepts server instructions, validated text input and a Zod schema. It returns typed data or a safe error code. DEP-04 was verified on 2026-12-14 through a live request with the default model and a Zod-validated synthetic result. See the [verification record](TEST_PLAN.md#tv1-ai-01-gemini-provider).
 
 ## Completed work
 

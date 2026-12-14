@@ -1,5 +1,11 @@
 # Member 3 progress
 
+## Task AI on 2026-12-14
+
+M3-16 through M3-19 are IN_REVIEW. The four tools offer Owner-only previews with separate confirmation. Project suggestions prefill task creation. Breakdown appends steps to an editable description. Description and priority suggestions prefill their existing edit controls. The outbound Gemini input contains only Owner-entered text. The shared provider and existing task mutations handle validation, and the two preview endpoints share a bounded per-owner rate limit.
+
+Client and server checks passed, including 36 unit tests and the isolated PostgreSQL/Chrome suite. See the [verification record](TEST_PLAN.md#task-ai-verification-on-2026-12-14) for live-provider results and any limits on verification.
+
 ## Detailed task activity on 2026-12-11
 
 M3-30 is IN_REVIEW. The approved scope adds structured task/comment/file/submission events, grouped changes, actor/assignee snapshots and Unicode-safe text previews. The English timeline groups by day, includes second/timezone precision, expandable details and actor/category/date filters. Legacy history still renders. Draft actions/downloads are excluded; new public writes refresh activity without losing unsaved draft text.

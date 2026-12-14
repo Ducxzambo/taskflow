@@ -41,6 +41,7 @@ try {
   process.env.DATABASE_URL = `postgresql://taskflowqa@127.0.0.1:${port}/postgres`;
   process.env.JWT_SECRET = randomBytes(32).toString("hex");
   process.env.FILE_STORAGE_ROOT = join(cluster, '..', 'objects');
+  process.env.GEMINI_API_KEY = '';
   const { app } = await import("../src/app.js");
   const { prisma } = await import("../src/config/database.js");
   disconnect = () => prisma.$disconnect();
@@ -272,12 +273,18 @@ try {
   await verifySubmissionHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, outsider.id);
   const { verifyActivityHttp } = await import('./activityHttp.js');
   await verifyActivityHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, owner.id);
-  if (process.env.TASKFLOW_BROWSER_TEST === "1") {
-    // The same isolated project owner also exercises the administrator UI copy.
-    await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
-    const { verifyTaskBrowser } = await import("./taskBrowser.js");
-    await verifyTaskBrowser(base, project.id, owner.email, password);
-  }
+  const { verifyTaskAiHttp, withTaskAiProviderMock } = await import('./taskAiHttp.js');
+  await withTaskAiProviderMock(async (inputs) => {
+    await verifyTaskAiHttp(prisma, base, request, inputs, {
+      ownerToken: outsideToken, memberToken, outsiderToken: ownerToken, memberEmail: member.email, otherProjectId: project.id,
+    });
+    if (process.env.TASKFLOW_BROWSER_TEST === "1") {
+      // The same isolated project owner also exercises the administrator UI copy.
+      await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
+      const { verifyTaskBrowser } = await import("./taskBrowser.js");
+      await verifyTaskBrowser(base, project.id, owner.email, password);
+    }
+  });
   console.log(`${checks} task/collaboration/attachment HTTP checks and 3 membership-removal overlaps passed before the Member 2 suite.`);
   const tv2Database = 'taskflow_tv2_test_combined';
   run('psql', [...options, '-c', `CREATE DATABASE ${tv2Database}`]);

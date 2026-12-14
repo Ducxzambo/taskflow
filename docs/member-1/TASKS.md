@@ -14,7 +14,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | TV1-ADMIN-02 | P1 | Admin project management | DONE | The requester approved the verified local list, search, pagination, statistics, detail and confirmed deletion. Deployment dependency checks remain part of integration. |
 | TV1-TEST-01 | P0/P1 | Integration and security testing | PROPOSED | Recorded Postman/UI evidence and regression checks |
 | TV1-DOC-02 | P1 | Implementation guide | PROPOSED | Reproducible setup and module integration guide; input from Members 2/3 |
-| TV1-AI-01 | P2 | Shared AI provider configuration | PROPOSED | Core Task Management verified first; approved provider, server-only secrets and safe error handling |
+| TV1-AI-01 | P2 | Shared Gemini provider configuration | IN_REVIEW | Server-only key, Zod-validated structured results, bounded calls and safe errors. Automated checks and the 2026-12-14 live Gemini smoke test passed. |
 | TV1-DEPLOY-01 | P2 | Public deployment | PROPOSED | MVP stable, security review and end-to-end public verification |
 
 ## TV1-AUTH-01 endpoint status

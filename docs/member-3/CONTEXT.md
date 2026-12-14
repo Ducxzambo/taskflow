@@ -1,5 +1,9 @@
 # Member 3 context
 
+## Task AI checkpoint on 2026-12-14
+
+M3-16 through M3-19 are IN_REVIEW. Owner tools generate task ideas, break down tasks, suggest descriptions and recommend priorities through the shared Gemini provider. Only the Owner's submitted brief is used as context. The standard creation or edit screen handles confirmation and server-side validation. The AI previews use the current schema and write no task data. See [verification evidence](TEST_PLAN.md#task-ai-verification-on-2026-12-14).
+
 ## Detailed task activity checkpoint on 2026-12-11
 
 M3-30 is IN_REVIEW. Structured transactional events cover task edits/creation, comments, requirement files and public submission/review outcomes. The English timeline supports day groups, before/after details, actor/category/date filters and bounded previews. Private draft activity and downloads are excluded. Migration 20261211000000_detailed_task_activity is deployed locally after separate requester approval; all eight migrations are applied. Old history and existing rows/file metadata were verified unchanged. API_CONTRACT.md and TEST_PLAN.md record the current behavior and evidence.

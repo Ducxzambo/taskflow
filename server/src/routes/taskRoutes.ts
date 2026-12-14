@@ -5,6 +5,7 @@ import { changeComment, getTaskFeed, getNotifications, readNotification } from '
 import { checkAttachmentUpload, deleteAttachment, getAttachment, getAttachments, postAttachment } from '../controllers/attachmentController.js';
 import { MAX_ATTACHMENT_BYTES } from '../validators/attachmentValidator.js';
 import { getSubmissions, writeSubmission } from '../controllers/submissionController.js';
+import { suggestTaskAi } from "../controllers/taskAiController.js";
 
 export const taskRoutes = Router();
 
@@ -28,6 +29,8 @@ const taskJsonError: ErrorRequestHandler = (error: unknown, _request, response, 
 };
 
 taskRoutes.post("/projects/:projectId/tasks", authenticate, json({ limit: "16kb" }), taskJsonError, postProjectTask);
+taskRoutes.post("/projects/:projectId/tasks/ai-suggestions", authenticate, json({ limit: "16kb" }), taskJsonError, suggestTaskAi);
+taskRoutes.post("/projects/:projectId/tasks/:taskId/ai-suggestions", authenticate, json({ limit: "16kb" }), taskJsonError, suggestTaskAi);
 taskRoutes.patch("/projects/:projectId/tasks/:taskId", authenticate, json({ limit: "16kb" }), taskJsonError, changeProjectTask);
 taskRoutes.delete("/projects/:projectId/tasks/:taskId", authenticate, changeProjectTask);
 taskRoutes.get("/tasks/me", authenticate, listMyTasks);

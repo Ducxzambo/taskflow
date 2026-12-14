@@ -247,6 +247,16 @@
   color: #202534; background: #fff; border: 1px solid #b5becb; border-radius: 6px;
 }
 .task-create-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.task-ai-panel { margin-inline: .75rem; margin-bottom: 1rem; min-width: 0; border: 1px solid var(--task-divider); border-radius: 10px; }
+.task-ai-panel h2, .task-ai-results h3, .task-ai-help { margin: 0; }
+.task-ai-panel h2 { margin-bottom: .75rem; }
+.task-ai-panel h3 { margin-top: 0; }
+.task-ai-panel form > .task-create-actions { margin-block: .75rem; }
+.task-ai-help { color: var(--task-muted); }
+.task-ai-steps { overflow-wrap: anywhere; }
+.task-ai-results { list-style: none; padding: 0; margin: 0; }
+.task-ai-results > li { padding-block: .75rem; border-top: 1px solid var(--task-divider); overflow-wrap: anywhere; }
+.task-ai-results > li > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .task-list-actions { padding: 0 16px 16px; }
 .task-collaboration { display: grid; gap: 28px; padding-top: 24px; border-top: 1px solid var(--task-divider); }
 .task-comment-form { display: grid; gap: 10px; margin-bottom: 20px; }

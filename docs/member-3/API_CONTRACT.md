@@ -1,5 +1,20 @@
 # Task API contract
 
+## Task AI previews (2026-12-14)
+
+Both endpoints require the current project owner and return `200` with `{success:true,data}`. Requests use a strict JSON body with a trimmed `brief` of 1–2,000 characters. Only that brief and the tool instructions go to the shared Gemini provider. The task lookup checks the project/task association and selects only the owner ID.
+
+| Endpoint | Additional input | `data` |
+| --- | --- | --- |
+| `POST /api/projects/:projectId/tasks/ai-suggestions` | None | `{suggestions:[{title,description,priority}]}` with 1–3 items |
+| `POST /api/projects/:projectId/tasks/:taskId/ai-suggestions` | `kind: breakdown` | `{kind,steps}` with 2–6 steps |
+| Same task endpoint | `kind: description` | `{kind,description}` |
+| Same task endpoint | `kind: priority` | `{kind,priority,reason}` |
+
+Titles, descriptions and priorities follow task field limits and enums. Steps are at most 220 characters each and the priority explanation is at most 300 characters. Previews use `Cache-Control: private, no-store` and create no database rows. The standard task form handles confirmation through the existing create and edit endpoints. Breakdown appends a numbered list to the draft description. All saved fields go through the existing permissions and validators.
+
+Invalid input returns `400`, unauthenticated access `401`, an accessible project with a non-owner caller `403`, and missing or inaccessible resources including mismatched IDs `404`. A local limit of six provider attempts per owner per minute applies across the four tools in each server process. Local and upstream rate limits return `429`, with `Retry-After` on the local limit. Gemini configuration, provider and timeout errors return `503`, `502` and `504` respectively. Invalid provider output returns `502`.
+
 ## Detailed task activity (2026-12-11)
 
 `GET /api/projects/:projectId/tasks/:taskId/activity` retains authenticated current-project scope, private/no-store responses and cursor pagination. Query fields are strict: `limit` (default 20, maximum 50), optional positive `cursor`, `category=task|comments|files|submissions`, positive `actorId`, and ISO timestamps `from` (inclusive) / `to` (exclusive). Invalid or reversed ranges return `400`. Missing/inaccessible tasks return indistinguishable `404`; actor options are never queried before task authorization.
@@ -90,7 +105,7 @@ The requester authorized all remaining core Member 3 functions for combined revi
 - `GET /api/tasks/me` accepts the same queries and intersects them with the caller's assignment and current project access. Items additionally include `projectId` and `project.name`. Membership revocation removes the project from this result.
 - `createdAt` is nullable for legacy rows and defaults to the database time for new rows. It is never writable through this API. Lists remain unpaginated and large project behavior is a scaling review item.
 - Kanban reuses the list query and PATCH endpoint. Authorized status controls support keyboard interaction. Failed saves preserve the displayed server value.
-- All task routes use `Cache-Control: private, no-store`. AI endpoints await the shared provider under DEP-04. The requester confirmed that the team has not started that dependency.
+- Task routes use `Cache-Control: private, no-store`. See [Task AI previews](#task-ai-previews-2026-12-14) for the Gemini endpoints.
 
 ## Status
 

@@ -1,5 +1,12 @@
 # Member 3 test plan
 
+## Task AI verification on 2026-12-14
+
+- `npm.cmd test` passed all 36 tests. Typechecking, lint, server/client builds and strict TypeScript checking of the integration scripts passed.
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 286 HTTP assertions, three membership-removal overlaps and Member 2's original suite. The suite uses disposable PostgreSQL and a mocked Gemini transport. It verifies authentication, Owner authorization, cross-project task IDs, exact outbound brief content, invalid and rate-limited responses, and preview absence of task/activity writes.
+- Chrome verified all four previews, editable prefills, explicit save and mobile AI controls. The existing creation, editing, submission, collaboration, calendars and mobile Kanban flows also passed. The first sandbox run hit Windows loopback error 10013. The run with local loopback access passed.
+- The live smoke test used only synthetic briefs. The configured Gemini model timed out on all four requests and returned HTTP `503` during a follow-up generator test. A diagnostic run with `gemini-3.8-flash` returned HTTP `200` with a valid generator response, but its four-tool rerun timed out. End-to-end verification with live Gemini remains pending. The diagnostic model override was scoped to the test process.
+
 ## Detailed activity verification on 2026-12-11
 
 - Root/client builds, typechecks, lint and strict checking of the HTTP/activity/browser scripts passed. `npm.cmd test` passed 18 unit tests, including Unicode preview limits, invalid activity filters/ranges and rejection of accidental storage-key metadata. `npm.cmd run test:db` preserved a legacy activity row with null new fields through the additive migration.

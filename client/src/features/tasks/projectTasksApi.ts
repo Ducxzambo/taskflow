@@ -15,6 +15,12 @@ export type TaskCreationOptions = {
   assignees: { id: number; fullName: string }[]
 }
 
+export type TaskSuggestion = { title: string; description: string; priority: ProjectTask['priority'] }
+export type TaskAiSuggestion =
+  | { kind: 'breakdown'; steps: string[] }
+  | { kind: 'description'; description: string }
+  | { kind: 'priority'; priority: ProjectTask['priority']; reason: string }
+
 export function isTaskRouteId(value: string | undefined): value is string {
   return value !== undefined && /^[1-9][0-9]*$/.test(value) && Number(value) <= 2_147_483_647
 }

@@ -7,6 +7,8 @@ const serverEnvironment = z.object({
   JWT_SECRET: z.string().refine((value) => Buffer.byteLength(value, "utf8") >= 32, {
     message: "JWT_SECRET must be at least 32 bytes",
   }),
+  GEMINI_API_KEY: z.string().trim().optional(),
+  GEMINI_MODEL: z.string().trim().optional().transform((model) => model || "gemini-4-hydrogen"),
 });
 
 export const environment = serverEnvironment.parse(process.env);

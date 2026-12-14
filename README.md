@@ -85,4 +85,6 @@ Create local sample accounts, six projects and 24 tasks with `npm.cmd run db:see
 - [Progress and pending work](docs/member-3/PROGRESS.md)
 - [Demo presentation](docs/member-3/PRESENTATION.html)
 
-Task AI generation, breakdown, description and priority suggestions depend on Member 1's shared backend AI provider. That integration is absent from this checkout. These four tasks remain blocked under DEP-04.
+Project owners can select **Generate tasks with AI** on the project task list. Task details offer **Break down with AI**, **Suggest description with AI** and **Suggest priority with AI**. The AI preview uses the non-sensitive brief entered for that request. Owners review and confirm changes in the standard task form.
+
+Set `GEMINI_API_KEY` in the backend environment to enable the shared Gemini service. `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. The [live provider smoke test](docs/member-1/TEST_PLAN.md#tv1-ai-01-gemini-provider) verified DEP-04. See the [AI API contract](docs/member-3/API_CONTRACT.md#task-ai-previews-2026-12-14) for access, validation and provider errors.

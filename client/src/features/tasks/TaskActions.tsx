@@ -3,15 +3,25 @@ import type { AxiosInstance } from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/authContext'
 import { CreateTaskForm } from './CreateTaskForm'
+import { TaskAiPanel } from './TaskAiPanel'
+import { TaskPriority } from './ProjectTaskFields'
 import { useTaskRequest } from './useTaskRequest'
-import { projectTasksPath, type ProjectTask, type TaskCreationOptions } from './projectTasksApi'
+import { projectTasksPath, type ProjectTask, type TaskAiSuggestion, type TaskCreationOptions } from './projectTasksApi'
+
+const taskAiTools = [
+  { kind: 'breakdown', label: 'Break down with AI' },
+  { kind: 'description', label: 'Suggest description with AI' },
+  { kind: 'priority', label: 'Suggest priority with AI' },
+] as const
+
+type TaskEditPrefill = Partial<Pick<ProjectTask, 'description' | 'priority'>>
 
 export function TaskActions({ client, projectId, task, onSaved }: {
   client: AxiosInstance; projectId: string; task: ProjectTask; onSaved: () => void
 }) {
   const { session } = useAuth()
   const { outcome, retry } = useTaskRequest<TaskCreationOptions>(client, projectTasksPath(projectId) + '/options')
-  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<{ mode: 'edit'; initial?: TaskEditPrefill } | { mode: 'ai'; tool: typeof taskAiTools[number] } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -20,6 +30,17 @@ export function TaskActions({ client, projectId, task, onSaved }: {
   if ('errorStatus' in outcome) return <div><p role="alert">Could not load task permissions.</p><button onClick={retry}>Retry permissions</button></div>
   const options = outcome.data
   const canChangeStatus = options.canCreate || (session.status === 'signedIn' && session.user.id === task.assigneeId)
+
+  function reviewSuggestion(suggestion: TaskAiSuggestion) {
+    if (suggestion.kind === 'breakdown') {
+      const steps = suggestion.steps.map((step, index) => `${index + 1}. ${step}`).join('\n')
+      const description = [task.description, `Suggested steps\n${steps}`].filter(Boolean).join('\n\n')
+      setForm({ mode: 'edit', initial: { description } })
+    } else {
+      const initial = suggestion.kind === 'description' ? { description: suggestion.description } : { priority: suggestion.priority }
+      setForm({ mode: 'edit', initial })
+    }
+  }
 
   async function remove() {
     setBusy(true)
@@ -33,10 +54,27 @@ export function TaskActions({ client, projectId, task, onSaved }: {
   }
   return <section aria-label="Task actions" className="task-actions">
     {error && <p role="alert">{error}</p>}
-    {options.canCreate && (editing
-      ? <CreateTaskForm task={task} client={client} projectId={projectId} options={options} onCancel={() => setEditing(false)} onCreated={() => { setEditing(false); onSaved() }} />
-      : <div className="task-create-actions"><button className="project-primary" onClick={() => setEditing(true)}>Edit task</button><button className="project-danger" onClick={() => setDeleting(true)}>Delete task</button></div>)}
-    {!editing && canChangeStatus && <TaskStatusControl client={client} projectId={projectId} task={task} onSaved={onSaved} />}
+    {options.canCreate && !form && !deleting && <div className="task-create-actions">
+      <button className="project-primary" type="button" onClick={() => setForm({ mode: 'edit' })}>Edit task</button>
+      {taskAiTools.map(tool => <button key={tool.kind} type="button" onClick={() => setForm({ mode: 'ai', tool })}>{tool.label}</button>)}
+      <button className="project-danger" type="button" onClick={() => setDeleting(true)}>Delete task</button>
+    </div>}
+    {options.canCreate && form?.mode === 'edit' && <CreateTaskForm task={task} client={client} projectId={projectId}
+      options={options} initial={form.initial} onCancel={() => setForm(null)} onCreated={() => { setForm(null); onSaved() }} />}
+    {options.canCreate && form?.mode === 'ai' && <TaskAiPanel<TaskAiSuggestion> client={client}
+      path={projectTasksPath(projectId, task.id) + '/ai-suggestions'} title={form.tool.label} kind={form.tool.kind}
+      onClose={() => setForm(null)} renderResult={(suggestion) => <>
+        {suggestion.kind === 'breakdown' && <ol className="task-ai-steps">
+          {suggestion.steps.map((step, index) => <li key={index}>{step}</li>)}
+        </ol>}
+        {suggestion.kind === 'description' && <p className="project-task-description">{suggestion.description}</p>}
+        {suggestion.kind === 'priority' && <div><TaskPriority priority={suggestion.priority} />
+          <p className="project-task-description">{suggestion.reason}</p></div>}
+        <button type="button" onClick={() => reviewSuggestion(suggestion)}>
+          {suggestion.kind === 'breakdown' ? 'Add steps to description' : 'Use suggestion'}
+        </button>
+      </>} />}
+    {!form && !deleting && canChangeStatus && <TaskStatusControl client={client} projectId={projectId} task={task} onSaved={onSaved} />}
     {deleting && <div role="group" aria-label="Confirm task deletion">
       <p>Delete “{task.title}”? This permanently removes the task.</p>
       <button className="project-danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Confirm delete'}</button>

@@ -1,5 +1,9 @@
 # Member 3 decisions
 
+## Task AI context and confirmation on 2026-12-14
+
+The requester approved the four Member 3 task AI tools and chose to send only the text an Owner enters for the current preview. Server-side access checks use project ownership and scoped task IDs. Stored project/task fields, files, comments and submissions are excluded from automatic context. Task generation prefills the create form. Breakdown appends a numbered list to the existing description in an editable draft. Description and priority suggestions prefill the corresponding fields in the edit form. The user confirms through the existing save action, where the server checks permission and validates the current payload. This resolves D-09 for M3-16 through M3-19.
+
 ## Detailed task activity on 2026-12-11
 
 The requester selected task history, safe summaries, mutation-only logging and a timeline with actor/action/date filters. The approved plan groups each operation into a structured event, captures actor/assignee names and uses 200-character Unicode-safe previews with original lengths. Public excerpts remain historical records until task deletion. Private drafts, downloads, raw bytes, storage keys and credentials are excluded. Submission/review status transitions are part of their semantic event, and assignment-related supersession includes its reason without disclosing private draft state.
@@ -52,7 +56,6 @@ Functional Specification 02 is still a draft. The M3-01 approval covers the proj
 | D-06 | Confirm API prefix, response/error envelope, ID syntax, validation and missing/forbidden status codes, including the cross-project case. | Enables consistent clients and error handling and limits disclosure. | Member 1 and Member 2 with Member 3 |
 | D-07 | Confirm search fields, matching, allowed filters, sort fields/defaults/ties and pagination. | Determines query validation and predictable list results. | Member 2 with Member 3 |
 | D-08 | Confirm shared UI assignment, the demo scope and which advanced features are release requirements. | Controls ownership and release sequencing. | Team |
-| D-09 | Confirm approved AI context fields, output shapes and the save flow for each suggestion type. | Keeps AI requests scoped and preserves authorization on confirmed writes. | Member 1 and Member 2 with Member 3 |
 
 When a decision is approved, record the approving source, date, rationale, affected modules and any relevant rejected alternatives. Update the [API contract](API_CONTRACT.md) when approval changes a public interface.
 
