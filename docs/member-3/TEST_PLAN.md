@@ -1,5 +1,11 @@
 # Member 3 test plan
 
+## Live Gemini task AI verification on 2026-12-14
+
+- Chrome used the saved `gemini-3.1-flash-lite` configuration through Vite, the authenticated Express API and a disposable PostgreSQL cluster with all 12 migrations. All four synthetic previews returned HTTP `200` from Gemini. Time from browser click to preview was 1.7 seconds for generation (three suggestions), 1.2 for breakdown, 1.7 for description and 1.1 for priority at a 375 px viewport.
+- The preview and prefilled form left task and activity data intact. Explicit confirmation persisted task creation, appended breakdown steps, saved a Vietnamese description and set `HIGH` priority for a blocked release. Ineligible callers, mismatched projects and invalid input did not reach Gemini. The Member UI hid the AI actions.
+- The first live run exposed an 8-second browser deadline while the provider allowed 15 seconds. A Chrome fixture with a valid response after 8.5 seconds reproduced the failure. The regression passed with a 20-second AI preview deadline. The combined mocked-provider suite passed all 528 HTTP assertions, the three membership-removal overlaps, Chrome and Member 2's original suite. The 44 unit tests, client lint/build and strict integration script typecheck also passed.
+
 ## Member 1 integration verification on 2026-12-14
 
 - Prisma generation and validation passed. `npm.cmd run test:db` passed against a disposable PostgreSQL cluster with both sets of migrations. Application migration deployment is a separate operation.
@@ -12,7 +18,7 @@
 - `npm.cmd test` passed all 36 tests. Typechecking, lint, server/client builds and strict TypeScript checking of the integration scripts passed.
 - `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 286 HTTP assertions, three membership-removal overlaps and Member 2's original suite. The suite uses disposable PostgreSQL and a mocked Gemini transport. It verifies authentication, Owner authorization, cross-project task IDs, exact outbound brief content, invalid and rate-limited responses, and preview absence of task/activity writes.
 - Chrome verified all four previews, editable prefills, explicit save and mobile AI controls. The existing creation, editing, submission, collaboration, calendars and mobile Kanban flows also passed. The first sandbox run hit Windows loopback error 10013. The run with local loopback access passed.
-- The live smoke test used only synthetic briefs. The configured Gemini model timed out on all four requests and returned HTTP `503` during a follow-up generator test. A diagnostic run with `gemini-3.8-flash` returned HTTP `200` with a valid generator response, but its four-tool rerun timed out. End-to-end verification with live Gemini remains pending. The diagnostic model override was scoped to the test process.
+- At this checkpoint, the live smoke test used synthetic briefs. The previous transport and configured model timed out on all four requests and returned HTTP `503` during a follow-up generator test. A diagnostic run with `gemini-3.8-flash` returned HTTP `200` with a valid generator response, but its four-tool rerun timed out. The diagnostic model override was scoped to the test process. The [Flash-Lite verification above](#live-gemini-task-ai-verification-on-2026-12-14) records the later integration result.
 
 ## Detailed activity verification on 2026-12-11
 

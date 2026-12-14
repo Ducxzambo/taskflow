@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import type { PrismaClient } from "@prisma/client";
 import { defaultGeminiModel } from "../src/config/ai.js";
 
@@ -23,6 +24,10 @@ export async function withTaskAiProviderMock(run: (inputs: string[]) => Promise<
     inputs.push(input.brief);
 
     if (input.brief === "Simulate Gemini rate limiting") return new Response(null, { status: 429 });
+    if (input.brief === "Prepare release notes for a fictional demo.") {
+      // Exercise a response beyond the ordinary client deadline and within the AI deadline.
+      await delay(8_500, undefined, { signal: options?.signal ?? undefined });
+    }
     const properties = body.generationConfig.responseJsonSchema.properties;
     let output = Object.hasOwn(properties, "suggestions") ? { suggestions: [generatedTask] }
       : Object.hasOwn(properties, "steps") ? breakdown

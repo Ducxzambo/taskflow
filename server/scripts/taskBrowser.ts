@@ -213,7 +213,9 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("document.activeElement === document.querySelector('.task-ai-panel textarea')", 'AI generator keyboard focus');
     await set('.task-ai-panel textarea', 'Prepare release notes for a fictional demo.');
     await click('Generate preview');
-    await until("document.querySelector('.task-ai-results h3')?.textContent === 'AI release task'", 'AI task preview');
+    await until("!!document.querySelector('.task-ai-results h3, .task-ai-panel [role=alert]')", 'slow AI task preview');
+    assert.equal(await evaluate("document.querySelector('.task-ai-results h3')?.textContent"), 'AI release task',
+      'A valid Gemini response arriving after the ordinary client deadline must appear in the preview');
     assert.equal(await evaluate("[...document.querySelectorAll('tbody a')].some(link => link.textContent === 'AI release task')"), false);
     await click('Use suggestion');
     await until("document.querySelector('#task-title-input')?.value === 'AI release task'", 'AI prefilled task editor');

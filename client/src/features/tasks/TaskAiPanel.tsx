@@ -2,6 +2,9 @@ import { isAxiosError, type AxiosInstance } from 'axios'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { TaskAiSuggestion } from './projectTasksApi'
 
+// Allow for the provider's 15-second deadline and API overhead.
+const previewTimeoutMs = 20_000
+
 export function TaskAiPanel<Result>({ client, path, title, kind, onClose, renderResult }: {
   client: AxiosInstance
   path: string
@@ -38,7 +41,10 @@ export function TaskAiPanel<Result>({ client, path, title, kind, onClose, render
     setResult(null)
     try {
       const body = kind ? { brief: input, kind } : { brief: input }
-      const response = await client.post<{ success: true; data: Result }>(path, body, { signal: controller.signal })
+      const response = await client.post<{ success: true; data: Result }>(path, body, {
+        signal: controller.signal,
+        timeout: previewTimeoutMs,
+      })
       if (!controller.signal.aborted) setResult(response.data.data)
     } catch (cause) {
       if (controller.signal.aborted) return
