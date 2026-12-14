@@ -227,14 +227,30 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click("Browser task");
     await until("!!document.querySelector('#task-title')", "detail");
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Edit task')", "edit action");
+    await until("!!document.querySelector('select[name=activityCategory]') && !!document.querySelector('#task-comment-body')", 'activity filters and comment editor');
+    await set('select[name=activityCategory]', 'comments');
+    await click('Apply activity filters');
+    await until("document.querySelector('.task-activity')?.textContent.includes('No matching activity.')", 'active comment filter');
+    await set('#task-comment-body', 'Unsaved comment while editing the task');
     await click("Edit task");
     await until("!!document.querySelector('#task-title-input')", "edit form");
+    assert.equal(await evaluate("document.querySelector('#task-status-input').value"), 'TODO');
+    const parallelStatus = await command('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `
+      fetch('/api' + location.pathname, { method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + sessionStorage.getItem('taskflow.auth.token'), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'IN_PROGRESS' }),
+      }).then(response => response.status)` });
+    assert.equal(parallelStatus.result.value, 200);
     await set("#task-title-input", "Browser task edited");
-    await set("#task-status-input", "IN_PROGRESS");
     await set("#task-assignee-input", "1");
     await set("#task-deadline-input", "2030-01-02T10:30");
     await click("Save changes");
     await until("document.querySelector('#task-title')?.textContent === 'Browser task edited' && !document.querySelector('#task-title-input')", "saved detail");
+    assert.equal(await evaluate("document.querySelector('.project-task-detail__fields [data-status]')?.dataset.status"), 'IN_PROGRESS', 'Saving unrelated fields preserves the concurrent status change');
+    assert.equal(await evaluate("document.querySelector('select[name=activityCategory]').value"), 'comments');
+    assert.equal(await evaluate("document.querySelector('#task-comment-body').value"), 'Unsaved comment while editing the task');
+    await set('#task-comment-body', '');
+    await click('Clear activity filters');
     await until("document.querySelector('.task-activity')?.textContent.includes('Updated task')", 'activity after task update');
     const requirements = '.task-requirements > .project-task-description';
     for (const [tool, preview, apply] of [
@@ -259,11 +275,10 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
       }
       assert.equal(await evaluate(`document.querySelector(${text(requirements)}).textContent`), before);
       await click('Save changes');
-      await until(`[...document.querySelectorAll('button')].some(button => button.textContent === ${text(tool)})`, `${tool} saved`);
       if (tool === 'Suggest priority with AI') {
-        assert.equal(await evaluate("document.querySelector('.project-task-detail__fields [data-priority=HIGH]')?.textContent"), 'High');
+        await until("document.querySelector('.project-task-detail__fields [data-priority=HIGH]')?.textContent === 'High'", `${tool} saved`);
       } else {
-        assert.equal(await evaluate(`document.querySelector(${text(requirements)}).textContent.includes(${text(tool === 'Break down with AI' ? 'Suggested steps' : 'Verify the release package')})`), true);
+        await until(`document.querySelector(${text(requirements)}).textContent.includes(${text(tool === 'Break down with AI' ? 'Suggested steps' : 'Verify the release package')})`, `${tool} saved`);
       }
     }
     await until("document.querySelector('.task-attachments')?.textContent.includes('No attachments yet.')", 'empty attachments');
@@ -288,11 +303,35 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click('New submission');
     await until("!!document.querySelector('[data-submission-body]')", 'private submission draft');
     await set('[data-submission-body]', 'Browser submitted results');
+    await click('Edit task');
+    await until("!!document.querySelector('#task-description-input')", 'task edit alongside a private draft');
+    await set('#task-description-input', 'Updated requirements while drafting results');
+    await click('Save changes');
+    await until(`document.querySelector(${text(requirements)})?.textContent === 'Updated requirements while drafting results'`, 'requirements saved alongside draft');
+    assert.equal(await evaluate("document.querySelector('[data-submission-body]').value"), 'Browser submitted results');
     await until("!!document.querySelector('.task-submission-draft [data-attachment-file]')", 'draft file permissions loaded');
     const submissionDocument = await command('DOM.getDocument');
     const submissionInput = await command('DOM.querySelector', { nodeId: submissionDocument.root.nodeId, selector: '.task-submission-draft [data-attachment-file]' });
     await command('DOM.setFileInputFiles', { nodeId: submissionInput.nodeId, files: [pdfPath] });
-    await evaluate("document.querySelector('.task-submission-draft .task-attachment-form button').click()");
+    let uploadRequestId: string | undefined;
+    const uploadPaused = ({ data }: MessageEvent) => {
+      const event = JSON.parse(String(data));
+      if (event.method === 'Fetch.requestPaused' && event.params.request.method === 'POST') uploadRequestId = event.params.requestId;
+    };
+    ws.addEventListener('message', uploadPaused);
+    await command('Fetch.enable', { patterns: [{ urlPattern: origin + '/api/projects/*/tasks/*/submissions/*/attachments*' }] });
+    try {
+      await evaluate("document.querySelector('.task-submission-draft .task-attachment-form button').click()");
+      await wait(() => uploadRequestId, 'result file upload in flight');
+      assert.equal(await evaluate("[...document.querySelectorAll('.task-submission-draft button')].find(button => button.textContent === 'Save draft')?.disabled"), true,
+        'Saving is blocked during the result file upload');
+      assert.equal(await evaluate("[...document.querySelectorAll('.task-submission-draft button')].find(button => button.textContent === 'Submit work')?.disabled"), true,
+        'Submitting is blocked during the result file upload');
+      await command('Fetch.continueRequest', { requestId: uploadRequestId });
+    } finally {
+      ws.removeEventListener('message', uploadPaused);
+      await command('Fetch.disable');
+    }
     await until("document.querySelector('.task-submission-draft .task-feed')?.textContent.includes('browser-report.pdf')", 'result attachment uploaded');
     await set('#task-comment-body', 'Public update while drafting');
     await click('Post comment');
@@ -301,8 +340,15 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click('Delete comment');
     await click('Confirm delete comment');
     await until("document.querySelector('.task-collaboration')?.textContent.includes('No comments yet.')", 'temporary drafting comment removed');
+    await set('select[name=activityCategory]', 'submissions');
+    await click('Apply activity filters');
+    await set('#task-comment-body', 'Unsaved comment while submitting work');
     await click('Submit work');
     await until("!!document.querySelector('.task-submission-review')", 'submission awaiting owner review');
+    await until("document.querySelector('.task-submission-list .task-feed')?.textContent.includes('browser-report.pdf')", 'submitted result includes the uploaded file');
+    await until("document.querySelector('.task-activity')?.textContent.includes('Submitted work')", 'submission activity refreshed');
+    assert.equal(await evaluate("document.querySelector('select[name=activityCategory]').value"), 'submissions');
+    assert.equal(await evaluate("document.querySelector('#task-comment-body').value"), 'Unsaved comment while submitting work');
     assert.equal(await evaluate("document.querySelectorAll('.task-submission-list input[type=file]').length"), 0);
     await set('[data-review-note]', 'Please add the missing checks.');
     await click('Request changes');
@@ -315,6 +361,9 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click('Accept submission');
     await until("!!document.querySelector('[data-status=DONE]')", 'owner approved completion');
     await until("document.querySelectorAll('.task-submission-list > li').length === 2", 'two preserved submission versions');
+    assert.equal(await evaluate("document.querySelector('select[name=activityCategory]').value"), 'submissions');
+    assert.equal(await evaluate("document.querySelector('#task-comment-body').value"), 'Unsaved comment while submitting work');
+    await click('Clear activity filters');
     await set('.task-actions .task-status-control select', 'IN_PROGRESS');
     await until("!!document.querySelector('[data-status=IN_PROGRESS]')", 'reopened task');
     await set('#task-comment-body', '<img src=x onerror=alert(1)> Browser comment');

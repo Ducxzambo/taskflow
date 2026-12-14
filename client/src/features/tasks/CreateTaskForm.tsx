@@ -2,7 +2,7 @@ import { isAxiosError, type AxiosInstance } from 'axios'
 import { useRef, useState, type FormEvent } from 'react'
 import { projectTasksPath, type ProjectTask, type TaskCreationOptions } from './projectTasksApi'
 
-export function CreateTaskForm({ client, projectId, options, onCreated, onCancel, task, initial }: {
+export function CreateTaskForm({ client, projectId, options, onCreated, onCancel, task: currentTask, initial }: {
   client: AxiosInstance
   projectId: string
   options: TaskCreationOptions
@@ -11,6 +11,8 @@ export function CreateTaskForm({ client, projectId, options, onCreated, onCancel
   task?: ProjectTask
   initial?: Partial<Pick<ProjectTask, 'title' | 'description' | 'priority'>>
 }) {
+  // Compare edits with the values shown when the form opened.
+  const [task] = useState(currentTask)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const submitting = useRef(false)
@@ -40,7 +42,7 @@ export function CreateTaskForm({ client, projectId, options, onCreated, onCancel
       ...(task ? { status: form.get('status') } : {}),
     }
     let data: Partial<typeof values> = values
-    if (task && initial) {
+    if (task) {
       const baseline = { ...task, title: task.title.trim(), description: task.description || null, assigneeId: task.assigneeId ?? null }
       data = Object.fromEntries(Object.entries(values).filter(([field, value]) => {
         if (field === 'deadline' && task.deadline && localDeadline) {
