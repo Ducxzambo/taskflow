@@ -82,6 +82,7 @@ export function AdminUsersPage() {
       refresh()
     } catch (error) {
       setChangeError(adminUserErrorMessage(error))
+      refresh()
     } finally {
       setSaving(false)
     }
@@ -95,7 +96,7 @@ export function AdminUsersPage() {
       <main className="tf-account-main tf-admin-main">
         <div className="tf-account-title">
           <h1>User management</h1>
-          <p>Search accounts, check their status and manage roles.</p>
+          <p>Search accounts, check status and manage roles.</p>
         </div>
         <div className="tf-admin-stats" role="group" aria-label="User statistics">
           {statistics.map(({ key, label, icon }) => (
@@ -108,7 +109,7 @@ export function AdminUsersPage() {
         <section className="tf-admin-table-card" aria-labelledby="admin-users-title" aria-busy={loading}>
           <header className="tf-admin-table-header">
             <div className="tf-admin-heading-row">
-              <h2 id="admin-users-title">Users</h2>
+              <h2 id="admin-users-title">User list</h2>
               {result && !loading && !loadError && <span className="tf-badge">{countFormat.format(result.total)} results</span>}
             </div>
             <div className="tf-admin-filters">
@@ -147,9 +148,19 @@ export function AdminUsersPage() {
             <div className="tf-admin-table-scroll">
               <table className="tf-admin-table">
                 <thead><tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-                <tbody>{result.users.map((user) => (
-                  <tr key={user.id}>
-                    <th scope="row"><div className="tf-admin-user"><UserAvatar fullName={user.fullName} /><span>{user.fullName}{user.id === ownId && <small>You</small>}</span></div></th>
+                <tbody>{result.users.map((user) => {
+                  const isSelf = user.id === ownId
+                  const isAdmin = user.role === 'ADMIN'
+                  const isLocked = user.status === 'LOCKED'
+                  const roleDisabled = isSelf || isAdmin || isLocked
+                  const statusDisabled = isSelf || (isAdmin && !isLocked)
+                  const restrictionId = `admin-user-${user.id}-restriction`
+                  const restriction = isSelf ? 'You cannot lock or demote your own account.'
+                    : isAdmin ? (isLocked ? 'Administrator accounts cannot be demoted.' : 'Administrator accounts cannot be locked or demoted.')
+                    : isLocked ? 'Unlock the account before granting admin access.' : null
+
+                  return <tr key={user.id}>
+                    <th scope="row"><div className="tf-admin-user"><UserAvatar fullName={user.fullName} /><span>{user.fullName}{isSelf && <small>You</small>}</span></div></th>
                     <td className="tf-admin-email">{user.email}</td>
                     <td data-label="Role"><span className={`tf-badge${user.role === 'USER' ? ' tf-admin-neutral' : ''}`}>
                       {user.role === 'ADMIN' ? 'Administrator' : 'User'}
@@ -157,26 +168,31 @@ export function AdminUsersPage() {
                     <td data-label="Status"><span className={`tf-badge ${user.status === 'ACTIVE' ? 'tf-badge-active' : 'tf-admin-locked'}`}>
                       {user.status === 'ACTIVE' ? 'Active' : 'Locked'}
                     </span></td>
-                    <td><div className="tf-admin-actions">
-                      <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={user.id === ownId}
-                        onClick={() => askToChange({ user, kind: 'role', value: user.role === 'ADMIN' ? 'USER' : 'ADMIN' })}>Change role</button>
-                      <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={user.id === ownId}
-                        onClick={() => askToChange({ user, kind: 'status', value: user.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE' })}>
-                        {user.status === 'ACTIVE' ? 'Lock' : 'Unlock'}
-                      </button>
-                    </div></td>
+                    <td>
+                      <div className="tf-admin-actions">
+                        <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={roleDisabled}
+                          aria-describedby={roleDisabled ? restrictionId : undefined}
+                          onClick={() => askToChange({ user, kind: 'role', value: 'ADMIN' })}>Grant admin access</button>
+                        <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={statusDisabled}
+                          aria-describedby={statusDisabled ? restrictionId : undefined}
+                          onClick={() => askToChange({ user, kind: 'status', value: isLocked ? 'ACTIVE' : 'LOCKED' })}>
+                          {isLocked ? 'Unlock' : 'Lock'}
+                        </button>
+                      </div>
+                      {restriction && <p className="tf-admin-action-note" id={restrictionId}>{restriction}</p>}
+                    </td>
                   </tr>
-                ))}</tbody>
+                })}</tbody>
               </table>
             </div>
           )}
-          {result && !loadError && result.total > 0 && <nav className="tf-admin-pagination" aria-label="User pagination">
-            <span>Page {query.page} / {pageCount}</span>
+          {result && !loadError && result.total > 0 && <nav className="tf-admin-pagination" aria-label="User pages">
+            <span>Trang {query.page} / {pageCount}</span>
             <div>
               <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={loading || query.page === 1}
-                onClick={() => changeQuery({ page: query.page - 1 })}>Previous page</button>
+                onClick={() => changeQuery({ page: query.page - 1 })}>Previous</button>
               <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={loading || query.page >= pageCount}
-                onClick={() => changeQuery({ page: query.page + 1 })}>Next page</button>
+                onClick={() => changeQuery({ page: query.page + 1 })}>Trang sau</button>
             </div>
           </nav>}
         </section>

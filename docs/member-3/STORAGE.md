@@ -17,7 +17,7 @@ Old `DONE` tasks retain their state without invented submissions. Newly complete
 
 ## Deletion and reconciliation
 
-An attachment deletion trigger queues its storage key in `file_deletion_jobs` inside the deleting transaction. This includes task, project and admin project cascades. A rollback therefore retains the metadata/file and rolls back the job. Direct attachment deletion attempts cleanup after commit; the running API retries queued cleanup every 30 seconds. Storage failures leave jobs for a later retry. Downloads stop as soon as metadata is deleted.
+An attachment deletion trigger queues its storage key in `file_deletion_jobs` inside the deleting transaction. This includes task and owner-initiated project cascades. A rollback retains the metadata/file and rolls back the job. Direct attachment deletion attempts cleanup after commit. The running API retries queued cleanup every 30 seconds. Downloads stop as soon as metadata is deleted.
 
 An interrupted upload may leave an object with no committed metadata. Reconciliation only considers `.blob` objects older than 24 hours and checks their metadata again before queuing removal:
 

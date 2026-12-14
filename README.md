@@ -4,7 +4,7 @@ TaskFlow uses React and TypeScript with Express, Prisma and PostgreSQL. The task
 
 The application interface uses English across authentication, profiles, administration, projects, tasks and notifications. Dates and numbers use British English (`en-GB`), while deadline times retain the browser's local timezone.
 
-The combined application integrates Member 1 authentication, account and administration, Member 2 project and membership management with dashboards, and Member 3 Task Management. The integration includes `origin/develop` at `6c1ee70`.
+The combined application integrates Member 1 authentication, account and administration, Member 2 project and membership management with dashboards, and Member 3 Task Management. This integration includes `origin/develop` at `122b78f`. Administrative project views are read-only. Project owners can delete their own projects from the workspace.
 
 Task details also support author-owned comments and field-change history. The shared header contains an assignment notification inbox with unread filtering, pagination and read marking. New assignments and updates record their events transactionally. Apply `20261207000200_task_collaboration` through the normal migration command before using these screens against an existing database.
 
@@ -87,4 +87,4 @@ Create local sample accounts, six projects and 24 tasks with `npm.cmd run db:see
 
 Project owners can select **Generate tasks with AI** on the project task list. Task details offer **Break down with AI**, **Suggest description with AI** and **Suggest priority with AI**. The AI preview uses the non-sensitive brief entered for that request. Owners review and confirm changes in the standard task form.
 
-Set `GEMINI_API_KEY` in the backend environment to enable the shared Gemini service. `GEMINI_MODEL` defaults to `gemini-4-hydrogen`. The [live provider smoke test](docs/member-1/TEST_PLAN.md#tv1-ai-01-gemini-provider) verified DEP-04. See the [AI API contract](docs/member-3/API_CONTRACT.md#task-ai-previews-2026-12-14) for access, validation and provider errors.
+Set `AI_PROVIDER=mock` in the backend environment for offline previews. For Gemini, set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. See the [shared provider contract](docs/member-1/API_CONTRACT.md#shared-gemini-provider-tv1-ai-01) and [task AI contract](docs/member-3/API_CONTRACT.md#task-ai-previews-2026-12-14).

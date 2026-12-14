@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { changePassword, editProfile } from "../controllers/userController.js";
+import { changePassword, editProfile, readProfile } from "../controllers/userController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 import { createAuthRateLimit } from "../middlewares/authRateLimit.js";
 
@@ -32,5 +32,6 @@ const handleJsonError: ErrorRequestHandler = (error: unknown, _request, response
   }
 };
 
+userRouter.get("/me", authenticate, readProfile);
 userRouter.patch("/me", authenticate, parseJson, handleJsonError, editProfile);
 userRouter.patch("/me/password", authenticate, passwordRateLimit, parseJson, handleJsonError, changePassword);

@@ -13,7 +13,7 @@ Both endpoints require the current project owner and return `200` with `{success
 
 Titles, descriptions and priorities follow task field limits and enums. Steps are at most 220 characters each and the priority explanation is at most 300 characters. Previews use `Cache-Control: private, no-store` and create no database rows. The standard task form handles confirmation through the existing create and edit endpoints. Breakdown appends a numbered list to the draft description. All saved fields go through the existing permissions and validators.
 
-Invalid input returns `400`, unauthenticated access `401`, an accessible project with a non-owner caller `403`, and missing or inaccessible resources including mismatched IDs `404`. A local limit of six provider attempts per owner per minute applies across the four tools in each server process. Local and upstream rate limits return `429`, with `Retry-After` on the local limit. Gemini configuration, provider and timeout errors return `503`, `502` and `504` respectively. Invalid provider output returns `502`.
+Invalid input returns `400`, unauthenticated access `401`, an accessible project with a non-owner caller `403`, and missing or inaccessible resources including mismatched IDs `404`. An in-process limit of six attempts per owner per minute applies across the four tools. The shared provider also applies its concurrency and rate limits across the backend. Rate limits and exhausted quota return `429`. A retry delay is included when available. A blocked brief returns `422`, configuration or capacity errors `503`, upstream failures or invalid output `502`, and timeouts `504`.
 
 ## Detailed task activity (2026-12-11)
 

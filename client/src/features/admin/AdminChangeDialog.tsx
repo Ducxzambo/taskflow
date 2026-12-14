@@ -17,8 +17,7 @@ export function AdminChangeDialog({ change, pending, error, onCancel, onConfirm 
     return () => element?.close()
   }, [])
 
-  const action = change.kind === 'role' ? 'Change role' : change.value === 'LOCKED' ? 'Lock account' : 'Unlock account'
-  const roleName = change.value === 'ADMIN' ? 'Administrator' : 'User'
+  const action = change.kind === 'role' ? 'Grant admin access' : change.value === 'LOCKED' ? 'Lock account' : 'Unlock account'
 
   return (
     <dialog ref={dialog} className="tf-admin-dialog" aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-details"
@@ -27,7 +26,7 @@ export function AdminChangeDialog({ change, pending, error, onCancel, onConfirm 
       <h2 id="admin-confirm-title">{action}?</h2>
       <div id="admin-confirm-details" className="tf-admin-dialog-details">
         <p><strong>{change.user.fullName}</strong><br />{change.user.email}</p>
-        {change.kind === 'role' ? <p>New role: <strong>{roleName}</strong>.</p> : change.value === 'LOCKED'
+        {change.kind === 'role' ? <p>New role: <strong>Administrator</strong>.</p> : change.value === 'LOCKED'
           ? <p>The account will lose access until it is unlocked.</p>
           : <p>The account will be able to access TaskFlow again.</p>}
       </div>

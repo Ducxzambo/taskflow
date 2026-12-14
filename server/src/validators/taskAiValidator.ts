@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { createTaskBody } from "./taskValidator.js";
 
-const briefRequest = z.strictObject({ brief: z.string().trim().min(1).max(2_000) });
-export const taskAiRequest = briefRequest.transform((body) => ({ ...body, kind: "generate" as const }));
-export const taskDetailAiRequest = briefRequest.extend({ kind: z.enum(["breakdown", "description", "priority"]) });
+export const taskAiBrief = z.strictObject({ brief: z.string().trim().min(1).max(2_000) });
+export const taskAiRequest = taskAiBrief.transform((body) => ({ ...body, kind: "generate" as const }));
+export const taskDetailAiRequest = taskAiBrief.extend({ kind: z.enum(["breakdown", "description", "priority"]) });
 
 export type TaskAiKind = z.infer<typeof taskDetailAiRequest>["kind"];
 

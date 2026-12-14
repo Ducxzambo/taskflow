@@ -1,5 +1,11 @@
 # Member 3 progress
 
+## Member 1 integration on 2026-12-14
+
+Merged `origin/develop` at `122b78f` into the task branch. The four task AI tools use Member 1's shared provider. Session-bound authentication, Google sign-in, email verification, password recovery and account safeguards are integrated with the English interface. Administrative project views follow Member 1 decision D18, with workspace owners retaining deletion and private-file cleanup.
+
+Both migration histories passed on disposable PostgreSQL. The combined suite passed 528 HTTP assertions, three membership-removal overlaps, Member 2's suite and Chrome. The provider smoke passed in mock mode. The real provider returned `unavailable`, so live Gemini remains pending. See the [verification record](TEST_PLAN.md#member-1-integration-verification-on-2026-12-14).
+
 ## Task AI on 2026-12-14
 
 M3-16 through M3-19 are IN_REVIEW. The four tools offer Owner-only previews with separate confirmation. Project suggestions prefill task creation. Breakdown appends steps to an editable description. Description and priority suggestions prefill their existing edit controls. The outbound Gemini input contains only Owner-entered text. The shared provider and existing task mutations handle validation, and the two preview endpoints share a bounded per-owner rate limit.

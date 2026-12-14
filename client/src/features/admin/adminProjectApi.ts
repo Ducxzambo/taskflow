@@ -51,23 +51,6 @@ export async function getAdminProject(token: string, id: string, signal: AbortSi
   return response.data.data
 }
 
-export async function deleteAdminProject(token: string, id: number, signal: AbortSignal) {
-  await client.delete(`/${id}`, { headers: { Authorization: `Bearer ${token}` }, signal })
-}
-
-export function adminProjectDeleteError(error: unknown) {
-  if (axios.isAxiosError(error) && error.response?.status === 409) {
-    return error.response.data?.message === 'Project deletion is blocked by database dependencies'
-      ? 'The project cannot be deleted because its data relationships need attention. Please contact an administrator.'
-      : 'The project could not be deleted due to a data conflict. Reload the project and try again.'
-  }
-
-  if (axios.isAxiosError(error) && (!error.response || error.response.status >= 500)) {
-    return 'Deletion could not be confirmed. Reload the list to check the result.'
-  }
-  return adminProjectError(error)
-}
-
 export function adminProjectError(error: unknown) {
   if (!axios.isAxiosError(error)) return 'Something went wrong. Please try again.'
   if (!error.response) return 'Unable to connect to TaskFlow. Please try again.'

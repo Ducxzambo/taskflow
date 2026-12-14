@@ -1,4 +1,5 @@
 import type { RequestHandler, Response } from "express";
+import type { AiErrorCode } from "../services/aiService.js";
 import { generateTaskAi, taskAiAccess, taskAiRetryAfter } from "../services/taskAiService.js";
 import { taskAiRequest, taskDetailAiRequest } from "../validators/taskAiValidator.js";
 import { taskProjectParams, taskRouteId } from "../validators/taskValidator.js";
@@ -6,18 +7,27 @@ import { taskProjectParams, taskRouteId } from "../validators/taskValidator.js";
 const taskAiParams = taskProjectParams.extend({ taskId: taskRouteId.optional() });
 
 const providerErrors = {
-  RATE_LIMITED: { status: 429, message: "AI is receiving too many requests. Try again shortly." },
-  UNAVAILABLE: { status: 503, message: "AI suggestions are currently unavailable." },
-  TIMEOUT: { status: 504, message: "AI took too long to respond. Try again." },
-  UPSTREAM_ERROR: { status: 502, message: "AI could not generate a suggestion. Try again." },
-  INVALID_OUTPUT: { status: 502, message: "AI returned an unusable suggestion. Try again." },
-};
+  disabled: { status: 503, message: "AI suggestions are currently unavailable." },
+  misconfigured: { status: 503, message: "AI suggestions are currently unavailable." },
+  invalid_input: { status: 400, message: "Shorten the AI brief and try again." },
+  busy: { status: 503, message: "AI is busy. Try again shortly." },
+  rate_limited: { status: 429, message: "AI is receiving too many requests. Try again shortly." },
+  quota_exhausted: { status: 429, message: "The AI usage quota has been reached." },
+  provider_auth: { status: 503, message: "AI suggestions are currently unavailable." },
+  timeout: { status: 504, message: "AI took too long to respond. Try again." },
+  unavailable: { status: 502, message: "AI could not generate a suggestion. Try again." },
+  blocked: { status: 422, message: "AI could not use this brief. Revise it and try again." },
+  invalid_output: { status: 502, message: "AI returned an unusable suggestion. Try again." },
+} satisfies Record<AiErrorCode, { status: number; message: string }>;
 
 function replyWithSuggestion(response: Response, result: Awaited<ReturnType<typeof generateTaskAi>>) {
   if (result.ok) {
     response.json({ success: true, data: result.data });
   } else {
     const { status, message } = providerErrors[result.code];
+    if (result.retryAfterMs !== undefined) {
+      response.set("Retry-After", String(Math.ceil(result.retryAfterMs / 1_000)));
+    }
     response.status(status).json({ success: false, message });
   }
 }

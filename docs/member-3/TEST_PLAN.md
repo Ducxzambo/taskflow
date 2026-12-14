@@ -1,5 +1,12 @@
 # Member 3 test plan
 
+## Member 1 integration verification on 2026-12-14
+
+- Prisma generation and validation passed. `npm.cmd run test:db` passed against a disposable PostgreSQL cluster with both sets of migrations. Application migration deployment is a separate operation.
+- Typecheck, lint, server/client builds, strict TypeScript checking of the integration scripts and all 44 unit tests passed. The native Gemini transport fixtures exercised loopback HTTP with local network access.
+- `npm.cmd run test:integration` with `TASKFLOW_BROWSER_TEST=1` passed 528 HTTP assertions, three membership-removal overlaps and Member 2's suite. Chrome confirmed all four task AI previews and saves, English authentication and administration, Google and mail fixtures, session revocation, password change and read-only Admin project details. Owner-driven project deletion preserved the private-file cascade cleanup path.
+- `ai:smoke` passed with `AI_PROVIDER=mock`. One synthetic check with `AI_PROVIDER=gemini` returned `unavailable`. The smoke commands used process-local mode overrides and emitted no credentials.
+
 ## Task AI verification on 2026-12-14
 
 - `npm.cmd test` passed all 36 tests. Typechecking, lint, server/client builds and strict TypeScript checking of the integration scripts passed.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AccountLayout, UserAvatar } from '../auth/AccountLayout'
 import { AuthIcon } from '../auth/AuthIcon'
 import { useAuth } from '../auth/authContext'
@@ -11,7 +11,7 @@ import './adminProjects.css'
 const numberFormat = new Intl.NumberFormat('en-GB')
 const cards = [
   { label: 'Total projects', field: 'totalProjects', icon: 'folder' },
-  { label: 'Project memberships', field: 'totalMemberships', icon: 'user' },
+  { label: 'Memberships', field: 'totalMemberships', icon: 'user' },
   { label: 'Total tasks', field: 'totalTasks', icon: 'calendar' },
   { label: 'Completed', field: 'completedTasks', icon: 'check' },
 ] as const
@@ -20,7 +20,6 @@ type ListState = { key: string } & ({ data: AdminProjectList } | { message: stri
 
 export function AdminProjectsPage() {
   const { requestWithSession } = useAuth()
-  const { state: navigationState } = useLocation()
   const [params, setParams] = useSearchParams()
   const [state, setState] = useState<ListState | null>(null)
   const [retry, setRetry] = useState(0)
@@ -63,11 +62,8 @@ export function AdminProjectsPage() {
       <main className="tf-account-main tf-admin-main tf-project-main">
         <div className="tf-account-title">
           <h1>Project management</h1>
-          <p>Monitor project owners, members and progress.</p>
+          <p>Track project owners, membership and progress.</p>
         </div>
-        {typeof navigationState?.deletedProjectName === 'string' && <div className="tf-notice tf-notice-success tf-project-feedback" role="status">
-          <AuthIcon name="check" size={18} />Deleted project {navigationState.deletedProjectName}.
-        </div>}
         <div className="tf-admin-stats" role="group" aria-label="Project statistics">
           {cards.map(({ label, field, icon }) => <div className="tf-admin-stat" key={field}>
             <div className="tf-admin-stat-heading"><span>{label}</span><AuthIcon name={icon} size={17} /></div>
@@ -77,7 +73,7 @@ export function AdminProjectsPage() {
         <section className="tf-admin-table-card" aria-labelledby="admin-project-list" aria-busy={loading}>
           <header className="tf-admin-table-header">
             <div className="tf-admin-heading-row">
-              <h2 id="admin-project-list">Projects</h2>
+              <h2 id="admin-project-list">Project list</h2>
               {latest && !loading && !error && <span className="tf-badge">{numberFormat.format(latest.total)} results</span>}
             </div>
             <label className="tf-project-search">
@@ -103,7 +99,7 @@ export function AdminProjectsPage() {
           ) : (
             <div className="tf-admin-table-scroll">
               <table className="tf-admin-table tf-project-list-table">
-                <thead><tr><th scope="col">Project</th><th scope="col">Owner</th><th scope="col">Members</th><th scope="col">Tasks</th><th scope="col">Progress</th><th scope="col"><span className="tf-project-sr-only">Details</span></th></tr></thead>
+                <thead><tr><th scope="col">Projects</th><th scope="col">Owner</th><th scope="col">Members</th><th scope="col">Tasks</th><th scope="col">Progress</th><th scope="col"><span className="tf-project-sr-only">Details</span></th></tr></thead>
                 <tbody>{latest.projects.map((project) => <tr key={project.id}>
                   <th scope="row"><div className="tf-admin-user"><span className="tf-project-row-icon"><AuthIcon name="folder" size={16} /></span><span>{project.name}</span></div></th>
                   <td className="tf-project-owner-cell"><div className="tf-admin-user"><UserAvatar fullName={project.owner.fullName} /><span>{project.owner.fullName}</span></div></td>
@@ -115,11 +111,11 @@ export function AdminProjectsPage() {
               </table>
             </div>
           )}
-          {latest && !loading && !error && latest.total > 0 && page <= pageCount && <nav className="tf-admin-pagination" aria-label="Project pagination">
-            <span>Page {page} / {pageCount}</span>
+          {latest && !loading && !error && latest.total > 0 && page <= pageCount && <nav className="tf-admin-pagination" aria-label="Project pages">
+            <span>Trang {page} / {pageCount}</span>
             <div>
-              <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={page === 1} onClick={() => changeQuery(q, page - 1)}>Previous page</button>
-              <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={page >= pageCount} onClick={() => changeQuery(q, page + 1)}>Next page</button>
+              <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={page === 1} onClick={() => changeQuery(q, page - 1)}>Previous</button>
+              <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={page >= pageCount} onClick={() => changeQuery(q, page + 1)}>Trang sau</button>
             </div>
           </nav>}
         </section>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { PrismaClient } from "@prisma/client";
-import { environment } from "../src/config/environment.js";
+import { defaultGeminiModel } from "../src/config/ai.js";
 
 type Request = (path: string, status: number, token?: string, method?: string, body?: unknown) => Promise<any>;
 
@@ -12,31 +12,31 @@ const priority = { priority: "HIGH", reason: "The release is due today." };
 export async function withTaskAiProviderMock(run: (inputs: string[]) => Promise<void>) {
   const inputs: string[] = [];
   const originalFetch = globalThis.fetch;
-  const originalKey = environment.GEMINI_API_KEY;
-  environment.GEMINI_API_KEY = "test-only-gemini-key";
   globalThis.fetch = async (url, options) => {
-    if (url !== "https://generativelanguage.googleapis.com/v1beta/interactions") return originalFetch(url, options);
+    if (url !== `https://generativelanguage.googleapis.com/v1beta/models/${defaultGeminiModel}:generateContent`) {
+      return originalFetch(url, options);
+    }
     const body = JSON.parse(String(options?.body));
-    assert.equal(body.store, false);
     assert.equal(new Headers(options?.headers).get("x-goog-api-key"), "test-only-gemini-key");
-    inputs.push(body.input);
+    const input = JSON.parse(body.contents[0].parts[0].text);
+    assert.deepEqual(Object.keys(input), ["brief"]);
+    inputs.push(input.brief);
 
-    if (body.input === "Simulate Gemini rate limiting") return new Response(null, { status: 429 });
-    const properties = body.response_format.schema.properties;
+    if (input.brief === "Simulate Gemini rate limiting") return new Response(null, { status: 429 });
+    const properties = body.generationConfig.responseJsonSchema.properties;
     let output = Object.hasOwn(properties, "suggestions") ? { suggestions: [generatedTask] }
       : Object.hasOwn(properties, "steps") ? breakdown
       : Object.hasOwn(properties, "reason") ? priority
       : description;
-    if (body.input === "Simulate invalid Gemini output") output = { priority: "URGENT", reason: "Invalid test value" };
-    return Response.json({ status: "completed", steps: [
-      { type: "model_output", content: [{ type: "text", text: JSON.stringify(output) }] },
+    if (input.brief === "Simulate invalid Gemini output") output = { priority: "URGENT", reason: "Invalid test value" };
+    return Response.json({ candidates: [
+      { finishReason: "STOP", content: { parts: [{ text: JSON.stringify(output) }] } },
     ] });
   };
   try {
     await run(inputs);
   } finally {
     globalThis.fetch = originalFetch;
-    environment.GEMINI_API_KEY = originalKey;
   }
 }
 

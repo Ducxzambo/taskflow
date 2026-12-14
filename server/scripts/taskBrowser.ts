@@ -4,8 +4,21 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from 'node:net';
+import type { issueAuthSession } from '../src/services/authSessionService.js';
 
-export async function verifyTaskBrowser(api: string, projectId: number, email: string, password: string) {
+export async function verifyTaskBrowser(api: string, projectId: number, email: string, password: string, admin: {
+  adminEmail: string;
+  protectedEmail: string;
+  targetEmail: string;
+  promoteTarget: () => Promise<void>;
+}, googleSession: NonNullable<Awaited<ReturnType<typeof issueAuthSession>>>, mail: {
+  token: (kind: 'verify-email' | 'reset-password', email: string) => string | undefined;
+  recoveryEmail: string;
+  expiredResetToken: string;
+}, passwordChange: {
+  token: string;
+  newPassword: string;
+}) {
   const profile = mkdtempSync(join(process.cwd(), "work/browser-"));
   const probe = createServer();
   await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
@@ -52,17 +65,127 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     const click = (label: string) => evaluate(`[...document.querySelectorAll('button,a')].find(element => element.textContent === ${text(label)}).click()`);
     const set = (selector: string, value: string) => evaluate(`(() => { const input = document.querySelector(${text(selector)}); const proto = input.tagName === 'SELECT' ? HTMLSelectElement.prototype : input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(input, ${text(value)}); input.dispatchEvent(new Event('input', {bubbles:true})); input.dispatchEvent(new Event('change', {bubbles:true})); })()`);
     await command('Emulation.setLocaleOverride', { locale: 'vi-VN' });
+
+    async function mockGoogleResponse(path: string, trigger: () => Promise<unknown>, status: number, response: object, loading: string) {
+      let requestId: string | undefined;
+      const listener = ({ data }: MessageEvent) => {
+        const message = JSON.parse(String(data));
+        if (message.method === 'Fetch.requestPaused') requestId = message.params.requestId;
+      };
+      ws!.addEventListener('message', listener);
+      await command('Fetch.enable', { patterns: [{ urlPattern: origin + path }] });
+      try {
+        await trigger();
+        await wait(() => requestId, path);
+        await until(loading, 'Google loading feedback');
+        await command('Fetch.fulfillRequest', {
+          requestId, responseCode: status,
+          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          body: Buffer.from(JSON.stringify(response)).toString('base64'),
+        });
+      } finally {
+        ws!.removeEventListener('message', listener);
+        await command('Fetch.disable');
+      }
+    }
+
     await command('Page.navigate', { url: origin + '/register' });
-    await until("document.querySelector('#auth-title')?.textContent === 'Create account'", 'English registration');
-    assert.equal(await evaluate("document.documentElement.lang"), 'en');
-    assert.equal(await evaluate("document.querySelector('label[for=fullName]').textContent"), 'Full name');
-    assert.equal(await evaluate("document.querySelector('label[for=confirmPassword]').textContent"), 'Confirm password');
+    await until("document.querySelector('.tf-google-button img')?.naturalWidth > 0", 'Google button and local brand image on register');
+    assert.equal(await evaluate("document.documentElement.lang === 'en' && document.querySelector('#auth-title').textContent === 'Create account'"), true);
+    await mockGoogleResponse('/api/auth/google/start', () => click('Sign in with Google'), 503,
+      { success: false, code: 'google-unavailable' }, "document.querySelector('.tf-google-button')?.disabled === true");
+    await until("document.querySelector('[role=alert]')?.textContent.includes('Google sign-in is currently unavailable')", 'localized Google error');
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'email' && document.querySelector('#email-error')?.textContent.includes('Enter an email address')", 'registration custom validation');
+    assert.equal(await evaluate("!!document.querySelector('input[required]') || !!document.querySelector('#password')"), false);
+    const registrationEmail = 'browser-verification@example.test';
+    await set('#email', registrationEmail);
+    await click('Send verification link');
+    await until("location.pathname === '/verify-email' && document.querySelector('h1')?.textContent === 'Check your email'", 'verification inbox instructions');
+    await click('Resend link');
+    await until("document.querySelector('form')?.getAttribute('aria-busy') === 'false' && !!document.querySelector('[role=status]')", 'generic resend feedback');
+    const verifiedLinkToken = mail.token('verify-email', registrationEmail);
+    assert(verifiedLinkToken, 'The browser verification fixture must capture the mail token');
+    const verificationUrl = `${origin}/verify-email#token=${verifiedLinkToken}`;
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
+    await command('Page.navigate', { url: verificationUrl });
+    await until("!!document.querySelector('#fullName') && location.hash === ''", 'browser scrubs the verification fragment');
+    assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth && !document.querySelector('input[required]')"), true);
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'fullName' && document.querySelector('#password-message')?.getAttribute('role') === 'alert'", 'setup field errors');
+    await set('#fullName', 'Browser Verification');
+    await set('#password', 'browser-verification-password');
+    await set('#confirmation', 'browser-verification-password');
+    await click('Verify and create account');
+    await until("document.querySelector('h1')?.textContent === 'Email verified'", 'confirmed browser verification');
+    await command('Page.navigate', { url: verificationUrl });
+    await until("!!document.querySelector('#fullName') && location.hash === ''", 'browser verification replay form');
+    await set('#fullName', 'Browser Verification');
+    await set('#password', 'browser-verification-password');
+    await set('#confirmation', 'browser-verification-password');
+    await click('Verify and create account');
+    await until("[...document.querySelectorAll('[role=status]')].some(element => element.textContent.includes('already been used'))", 'browser replay feedback');
+    await command('Emulation.clearDeviceMetricsOverride');
+    console.log('Chrome passed email registration, resend, fragment removal, mobile validation, verification and replay feedback.');
+    await command('Page.navigate', { url: origin + '/auth/google/callback?error=access_denied' });
+    await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('You cancelled Google sign-in')", 'localized cancellation');
+    assert.equal(await evaluate("!!document.querySelector('.tf-google-button')"), true);
+    await mockGoogleResponse('/api/auth/google/complete', () => command('Page.navigate', { url: origin + '/auth/google/callback?code=qa-code&state=qa-state' }), 200,
+      { success: true, data: googleSession }, "document.querySelector('#google-title')?.textContent.includes('Signing in with Google') && !location.search");
+    await until("location.pathname === '/account' && document.body.textContent.includes('This account does not have a TaskFlow password')", 'Google session and Google-only account UI');
+    await until("document.body.textContent.includes('Verified')", 'read-only verification status for Google profile');
+    await evaluate("document.querySelector('.tf-signout').click()");
+    await until("location.pathname === '/login'", 'Google session logout');
+    console.log('Chrome passed Google buttons, loading, localized error and cancellation, callback session handoff and Google-only account UI.');
+
+    await click('Forgot password?');
+    await until("location.pathname === '/forgot-password' && document.querySelector('h1')?.textContent === 'Forgot password'", 'forgot password from login');
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'email' && !!document.querySelector('#email-error')", 'recovery email validation');
+    assert.equal(await evaluate("!!document.querySelector('input[required]')"), false);
+    await set('#email', mail.recoveryEmail);
+    await click('Send password reset link');
+    await until("document.querySelector('[role=status]')?.textContent.includes('If the address is eligible')", 'generic recovery request feedback');
+    await click('Resend link');
+    await until("document.querySelector('form')?.getAttribute('aria-busy') === 'false' && !!document.querySelector('[role=status]')", 'recovery resend feedback');
+    const resetToken = mail.token('reset-password', mail.recoveryEmail);
+    assert(resetToken, 'Browser recovery must use the link captured by the test transport');
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
+    async function openResetLink(token: string) {
+      await command('Page.navigate', { url: `${origin}/reset-password#token=${token}` });
+      await until("location.pathname === '/reset-password' && !location.hash && !!document.querySelector('#new-password')", 'reset link fragment removal');
+    }
+    async function fillResetPasswords(confirmation = 'browser-reset-password') {
+      await set('#new-password', 'browser-reset-password');
+      await set('#confirm-password', confirmation);
+      await click('Save new password');
+    }
+    await openResetLink(resetToken);
+    assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth && !document.querySelector('input[required]')"), true);
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'new-password' && document.querySelector('#new-password-message')?.getAttribute('role') === 'alert'", 'reset password field validation');
+    await fillResetPasswords('incorrect-confirmation');
+    await until("document.activeElement.id === 'confirm-password' && document.querySelector('#confirm-password-message')?.textContent.includes('do not match')", 'reset confirmation mismatch');
+    await fillResetPasswords();
+    await until("document.querySelector('h1')?.textContent === 'Password reset complete'", 'successful password reset');
+    assert.equal(await evaluate("sessionStorage.getItem('taskflow.auth.token')"), null);
+    await openResetLink(resetToken);
+    await fillResetPasswords();
+    await until("document.querySelector('[role=status]')?.textContent.includes('already been used')", 'reset replay feedback');
+    await openResetLink(mail.expiredResetToken);
+    await fillResetPasswords();
+    await until("document.querySelector('[role=alert]')?.textContent.includes('has expired')", 'expired reset feedback');
+    await click('Request a new link');
+    await until("location.pathname === '/forgot-password' && !!document.querySelector('#email')", 'return from expired reset to resend');
+    await command('Emulation.clearDeviceMetricsOverride');
+    console.log('Chrome passed forgot password, resend, mobile validation, fragment removal, reset without sign-in, replay and expiry.');
+
     await command("Page.navigate", { url: `${origin}/projects/${projectId}/tasks` });
     await until("!!document.querySelector('input[type=email]')", "sign in");
     assert.equal(await evaluate("document.querySelector('#auth-title').textContent"), 'Sign in');
     assert.equal(await evaluate("document.querySelector('.tf-password-toggle').getAttribute('aria-label')"), 'Show password');
     await evaluate("document.querySelector('form').requestSubmit()");
-    await until("document.querySelector('#email-error')?.textContent === 'Enter a valid email address.'", 'English login validation');
+    await until("document.querySelector('#email-error')?.textContent === 'Enter an email address.'", 'English login validation');
     await set('input[type=email]', email);
     await set('input[type=password]', password);
     await evaluate("document.querySelector('form').requestSubmit()");
@@ -233,19 +356,6 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("[...document.querySelectorAll('.project-table a')].some(link => link.textContent === 'Browser task edited')", 'dashboard task link');
     await click('Browser task edited');
     await until("!!document.querySelector('#task-title')", 'dashboard to task');
-    await evaluate("document.querySelector('.tf-sidebar a[href=\"/admin/users\"]').click()");
-    await until("document.querySelector('h1')?.textContent === 'User management' && !!document.querySelector('.tf-admin-table tbody tr')", 'English user administration');
-    await evaluate("[...document.querySelectorAll('.tf-admin-table tbody tr')].find(row => row.textContent.includes('member@example.test')).querySelector('button').click()");
-    await until("document.querySelector('#admin-confirm-title')?.textContent === 'Change role?'", 'English role confirmation');
-    await click('Cancel');
-    await evaluate("document.querySelector('.tf-sidebar a[href=\"/admin/projects\"]').click()");
-    await until("document.querySelector('h1')?.textContent === 'Project management' && [...document.querySelectorAll('tbody tr')].some(row => row.textContent.includes('Browser integration project'))", 'English project administration');
-    await evaluate("[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('Browser integration project')).querySelector('a').click()");
-    await until("document.querySelector('#task-progress-title')?.textContent === 'Task progress'", 'English admin project detail');
-    await click('Delete project');
-    await until("document.querySelector('#project-delete-title')?.textContent === 'Delete project?'", 'English deletion confirmation');
-    assert.equal(await evaluate("document.querySelector('#project-delete-details').textContent.includes('This action cannot be undone.')"), true);
-    await click('Cancel');
     await evaluate("document.querySelector('.tf-sidebar a[href=\"/tasks/me\"]').click()");
     await until("document.querySelector('h1')?.textContent === 'My Tasks'", "my tasks");
     await until("[...document.querySelectorAll('li a')].some(link => link.textContent === 'Browser task edited')", "assigned task");
@@ -292,17 +402,59 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click('Menu');
     assert.equal(await evaluate("document.querySelector('.tf-navigation-toggle').getAttribute('aria-expanded')"), 'true');
     await evaluate("document.querySelector('.tf-sidebar a[href=\"/account\"]').click()");
-    await until("document.querySelector('.tf-account-main h1')?.textContent === 'My profile'", 'English account in shared mobile layout');
+    await until("document.querySelector('#profile-heading') && document.querySelector('[aria-labelledby=profile-heading]')?.textContent.includes('Job title')", 'profile in shared mobile layout');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
     await click('Edit profile');
-    await until("!!document.querySelector('#profile-editor')", 'English profile editor');
-    assert.equal(await evaluate("document.querySelector('#profile-editor label').textContent"), 'Full name');
+    assert.equal(await evaluate("!document.querySelector('#profile-editor [required]') && [...document.querySelectorAll('#profile-editor input, #profile-editor textarea')].every(field => field.labels.length && field.getAttribute('aria-describedby'))"), true);
+    await set('#profile-phone', 'invalid');
+    await set('#profile-title', 'a'.repeat(81));
+    await set('#profile-bio', 'a'.repeat(301));
+    await click('Save changes');
+    await until("document.activeElement.id === 'profile-phone' && document.querySelectorAll('#profile-editor .tf-field-error').length === 3", 'profile validation and focus');
+    await set('#profile-phone', '+84 912 345 678');
+    await set('#profile-title', 'Điều phối dự án');
+    await set('#profile-bio', 'Giới thiệu kiểm thử');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Save changes');
+    await until("!document.querySelector('#profile-editor') && document.querySelector('.tf-profile-notice')?.textContent.includes('Profile updated')", 'profile saved');
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await command('Page.reload');
+    await until("document.querySelector('[aria-labelledby=profile-heading]')?.textContent.includes('+84912345678') && document.querySelector('.tf-profile-bio')?.textContent === 'Giới thiệu kiểm thử'", 'profile values persisted after reload');
+    assert.equal(await evaluate("document.querySelector('[aria-labelledby=access-heading]')?.textContent.includes('Sign-in email') && document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Edit profile');
+    await set('#profile-phone', '');
+    await set('#profile-bio', '');
+    await click('Save changes');
+    await until("document.querySelector('.tf-profile-bio')?.textContent === 'Not provided' && document.querySelector('.tf-profile-notice')?.textContent.includes('Profile updated')", 'optional fields cleared');
+    console.log('Chrome passed private profile editing, validation, persistence and optional field clearing at 375px and 1440px.');
+    await until("document.querySelectorAll('.tf-account-sessions li').length === 2", 'current session and another active session');
+    const sessionModal = "document.querySelector('dialog:modal[aria-labelledby=confirm-session-revocation]')";
+    await evaluate("[...document.querySelectorAll('.tf-account-sessions button')].find(b => b.textContent === 'Revoke session').scrollIntoView({block:'end'})");
+    await click('Revoke session');
+    assert.equal(await evaluate(`(() => {
+      const dialog = ${sessionModal};
+      const button = dialog?.querySelector('button');
+      if (!button || document.activeElement !== button) return false;
+      const bounds = button.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight && button.textContent === 'Cancel';
+    })()`), true, 'Selecting a session must reveal and focus its confirmation inside the viewport');
     await click('Cancel');
-    await click('Change password');
-    await until("!!document.querySelector('#password-editor')", 'English password form');
-    await click('Save password');
-    await until("document.querySelector('#currentPassword-message')?.textContent === 'Enter your current password.'", 'English password validation');
-    await click('Cancel');
-    await click('Menu');
+    await until(`!${sessionModal} && document.querySelectorAll('.tf-account-sessions li').length === 2`, 'cancel preserves both sessions');
+    await click('Revoke session');
+    await command('Fetch.enable', { patterns: [{ urlPattern: origin + '/api/auth/sessions/*' }] });
+    try {
+      await click('Confirm');
+      await until(`${sessionModal}?.querySelector('button:disabled') && ${sessionModal}.textContent.includes('Working')`, 'in-flight revocation feedback');
+      await until(`${sessionModal}?.querySelector('[role=alert]') && !${sessionModal}.querySelector('button:disabled')`, 'stalled DELETE times out and releases confirmation controls');
+      await click('Cancel');
+    } finally {
+      await command('Fetch.disable');
+    }
+    await click('Revoke session');
+    await click('Confirm');
+    await until("document.querySelectorAll('.tf-account-sessions li').length === 1 && document.querySelector('[aria-labelledby=sessions-heading] [role=status]')?.textContent.includes('Session revoked')", 'other session revoked without disconnecting the current browser');
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+    await evaluate("document.querySelector('button[aria-controls=workspace-navigation]').click()");
     await evaluate("document.querySelector('.tf-sidebar a[href=\"/tasks/me\"]').click()");
     await until("document.querySelector('h1')?.textContent === 'My Tasks'", 'mobile menu task navigation');
     await until("[...document.querySelectorAll('.my-tasks a')].some(link => link.textContent === 'Browser task edited')", 'mobile assigned task loaded');
@@ -330,5 +482,79 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click("Confirm delete");
     await until(`location.pathname === '/projects/${projectId}/tasks' && document.body.textContent.includes('No tasks in this project.')`, "deletion");
     console.log("Chrome passed the four AI previews and confirmed saves, mobile AI controls, shared login, project creation, member invitation, project-to-task navigation, create/edit/assign/status, requirement/result attachments, private drafts, revision requests, second submissions, owner acceptance, preserved versions, comments/activity/notifications, dashboard counts and task links, My Tasks, week/month calendars, title filter, mobile Kanban, and deletion.");
+
+    await command('Page.navigate', { url: origin + '/account' });
+    await until("document.querySelector('.tf-account-sessions li')?.textContent.includes('Current session')", 'session list on mobile');
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await click('Sign out of all devices');
+    await click('Confirm');
+    await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('Signed out of all devices')", 'signed out of all sessions');
+    console.log('Chrome passed the active session list, individual revocation and sign-out from all devices.');
+    await command('Page.navigate', { url: origin + '/login?qa=admin' });
+    await until("location.search === '?qa=admin' && !!document.querySelector('#email')", 'fresh Admin login');
+    await set('#email', admin.adminEmail);
+    await set('#password', password);
+    await evaluate("document.querySelector('#email').form.requestSubmit()");
+    await until("location.pathname === '/account' && !!document.querySelector('.tf-sidebar-admin')", 'Admin signed in');
+    await click('Menu');
+    await evaluate("document.querySelector('.tf-sidebar a[href=\"/admin/users\"]').click()");
+
+    const row = (email: string) => `[...document.querySelectorAll('.tf-admin-table tbody tr')].find(row => row.querySelector('.tf-admin-email')?.textContent === ${text(email)})`;
+    const rowButton = (email: string, label: string) => `Array.from((${row(email)})?.querySelectorAll('button') ?? []).find(button => button.textContent.trim() === ${text(label)})`;
+    const clickRow = (email: string, label: string) => evaluate(`(${rowButton(email, label)}).click()`);
+    await until("!!document.querySelector('.tf-admin-search input')", 'Admin user search loaded');
+    async function findAdminUser(email: string) {
+      await set('.tf-admin-search input', email);
+      await until(`!!(${row(email)})`, 'matching Admin user loaded');
+    }
+    for (const email of [admin.adminEmail, admin.protectedEmail]) {
+      await findAdminUser(email);
+      assert.equal(await evaluate(`(${rowButton(email, 'Lock')})?.disabled && (${rowButton(email, 'Grant admin access')})?.disabled`), true);
+    }
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+
+    await findAdminUser(admin.targetEmail);
+    await clickRow(admin.targetEmail, 'Lock');
+    await click('Confirm');
+    await until(`!!(${rowButton(admin.targetEmail, 'Unlock')})`, 'USER locked through Admin UI');
+    assert.equal(await evaluate(`(${rowButton(admin.targetEmail, 'Grant admin access')})?.disabled`), true);
+    await clickRow(admin.targetEmail, 'Unlock');
+    await click('Confirm');
+    await until(`!!(${rowButton(admin.targetEmail, 'Lock')})`, 'USER unlocked through Admin UI');
+
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await clickRow(admin.targetEmail, 'Lock');
+    await admin.promoteTarget();
+    await click('Confirm');
+    await until("document.querySelector('dialog [role=alert]')?.textContent.includes('You cannot lock another administrator account.')", 'stale lock dialog reports Admin protection');
+    await click('Cancel');
+    await until(`(${rowButton(admin.targetEmail, 'Lock')})?.disabled`, 'promoted Admin protected after list refresh');
+    console.log('Chrome passed account protection, USER lock and unlock, and the localized server rejection after a concurrent promotion.');
+    await evaluate("document.querySelector('.tf-sidebar a[href=\"/admin/projects\"]').click()");
+    await until("document.querySelector('h1')?.textContent === 'Project management' && [...document.querySelectorAll('tbody tr')].some(row => row.textContent.includes('Browser integration project'))", 'English project administration');
+    await evaluate("[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('Browser integration project')).querySelector('a').click()");
+    await until("document.querySelector('#task-progress-title')?.textContent === 'Task progress'", 'English admin project detail');
+    assert.equal(await evaluate("[...document.querySelectorAll('button')].some(button => button.textContent.includes('Delete project'))"), false);
+    await evaluate("document.querySelector('.tf-signout').click()");
+    await until("location.pathname === '/login'", 'Admin signed out from the current session');
+
+    await evaluate(`sessionStorage.setItem('taskflow.auth.token', ${text(passwordChange.token)})`);
+    await command('Page.navigate', { url: origin + '/account' });
+    await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Change password' && !button.disabled)", 'password change available for password account');
+    await click('Change password');
+    await until("!!document.querySelector('#password-editor')", 'password change form');
+    assert.equal(await evaluate("!!document.querySelector('#password-editor input[required]')"), false);
+    await evaluate("document.querySelector('#password-editor').requestSubmit()");
+    await until("document.activeElement.id === 'currentPassword' && document.querySelector('#currentPassword-message')?.getAttribute('role') === 'alert'", 'password change client-side validation');
+    await set('#currentPassword', 'incorrect-fixture-password');
+    await set('#newPassword', passwordChange.newPassword);
+    await set('#confirmNewPassword', passwordChange.newPassword);
+    await evaluate("document.querySelector('#password-editor').requestSubmit()");
+    await until("document.activeElement.id === 'currentPassword' && document.querySelector('#currentPassword-message')?.textContent.includes('is incorrect')", 'current password rejection shown at the correct field');
+    await set('#currentPassword', password);
+    await evaluate("document.querySelector('#password-editor').requestSubmit()");
+    await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('Password changed')", 'password change forces sign-in again');
+    assert.equal(await evaluate("sessionStorage.getItem('taskflow.auth.token')"), null);
+    console.log('Chrome passed authenticated password change, field validation, current-password rejection and session clearing.');
   } finally { ws?.close(); chrome.kill(); vite.kill(); }
 }

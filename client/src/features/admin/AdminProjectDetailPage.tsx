@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { AccountLayout, UserAvatar } from '../auth/AccountLayout'
 import { AuthIcon } from '../auth/AuthIcon'
 import { useAuth } from '../auth/authContext'
 import { adminProjectError, getAdminProject } from './adminProjectApi'
 import type { AdminProjectDetail, AdminProjectTask } from './adminProjectApi'
-import { AdminProjectDeleteDialog } from './AdminProjectDeleteDialog'
 import './adminUsers.css'
 import './adminProjects.css'
 
@@ -39,11 +38,11 @@ function TaskProgress({ project }: { project: AdminProjectDetail }) {
       </div>
       <div className="tf-project-progress" role="progressbar" aria-label="Project completion progress"
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={project.progress}>
-        {segments.map(({ tone, value }) => value > 0 &&
-          <span className={`tf-project-tone-${tone}`} key={tone} style={{ flexGrow: value }} />)}
+        {segments.map(({ label, tone, value }) => value > 0 &&
+          <span className={`tf-project-tone-${tone}`} key={label} style={{ flexGrow: value }} />)}
       </div>
       <dl className="tf-project-legend">
-        {segments.map(({ label, value, tone }) => <div key={tone}>
+        {segments.map(({ label, value, tone }) => <div key={label}>
           <dt><span className={`tf-project-tone-${tone}`} />{label}</dt>
           <dd>{numberFormat.format(value)}</dd>
         </div>)}
@@ -58,12 +57,12 @@ function RecentTasks({ tasks }: { tasks: AdminProjectTask[] }) {
       <header className="tf-admin-table-header tf-admin-heading-row"><h2 id="recent-tasks-title">Recent tasks</h2></header>
       {tasks.length ? <div className="tf-admin-table-scroll">
         <table className="tf-admin-table tf-project-task-table">
-          <thead><tr><th scope="col">Task</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Deadline</th></tr></thead>
+          <thead><tr><th scope="col">Tasks</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Due date</th></tr></thead>
           <tbody>{tasks.map((task) => <tr key={task.id}>
             <th scope="row">{task.title}</th>
             <td data-label="Priority"><span className={`tf-badge ${task.priority === 'HIGH' ? '' : 'tf-admin-neutral'}`}>{priorityLabels[task.priority]}</span></td>
             <td data-label="Status"><span className={`tf-badge ${task.status === 'TODO' ? 'tf-admin-neutral' : ''}`}>{statusLabels[task.status]}</span></td>
-            <td data-label="Deadline">{task.deadline ? <time dateTime={task.deadline}>{dateFormat.format(new Date(task.deadline))}</time> : 'Not set'}</td>
+            <td data-label="Due date">{task.deadline ? <time dateTime={task.deadline}>{dateFormat.format(new Date(task.deadline))}</time> : 'No date'}</td>
           </tr>)}</tbody>
         </table>
       </div> : <div className="tf-admin-state tf-project-empty">No tasks in this project.</div>}
@@ -80,7 +79,7 @@ function UpcomingTasks({ tasks }: { tasks: AdminProjectTask[] }) {
           if (!task.deadline) return null
           const date = new Date(task.deadline)
           return <li key={task.id}>
-            <span className="tf-project-date" aria-hidden="true"><strong>{dayFormat.format(date)}</strong><span>{monthFormat.format(date)}</span></span>
+            <span className="tf-project-date" aria-hidden="true"><strong>{dayFormat.format(date)}</strong><span>TH{monthFormat.format(date)}</span></span>
             <div><strong>{task.title}</strong><time dateTime={task.deadline}>{dateFormat.format(date)}</time></div>
           </li>
         })}
@@ -92,11 +91,9 @@ function UpcomingTasks({ tasks }: { tasks: AdminProjectTask[] }) {
 export function AdminProjectDetailPage() {
   const { id = '' } = useParams()
   const { search } = useLocation()
-  const navigate = useNavigate()
   const { requestWithSession } = useAuth()
   const [state, setState] = useState<DetailState | null>(null)
   const [retry, setRetry] = useState(0)
-  const [deleteTarget, setDeleteTarget] = useState<AdminProjectDetail | null>(null)
   const key = `${id}:${retry}`
 
   useEffect(() => {
@@ -122,16 +119,16 @@ export function AdminProjectDetailPage() {
   return (
     <AccountLayout area="Administration" page="Project details">
       <main className="tf-account-main tf-admin-main tf-project-main" aria-busy={loading}>
-        <Link className="tf-project-return" to={{ pathname: '/admin/projects', search }}><AuthIcon name="arrow" size={16} /> Projects</Link>
+        <Link className="tf-project-return" to={{ pathname: '/admin/projects', search }}><AuthIcon name="arrow" size={16} /> Project list</Link>
         {loading ? <div className="tf-admin-table-card tf-admin-state" role="status"><span className="tf-spinner" />Loading project details...</div> : error ? (
           <div className="tf-admin-table-card tf-admin-state tf-admin-empty">
             <p role="alert">{error}</p>
             <button type="button" className="tf-button tf-button-secondary" onClick={() => setRetry((value) => value + 1)}>Retry</button>
           </div>
         ) : project && <>
-          <div className="tf-account-title tf-project-detail-heading">
-            <div><h1>{project.name}</h1><p>Owner: {project.owner.fullName}</p></div>
-            <button type="button" className="tf-button tf-project-delete-trigger" onClick={() => setDeleteTarget(project)}>Delete project</button>
+          <div className="tf-account-title">
+            <h1>{project.name}</h1>
+            <p>Owner: {project.owner.fullName}</p>
           </div>
           <div className="tf-admin-stats" role="group" aria-label="Task statistics">
             {summary.map(({ label, value, icon }) => <div className="tf-admin-stat" key={label}>
@@ -139,14 +136,6 @@ export function AdminProjectDetailPage() {
               <strong>{value}</strong>
             </div>)}
           </div>
-          {deleteTarget?.id === project.id && <AdminProjectDeleteDialog project={deleteTarget}
-            onCancel={() => setDeleteTarget(null)} onDeleted={() => {
-              const listQuery = new URLSearchParams(search)
-              listQuery.delete('page')
-              void navigate({ pathname: '/admin/projects', search: listQuery.toString() }, {
-                replace: true, state: { deletedProjectName: project.name },
-              })
-            }} />}
           <div className="tf-project-detail-grid">
             <div className="tf-project-stack">
               <TaskProgress project={project} />
@@ -160,7 +149,7 @@ export function AdminProjectDetailPage() {
                   <UserAvatar fullName={project.owner.fullName} />
                   <div><strong>{project.owner.fullName}</strong><p className="tf-project-caption">Owner</p></div>
                 </div>
-                <p className="tf-project-members-count">{project.memberCount > 0 ? `${numberFormat.format(project.memberCount)} ${project.memberCount === 1 ? 'member' : 'members'}` : 'No members in this project.'}</p>
+                <p className="tf-project-members-count">{project.memberCount > 0 ? `${numberFormat.format(project.memberCount)} members` : 'No members in this project.'}</p>
               </section>
             </div>
           </div>
