@@ -26,13 +26,13 @@ export function GoogleCallbackPage() {
     }
 
     if (query.get('error') === 'access_denied') {
-      returnToForm('info', 'Bạn đã hủy đăng nhập bằng Google.')
+      returnToForm('info', 'You cancelled Google sign-in.')
       return
     }
     const code = query.get('code')
     const state = query.get('state')
     if (!code || !state || query.has('error')) {
-      returnToForm('error', 'Không thể đăng nhập bằng Google. Vui lòng bắt đầu lại.')
+      returnToForm('error', 'Unable to sign in with Google. Start again.')
       return
     }
     void signInWithGoogle(code, state).then(() => navigate(returnTo, { replace: true }))
@@ -43,7 +43,7 @@ export function GoogleCallbackPage() {
     <section className="tf-form-card tf-session-card" aria-labelledby="google-title">
       <TaskFlowBrand />
       <div role="status" className="tf-session-content">
-        <span className="tf-spinner" /><h1 id="google-title">Đang xác thực với Google...</h1>
+        <span className="tf-spinner" /><h1 id="google-title">Signing in with Google...</h1>
       </div>
     </section>
   </main>

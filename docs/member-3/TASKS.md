@@ -41,8 +41,29 @@ The requester requested attachments and deadline calendars on 2026-12-07 and sep
 
 | ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
 | --- | --- | --- | --- | --- |
-| M3-25 | P1 | IN_REVIEW | Task details, approved shared schema and admin cascade integration | Current project participants upload/download PNG, JPEG, WebP or PDF files. Limit each file to 5 MB and each task to ten files, including concurrent uploads. Only the uploader or project owner can delete. Recheck access after membership removal. Cascade bytes and metadata on task/project deletion. |
+| M3-25 | P1 | IN_REVIEW | Task details, approved shared schema and admin cascade integration | PNG/JPEG/WebP/PDF files are permission-scoped, 5 MB each and ten per requirements/submission section. Under M3-27/M3-28, owners manage requirement files, current authors manage active drafts, submitted files are immutable and cascade cleanup removes private objects. |
 | M3-26 | P1 | IN_REVIEW | Project Tasks and My Tasks | Switch between month/week calendars, navigate periods or a date, select a day and open its due tasks. Preserve existing filters and browser-local deadline semantics. Handle empty days, leap years, year boundaries and mobile layouts. |
+
+## Submission and private storage extension (2026-12-08)
+
+The requester explicitly requested two task areas, multiple submission attempts, requester approval before completion, and separate file storage with metadata in PostgreSQL. The requester selected a private directory on the backend machine.
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-27 | P1 | IN_REVIEW | Core tasks, shared schema/status contracts | Owner-managed requirements and assignee drafts/results are separate. Preserve submission versions and review notes. Require owner acceptance for completion; reject direct status bypasses, duplicate reviews, stale assignees and edits/deletes of submitted versions. Show review state throughout shared task UIs. |
+| M3-28 | P1 | IN_REVIEW | M3-25, approved migration and deployment coordination | PostgreSQL holds metadata/keys/hashes; private files live in a configurable durable directory. Safely export old bytes with verification/retry, protect downloads, clean objects after cascades, reconcile interrupted uploads and document backup/restore. |
+
+## Interface language consistency (2026-12-11)
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-29 | P1 | IN_REVIEW | Shared authentication/admin/workspace/task UI | All fixed interface copy, accessible labels and validation/fallback messages use English. Task status/priority labels agree across modules. Dates/numbers use explicit en-GB formatting while preserving local deadline semantics. Existing flows pass with a Vietnamese browser locale. No data migration or API/authentication changes. |
+
+## Detailed task history (2026-12-11)
+
+| ID | Priority | Status | Dependencies | Deliverable and acceptance criteria |
+| --- | --- | --- | --- | --- |
+| M3-30 | P1 | IN_REVIEW | Approved detailed-activity plan and shared migration | Transactional grouped task/comment/file/public-submission events retain names and bounded text snapshots. The English timeline offers day groups, second/timezone precision, detail disclosures, actor/category/date filters and pagination. Denied/no-op/read/draft activity is excluded, logging failure rolls back business writes, old data remains readable and auto-refresh preserves unsaved drafts. |
 
 ## Advanced work
 
@@ -50,9 +71,9 @@ The requester requested attachments and deadline calendars on 2026-12-07 and sep
 | --- | --- | --- | --- | --- |
 | M3-13 | P2 | IN_REVIEW | M3-01, M3-06, DEP-01, DEP-03 | My Tasks shows tasks assigned to the authenticated caller in accessible projects. A project the caller can no longer access disappears from results. |
 | M3-14 | P2 | IN_REVIEW | M3-01, M3-07, DEP-02 | Kanban groups accessible tasks by approved status and reuses authorized status updates. Rejected moves leave the board consistent. |
-| M3-16 | P2 | BLOCKED | M3-01 through M3-12, DEP-04 | AI Task Generator previews task suggestions. Invalid/provider-limited responses are handled. Confirmed creation reuses authorized task creation and validation. |
-| M3-17 | P2 | BLOCKED | M3-16, M3-02 | AI Task Breakdown previews proposed steps for an accessible task. Any confirmed save uses the approved data model and rechecks permissions and validation. |
-| M3-18 | P2 | BLOCKED | M3-16, M3-04 | AI Task Description previews suggested text. A confirmed edit uses the existing task edit flow and rechecks access and payload limits. |
-| M3-19 | P2 | BLOCKED | M3-16, M3-08 | AI Priority Suggestion previews a valid enum value. A confirmed change uses the existing priority flow and rechecks permissions and validation. |
+| M3-16 | P2 | IN_REVIEW | M3-01 through M3-12, DEP-04 | AI Task Generator previews task suggestions. Invalid/provider-limited responses are handled. Confirmed creation reuses authorized task creation and validation. |
+| M3-17 | P2 | IN_REVIEW | M3-16, M3-02 | AI Task Breakdown previews ordered steps. The Owner can append them to the description draft and explicitly save through the existing task edit flow. |
+| M3-18 | P2 | IN_REVIEW | M3-16, M3-04 | AI Task Description previews suggested text. A confirmed edit uses the existing task edit flow and rechecks access and payload limits. |
+| M3-19 | P2 | IN_REVIEW | M3-16, M3-08 | AI Priority Suggestion previews a valid enum value and rationale. A confirmed change uses the existing task edit flow and rechecks permissions and validation. |
 
-On 2026-12-07 the requester authorized completion of all Member 3 functionality before a combined review. AI tasks remain blocked by the missing shared provider under DEP-04. Record actual verification in [Progress](PROGRESS.md) and [Test Plan](TEST_PLAN.md), then wait for review before marking it `DONE`.
+On 2026-12-07 the requester authorized completion of all Member 3 functionality before a combined review. The requester approved the four task AI tools and resolved [D-09](DECISIONS.md#task-ai-context-and-confirmation-on-2026-12-14). Task AI uses the [shared Member 1 provider](../member-1/API_CONTRACT.md#shared-gemini-provider-tv1-ai-01) from `develop`. See the [verification record](TEST_PLAN.md#task-ai-verification-on-2026-12-14) for review evidence.

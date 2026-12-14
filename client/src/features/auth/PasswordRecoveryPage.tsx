@@ -9,13 +9,13 @@ import { useEmailActionLink } from './useEmailActionLink'
 
 const requestAccepted: AuthNotice = {
   kind: 'info',
-  message: 'Nếu địa chỉ đủ điều kiện, TaskFlow sẽ gửi liên kết đặt lại mật khẩu. Hãy kiểm tra hộp thư đến và thư rác.',
+  message: 'If the address is eligible, TaskFlow will send a password reset link. Check your inbox and spam folder.',
 }
 const resetNotices = {
-  invalid: { kind: 'error', message: 'Liên kết đặt lại mật khẩu không hợp lệ. Hãy yêu cầu một liên kết mới.' },
-  expired: { kind: 'error', message: 'Liên kết đặt lại mật khẩu đã hết hạn. Hãy yêu cầu một liên kết mới.' },
-  used: { kind: 'info', message: 'Liên kết đã được sử dụng. Nếu đã đặt lại mật khẩu, bạn có thể đăng nhập.' },
-  success: { kind: 'success', message: 'Đã đặt lại mật khẩu và thu hồi các phiên cũ. Hãy đăng nhập bằng mật khẩu mới.' },
+  invalid: { kind: 'error', message: 'The reset link is invalid. Request a new link.' },
+  expired: { kind: 'error', message: 'The reset link has expired. Request a new link.' },
+  used: { kind: 'info', message: 'This link has already been used. If you reset your password, you can sign in.' },
+  success: { kind: 'success', message: 'Your password was reset and previous sessions were revoked. Sign in with your new password.' },
 } satisfies Record<string, AuthNotice>
 
 function RecoveryScreen({ title, notice, children }: { title: string; notice?: AuthNotice; children?: ReactNode }) {
@@ -28,7 +28,7 @@ function RecoveryScreen({ title, notice, children }: { title: string; notice?: A
           {notice.message}
         </div>}
         {children}
-        <Link className="tf-verification-link" to="/login">Về trang đăng nhập</Link>
+        <Link className="tf-verification-link" to="/login">Back to sign in</Link>
       </div>
     </section>
   </main>
@@ -65,12 +65,12 @@ export function ForgotPasswordPage() {
     }
   }
 
-  return <RecoveryScreen title="Quên mật khẩu" notice={notice}>
-    <p className="tf-hint">Nhập địa chỉ email dùng để đăng nhập TaskFlow. Liên kết được gửi có hiệu lực trong 15 phút.</p>
+  return <RecoveryScreen title="Forgot password" notice={notice}>
+    <p className="tf-hint">Enter the email you use to sign in to TaskFlow. The link is valid for 15 minutes.</p>
     <form className="tf-auth-form" noValidate aria-busy={busy} onSubmit={(event) => void submit(event)}>
       <EmailField value={email} error={fieldError} readOnly={busy} update={(value) => { setEmail(value); setFieldError(undefined) }} />
       <button type="submit" className="tf-button tf-button-primary" disabled={busy}>
-        {busy ? 'Đang gửi yêu cầu...' : requested ? 'Gửi lại liên kết' : 'Gửi liên kết đặt lại mật khẩu'}
+        {busy ? 'Sending request...' : requested ? 'Resend link' : 'Send password reset link'}
       </button>
     </form>
   </RecoveryScreen>
@@ -120,21 +120,21 @@ function ResetPasswordForm({ token }: { token: string | null }) {
 
   const state = outcome ?? (token ? undefined : 'invalid')
   const notice = state ? resetNotices[state] : formError ? { kind: 'error' as const, message: formError } : undefined
-  return <RecoveryScreen title={state === 'success' ? 'Đặt lại mật khẩu thành công' : 'Đặt lại mật khẩu'} notice={notice}>
+  return <RecoveryScreen title={state === 'success' ? 'Password reset complete' : 'Reset password'} notice={notice}>
     {!state && <>
-      <p className="tf-hint">Chọn mật khẩu mới cho tài khoản TaskFlow.</p>
+      <p className="tf-hint">Choose a new password for your TaskFlow account.</p>
       <form className="tf-auth-form" noValidate aria-busy={busy} onSubmit={(event) => void submit(event)}>
-        <PasswordField id="new-password" label="Mật khẩu mới" autoComplete="new-password" value={password}
-          readOnly={busy} error={passwordError} hint="Ít nhất 8 ký tự, tối đa 72 byte."
+        <PasswordField id="new-password" label="New password" autoComplete="new-password" value={password}
+          readOnly={busy} error={passwordError} hint="At least 8 characters and at most 72 bytes."
           update={(value) => { setPassword(value); setPasswordError(undefined); setConfirmationError(undefined) }} />
-        <PasswordField id="confirm-password" label="Nhập lại mật khẩu mới" autoComplete="new-password" value={confirmation}
-          readOnly={busy} error={confirmationError} hint="Nhập lại mật khẩu vừa đặt."
+        <PasswordField id="confirm-password" label="Confirm new password" autoComplete="new-password" value={confirmation}
+          readOnly={busy} error={confirmationError} hint="Enter the password again."
           update={(value) => { setConfirmation(value); setConfirmationError(undefined) }} />
         <button type="submit" className="tf-button tf-button-primary" disabled={busy}>
-          {busy ? 'Đang đặt lại mật khẩu...' : 'Lưu mật khẩu mới'}
+          {busy ? 'Resetting password...' : 'Save new password'}
         </button>
       </form>
     </>}
-    {state !== 'success' && <Link className="tf-verification-link" to="/forgot-password">Yêu cầu liên kết mới</Link>}
+    {state !== 'success' && <Link className="tf-verification-link" to="/forgot-password">Request a new link</Link>}
   </RecoveryScreen>
 }

@@ -38,10 +38,10 @@ export function passwordFieldError(error: unknown): { field: keyof PasswordUpdat
     const response = error.response
     if (response?.status === 400) {
       if (response.data?.message === 'Current password is incorrect') {
-        return { field: 'currentPassword', message: 'Mật khẩu hiện tại không đúng.' }
+        return { field: 'currentPassword', message: 'Your current password is incorrect.' }
       }
       if (response.data?.message === 'New password must be different') {
-        return { field: 'newPassword', message: 'Mật khẩu mới phải khác mật khẩu hiện tại.' }
+        return { field: 'newPassword', message: 'Choose a password different from the current password.' }
       }
     }
   }
@@ -49,8 +49,8 @@ export function passwordFieldError(error: unknown): { field: keyof PasswordUpdat
 
 export function userErrorMessage(error: unknown) {
   if (axios.isAxiosError<{ code?: string }>(error) && error.response?.status === 409) {
-    if (error.response.data?.code === 'password-unavailable') return 'Tài khoản này chưa có mật khẩu TaskFlow.'
-    return 'Mật khẩu vừa được thay đổi. Vui lòng kiểm tra và thử lại.'
+    if (error.response.data?.code === 'password-unavailable') return 'This account does not have a TaskFlow password.'
+    return 'Your password was just changed. Check it and try again.'
   }
   return authErrorMessage(error, 'restore')
 }

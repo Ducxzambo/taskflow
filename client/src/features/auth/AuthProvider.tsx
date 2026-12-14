@@ -8,7 +8,7 @@ import { changeUserPassword, editUserProfile } from './userApi'
 import type { PasswordUpdate, ProfileUpdate } from './userApi'
 
 const sessionKey = 'taskflow.auth.token'
-const expiredNotice = { kind: 'error', message: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.' } as const
+const expiredNotice = { kind: 'error', message: 'Your session is no longer valid. Please sign in again.' } as const
 
 function readToken() {
   try {
@@ -156,12 +156,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     const token = tokenRef.current
-    let notice: AuthNotice = { kind: 'success', message: 'Bạn đã đăng xuất.' }
+    let notice: AuthNotice = { kind: 'success', message: 'You have signed out.' }
     if (token) {
       try {
         await logout(token.value)
       } catch (error) {
-        if (!isUnauthorized(error)) notice = { kind: 'error', message: 'Đã thoát trên trình duyệt này. Chưa thể xác nhận thu hồi phiên trên máy chủ.' }
+        if (!isUnauthorized(error)) notice = { kind: 'error', message: 'Signed out on this browser. The server could not confirm session revocation.' }
       }
     }
     if (tokenRef.current === token) clearSession(notice)
@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const token = tokenRef.current
     await requestWithSession((value) => revokeLoginSession(value, target === 'all' ? undefined : target.id))
     if (tokenRef.current === token && (target === 'all' || target.current)) {
-      clearSession({ kind: 'success', message: target === 'all' ? 'Đã đăng xuất khỏi tất cả thiết bị.' : 'Đã thu hồi phiên đăng nhập hiện tại.' })
+      clearSession({ kind: 'success', message: target === 'all' ? 'Signed out of all devices.' : 'The current session was revoked.' })
     }
   }
 
@@ -206,7 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await changeUserPassword(token.value, input)
       if (tokenRef.current === token) {
-        clearSession({ kind: 'success', message: 'Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.' })
+        clearSession({ kind: 'success', message: 'Password changed. Sign in with your new password.' })
       }
     } catch (error) {
       if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)

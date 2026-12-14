@@ -99,6 +99,7 @@ export async function getAdminProject(actorId: number | undefined, projectId: nu
       taskStats: {
         todo: taskCounts.get(TaskStatus.TODO) ?? 0,
         inProgress: taskCounts.get(TaskStatus.IN_PROGRESS) ?? 0,
+        inReview: taskCounts.get(TaskStatus.IN_REVIEW) ?? 0,
         done,
         overdue,
       },

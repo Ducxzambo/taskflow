@@ -12,7 +12,7 @@ export function TaskFilters() {
   return <form key={params.toString()} className="task-filters" onSubmit={apply} aria-label="Task filters">
     <label>Search title<input name="search" maxLength={150} defaultValue={params.get('search') ?? ''} /></label>
     <label>Status<select name="status" defaultValue={params.get('status') ?? ''}>
-      <option value="">All statuses</option><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="DONE">Done</option>
+      <option value="">All statuses</option><option value="TODO">To do</option><option value="IN_PROGRESS">In progress</option><option value="IN_REVIEW">Awaiting review</option><option value="DONE">Done</option>
     </select></label>
     <label>Priority<select name="priority" defaultValue={params.get('priority') ?? ''}>
       <option value="">All priorities</option><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option>

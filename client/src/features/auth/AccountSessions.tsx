@@ -3,7 +3,7 @@ import { AuthIcon } from './AuthIcon'
 import { authErrorMessage, listLoginSessions, sessionRevocationError, type LoginSession } from './authApi'
 import { useAuth } from './authContext'
 
-const dateTime = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short' })
 
 export function AccountSessions() {
   const { requestWithSession, revokeSession } = useAuth()
@@ -52,7 +52,7 @@ export function AccountSessions() {
     try {
       await revokeSession(target)
       if (target !== 'all' && !target.current) {
-        setNotice('Đã thu hồi phiên đăng nhập.')
+        setNotice('Session revoked.')
         setTarget(null)
         reload()
       }
@@ -66,37 +66,37 @@ export function AccountSessions() {
   return (
     <section className="tf-account-card" aria-labelledby="sessions-heading" aria-busy={busy}>
       <div className="tf-account-card-heading">
-        <h2 id="sessions-heading"><AuthIcon name="shield" size={18} />Phiên đăng nhập</h2>
-        <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={!sessions && !loadError} onClick={reload}>Làm mới</button>
+        <h2 id="sessions-heading"><AuthIcon name="shield" size={18} />Sessions</h2>
+        <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={!sessions && !loadError} onClick={reload}>Refresh</button>
       </div>
       {loadError ? <p role="alert" className="tf-profile-notice">{loadError}</p>
-        : !sessions ? <p role="status" className="tf-profile-notice">Đang tải phiên đăng nhập...</p>
-          : sessions.length === 0 ? <p className="tf-profile-notice">Không có phiên đăng nhập đang hoạt động.</p>
+        : !sessions ? <p role="status" className="tf-profile-notice">Loading sessions...</p>
+          : sessions.length === 0 ? <p className="tf-profile-notice">No active sessions.</p>
             : <>
               <ul className="tf-account-sessions">
                 {sessions.map((session) => <li key={session.id}>
                   <div>
-                    <strong>{session.current ? 'Phiên hiện tại' : 'Phiên khác'}</strong>
-                    <span>Đăng nhập lúc <time dateTime={session.createdAt}>{dateTime.format(new Date(session.createdAt))}</time></span>
-                    <span>Hết hạn lúc <time dateTime={session.expiresAt}>{dateTime.format(new Date(session.expiresAt))}</time></span>
+                    <strong>{session.current ? 'Current session' : 'Other session'}</strong>
+                    <span>Signed in at <time dateTime={session.createdAt}>{dateTime.format(new Date(session.createdAt))}</time></span>
+                    <span>Expires at <time dateTime={session.expiresAt}>{dateTime.format(new Date(session.expiresAt))}</time></span>
                   </div>
                   <button type="button" className="tf-button tf-button-secondary tf-account-compact"
-                    onClick={() => select(session)}>{session.current ? 'Đăng xuất phiên này' : 'Thu hồi phiên'}</button>
+                    onClick={() => select(session)}>{session.current ? 'Sign out of this session' : 'Revoke session'}</button>
                 </li>)}
               </ul>
               <button type="button" className="tf-button tf-button-secondary tf-account-compact"
-                onClick={() => select('all')}>Đăng xuất khỏi tất cả thiết bị</button>
+                onClick={() => select('all')}>Sign out of all devices</button>
             </>}
       {notice && <p className="tf-notice tf-notice-success tf-profile-notice" role="status">{notice}</p>}
       {target && <dialog ref={dialog} className="tf-session-dialog" aria-labelledby="confirm-session-revocation"
         onCancel={(event) => { event.preventDefault(); if (!busy) setTarget(null) }}>
-        <h2 id="confirm-session-revocation">{target === 'all' ? 'Đăng xuất khỏi tất cả thiết bị, kể cả trình duyệt này?'
-          : target.current ? 'Đăng xuất khỏi phiên hiện tại?' : 'Thu hồi phiên đăng nhập này?'}</h2>
+        <h2 id="confirm-session-revocation">{target === 'all' ? 'Sign out of all devices, including this browser?'
+          : target.current ? 'Sign out of this session?' : 'Revoke this session?'}</h2>
         {actionError && <p className="tf-field-error" role="alert">{actionError}</p>}
         <div className="tf-account-actions">
-          <button type="button" className="tf-button tf-button-secondary" disabled={busy} onClick={() => setTarget(null)}>Hủy</button>
+          <button type="button" className="tf-button tf-button-secondary" disabled={busy} onClick={() => setTarget(null)}>Cancel</button>
           <button type="button" className="tf-button tf-button-primary" disabled={busy}
-            onClick={() => void confirmRevocation()}>{busy ? 'Đang xử lý...' : 'Xác nhận'}</button>
+            onClick={() => void confirmRevocation()}>{busy ? 'Working...' : 'Confirm'}</button>
         </div>
       </dialog>}
     </section>

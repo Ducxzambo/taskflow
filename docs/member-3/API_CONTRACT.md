@@ -1,5 +1,54 @@
 # Task API contract
 
+## Task AI previews (2026-12-14)
+
+Both endpoints require the current project owner and return `200` with `{success:true,data}`. Requests use a strict JSON body with a trimmed `brief` of 1–2,000 characters. Only that brief and the tool instructions go to the shared Gemini provider. The task lookup checks the project/task association and selects only the owner ID.
+
+| Endpoint | Additional input | `data` |
+| --- | --- | --- |
+| `POST /api/projects/:projectId/tasks/ai-suggestions` | None | `{suggestions:[{title,description,priority}]}` with 1–3 items |
+| `POST /api/projects/:projectId/tasks/:taskId/ai-suggestions` | `kind: breakdown` | `{kind,steps}` with 2–6 steps |
+| Same task endpoint | `kind: description` | `{kind,description}` |
+| Same task endpoint | `kind: priority` | `{kind,priority,reason}` |
+
+Titles, descriptions and priorities follow task field limits and enums. Steps are at most 220 characters each and the priority explanation is at most 300 characters. Previews use `Cache-Control: private, no-store` and create no database rows. The standard task form handles confirmation through the existing create and edit endpoints. Breakdown appends a numbered list to the draft description. All saved fields go through the existing permissions and validators.
+
+Invalid input returns `400`, unauthenticated access `401`, an accessible project with a non-owner caller `403`, and missing or inaccessible resources including mismatched IDs `404`. An in-process limit of six attempts per owner per minute applies across the four tools. The shared provider also applies its concurrency and rate limits across the backend. Rate limits and exhausted quota return `429`. A retry delay is included when available. A blocked brief returns `422`, configuration or capacity errors `503`, upstream failures or invalid output `502`, and timeouts `504`.
+
+## Detailed task activity (2026-12-11)
+
+`GET /api/projects/:projectId/tasks/:taskId/activity` retains authenticated current-project scope, private/no-store responses and cursor pagination. Query fields are strict: `limit` (default 20, maximum 50), optional positive `cursor`, `category=task|comments|files|submissions`, positive `actorId`, and ISO timestamps `from` (inclusive) / `to` (exclusive). Invalid or reversed ranges return `400`. Missing/inaccessible tasks return indistinguishable `404`; actor options are never queried before task authorization.
+
+The response remains `{success:true,data:{items,nextCursor}}`, adding `actors:[{id,fullName}]` from that task's history, independent of the selected filters/page. Items retain legacy fields/actor and add nullable `eventType`, `actorSnapshot:{id,fullName}` and `details`. Actor filters match both the live relation and a historical snapshot, including deleted accounts. Snapshot names take precedence over current profile names. Legacy rows are preserved without fabricated events or snapshots.
+
+Event types are `TASK_CREATED`, `TASK_UPDATED`, `COMMENT_CREATED`, `COMMENT_UPDATED`, `COMMENT_DELETED`, `ATTACHMENT_ADDED`, `ATTACHMENT_DELETED`, `SUBMISSION_SUBMITTED`, `SUBMISSION_ACCEPTED`, `SUBMISSION_CHANGES_REQUESTED` and `SUBMISSION_SUPERSEDED`. Task filters include supersession and legacy field changes; files means requirement-file mutations. Submission attachments are summarized when the version is submitted, under the submissions category.
+
+`details.changes` groups `{field,before,after}` for one operation. Title/status/priority/deadline use complete scalar values, assignees use person snapshots, and text uses `{excerpt,length,truncated}` with at most 200 Unicode characters. Optional metadata includes comment ID, `{id,filename,contentType,size}` for files, submission ID/version/text/review-note/file snapshots, superseded public versions and assignment/membership-removal reasons. Previews may remain after their original comment/text is edited or deleted, until the task is deleted. Raw file bytes, storage keys, credentials and private draft activity are not recorded.
+
+Events are written inside the business transaction. Failed/denied/no-op writes produce no event. Submission/review events contain their status changes rather than duplicate field-change events. Reassignment/removal logs explain superseded pending work but reveal no private drafts. Log insertion failure rolls back task/comment/submission/attachment metadata changes; normal failed-upload cleanup handles the staged object. Log reads/downloads create no activity. Task/project deletion retains existing cascade semantics, removing their history.
+
+The English timeline groups days in the browser timezone, includes seconds/timezone and supports details disclosures, current-task actor options, local inclusive date selection converted to exclusive next-midnight bounds, refresh and older pages. Successful public actions refresh the latest activity without resetting active filters or unsaved draft text.
+
+## Submission workflow and private file storage (2026-12-08)
+
+This extension supersedes earlier direct-completion and shared-attachment-write policies. The project owner is the task requester/reviewer. Task statuses include `IN_REVIEW`; task PATCH cannot enter review/completed states directly. Only submitting a draft enters review, and only accepting it completes the task. A rejected review requires a non-empty note and returns the task to `IN_PROGRESS`. Existing `DONE` tasks are preserved without fabricated results.
+
+| Method | Route suffix under `/api/projects/:projectId/tasks/:taskId` | Contract |
+| --- | --- | --- |
+| GET | `/submissions?limit=10&cursor=ID` | Descending-ID page `{items,nextCursor,canCreateDraft,canReview}`. Reuses bounded feed validation. Each item includes version/body/status, author/reviewer, timestamps/note and `canEdit`. Drafts are visible only to their author. |
+| POST | `/submissions` | Current assignee creates one active draft with `{body:string}` (trimmed, 0–2000 characters), incrementing the task version. Returns `201`; duplicate active drafts or review/completed tasks return `409`. |
+| PATCH | `/submissions/:submissionId` | Current assignee edits their own active draft body. Submitted or invalidated versions cannot be changed. |
+| POST | `/submissions/:submissionId/submit` | Saves the already persisted draft as `SUBMITTED` and sets task `IN_REVIEW` atomically. Requires non-empty text or a file. |
+| POST | `/submissions/:submissionId/review` | Owner only. `{decision:ACCEPTED|CHANGES_REQUESTED,note?:string}`; note is required for requested changes and limited to 2000 characters. Sets reviewer/time and task status atomically. Repeated/stale decisions return `409`. |
+| GET/POST | `/submissions/:submissionId/attachments` | Same binary upload/metadata list contract as requirement files, scoped to that submission. Only the current author of an active draft can write. |
+| GET/DELETE | `/submissions/:submissionId/attachments/:attachmentId` | Authenticated, project-scoped downloads; draft visibility also applies. Delete only from an active own draft. Submitted files cannot be removed individually, including by the owner. |
+
+All input objects are strict. Missing/inaccessible task/submission/files use `404`; authenticated users without an allowed action use `403`; empty submission uses `400`. Responses remain private/no-store. Reads never reveal physical storage keys or paths. Current project participants can read submitted results; only the author can read draft contents/files. Reassignment and membership removal supersede pending submissions, invalidate active drafts without publishing them, and return review tasks to `TODO`. Previous text/files/reviews retain their original identity. Owner-assignees may submit and review in their two roles.
+
+The existing root `/attachments` endpoints now represent requirement files and allow writes only by the project owner. Existing files become requirement attachments without losing IDs/names/uploaders. The limit is ten files per requirement section or per submission; each file remains bounded to 5 MB. PostgreSQL keeps metadata, SHA-256 and a private storage key; normal file contents live under `FILE_STORAGE_ROOT`. Downloads verify the object and return `503` on missing/corrupt storage. Cascade deletes enqueue physical-file cleanup transactionally. Deployment, export recovery and coordinated backups are documented in [Storage](STORAGE.md).
+
+Project/workspace dashboard responses add `reviewTasks`; admin project `taskStats` adds `inReview`. List filters, task DTOs, Kanban and deadline calendars support the new status.
+
 ## Task attachments extension (2026-12-07)
 
 The requester approved shared schema/admin integration and local deployment on 2026-12-07. The local application database includes migration `20261207000300_task_attachments`. Routes reuse authenticated project owner/member scope; administrators require the same relationship. Inaccessible tasks/files return `404` without contents, invalid route IDs or filenames return `400`, and unauthenticated requests return `401`. Each response uses `Cache-Control: private, no-store`.
@@ -56,7 +105,7 @@ The requester authorized all remaining core Member 3 functions for combined revi
 - `GET /api/tasks/me` accepts the same queries and intersects them with the caller's assignment and current project access. Items additionally include `projectId` and `project.name`. Membership revocation removes the project from this result.
 - `createdAt` is nullable for legacy rows and defaults to the database time for new rows. It is never writable through this API. Lists remain unpaginated and large project behavior is a scaling review item.
 - Kanban reuses the list query and PATCH endpoint. Authorized status controls support keyboard interaction. Failed saves preserve the displayed server value.
-- All task routes use `Cache-Control: private, no-store`. AI endpoints await the shared provider under DEP-04. The requester confirmed that the team has not started that dependency.
+- Task routes use `Cache-Control: private, no-store`. See [Task AI previews](#task-ai-previews-2026-12-14) for the Gemini endpoints.
 
 ## Status
 

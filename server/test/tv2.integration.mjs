@@ -143,15 +143,20 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     await call(path, 204, { ...owner, method: 'DELETE' });
     assert.equal(await prisma.task.count({ where: { projectId: atlas.id } }), 0);
     assert.equal(await prisma.projectMember.count({ where: { projectId: atlas.id } }), 0);
-    const archiveTask = await prisma.task.create({ data: { projectId: archive.id, title: 'Cascade collaboration', status: 'TODO', priority: 'LOW' } });
+    const archiveTask = await prisma.task.create({ data: { projectId: archive.id, title: 'Cascade collaboration', status: 'IN_REVIEW', priority: 'LOW' } });
     await prisma.taskComment.create({ data: { taskId: archiveTask.id, authorId: owner.user.id, body: 'Remove with task' } });
-    await prisma.taskActivity.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, field: 'status', oldValue: 'TODO', newValue: 'DONE' } });
+    await prisma.taskActivity.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, field: 'status', oldValue: 'TODO', newValue: 'IN_REVIEW' } });
     await prisma.notification.create({ data: { taskId: archiveTask.id, actorId: owner.user.id, recipientId: owner.user.id } });
     const fileBytes = Buffer.from('%PDF-1.7\n%%EOF');
-    await prisma.taskAttachment.create({ data: { taskId: archiveTask.id, uploaderId: owner.user.id, filename: 'cascade.pdf', contentType: 'application/pdf', size: fileBytes.length, data: fileBytes } });
+    const { privateFileStore } = await import('../dist/services/fileStore.js');
+    const stored = await privateFileStore().put(fileBytes);
+    await prisma.taskAttachment.create({ data: { taskId: archiveTask.id, uploaderId: owner.user.id, filename: 'cascade.pdf', contentType: 'application/pdf', size: fileBytes.length, ...stored } });
     const archiveAdminPath = '/admin/projects/' + archive.id;
     await call(archiveAdminPath, 404, { ...outsider, method: 'DELETE' });
-    assert.equal((await call(archiveAdminPath, 200, outsider)).taskCount, 1);
+    const archiveAdminDetail = await call(archiveAdminPath, 200, outsider);
+    assert.equal(archiveAdminDetail.taskCount, 1);
+    assert.equal(archiveAdminDetail.taskStats.inReview, 1);
+    assert.equal(archiveAdminDetail.recentTasks[0].status, 'IN_REVIEW');
     assert.equal(await prisma.taskAttachment.count({ where: { taskId: archiveTask.id } }), 1);
     await call('/projects/' + archive.id, 204, { ...owner, method: 'DELETE' });
     await call(archiveAdminPath, 404, outsider);
@@ -159,6 +164,11 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
     assert.equal(await prisma.taskActivity.count(), 0);
     assert.equal(await prisma.notification.count(), 0);
     assert.equal(await prisma.taskAttachment.count(), 0);
+    const { drainFileDeletionJobs } = await import('../dist/services/fileMaintenance.js');
+    assert.equal(await prisma.fileDeletionJob.count(), 1);
+    await drainFileDeletionJobs();
+    assert.equal(await prisma.fileDeletionJob.count(), 0);
+    await assert.rejects(privateFileStore().read(stored.storageKey, fileBytes.length, stored.sha256));
     assert.equal((await call('/projects/' + privateProject.id, 200, outsider)).isOwner, true);
     await call('/projects/' + privateProject.id, 204, { ...outsider, method: 'DELETE' });
 

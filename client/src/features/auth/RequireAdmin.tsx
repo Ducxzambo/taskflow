@@ -31,19 +31,19 @@ export function RequireAdmin() {
       <section className="tf-form-card tf-session-card" aria-labelledby="admin-check-title">
         {verification === 'unavailable' ? (
           <div className="tf-session-content">
-            <h1 id="admin-check-title">Không thể kiểm tra quyền quản trị</h1>
+            <h1 id="admin-check-title">Unable to verify administrator access</h1>
             <div role="alert" className="tf-notice tf-notice-error">
-              <AuthIcon name="alert" size={18} /> Kiểm tra kết nối và thử lại.
+              <AuthIcon name="alert" size={18} /> Check your connection and try again.
             </div>
             <button type="button" className="tf-button tf-button-primary" onClick={() => {
               setVerification('checking')
               setAttempt((value) => value + 1)
-            }}>Thử lại</button>
-            <Link to="/account" className="tf-header-action">Về hồ sơ</Link>
+            }}>Retry</button>
+            <Link to="/account" className="tf-header-action">Back to profile</Link>
           </div>
         ) : (
           <div role="status" className="tf-session-content">
-            <span className="tf-spinner" /><h1 id="admin-check-title">Đang kiểm tra quyền quản trị...</h1>
+            <span className="tf-spinner" /><h1 id="admin-check-title">Checking administrator access...</h1>
           </div>
         )}
       </section>

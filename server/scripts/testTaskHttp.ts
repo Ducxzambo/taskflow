@@ -23,10 +23,12 @@ const migrations = [
   "20261207000100_task_created_at",
   "20261207000200_task_collaboration",
   "20261207000300_task_attachments",
+  "20261208000000_task_submissions_storage",
   "20261208000000_user_profile",
   "20261208000100_auth_sessions",
   "20261208000200_google_sign_in",
   "20261208000300_email_verification",
+  "20261211000000_detailed_task_activity",
 ];
 mkdirSync("work", { recursive: true });
 const cluster = join(mkdtempSync(join(process.cwd(), "work/task-http-")), "cluster");
@@ -58,6 +60,10 @@ try {
   }
   process.env.DATABASE_URL = `postgresql://taskflowqa@127.0.0.1:${port}/postgres`;
   process.env.JWT_SECRET = randomBytes(32).toString("hex");
+  process.env.FILE_STORAGE_ROOT = join(cluster, "..", "objects");
+  process.env.AI_PROVIDER = "gemini";
+  process.env.GEMINI_API_KEY = "test-only-gemini-key";
+  process.env.GEMINI_MODEL = "";
   process.env.EMAIL_TRANSPORT = "disabled";
   configureGoogleFixture();
   const { app } = await import("../src/app.js");
@@ -210,7 +216,7 @@ try {
   const detail = `${path}/${task.id}`;
   const attachments = detail + '/attachments';
   const pdf = Buffer.from('%PDF-1.7\n1 0 obj <<>> endobj\n%%EOF');
-  async function upload(filename: string, status: number, token: string | undefined = memberToken, body = pdf, type = 'application/pdf', target = attachments) {
+  async function upload(filename: string, status: number, token: string | undefined = ownerToken, body = pdf, type = 'application/pdf', target = attachments) {
     const response = await fetch(base + target + '?filename=' + encodeURIComponent(filename), {
       method: 'POST', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': type }, body,
     });
@@ -224,19 +230,20 @@ try {
   await upload('outside.pdf', 404, outsideToken);
   await upload('../traversal.pdf', 400);
   await upload('header\r\n.pdf', 400);
-  await upload('report.pdf', 400, memberToken, Buffer.from('<script>bad</script>'));
-  await upload('report.png', 400, memberToken, pdf, 'image/png');
-  await upload('report.svg', 415, memberToken, pdf, 'image/svg+xml');
-  await upload('empty.pdf', 400, memberToken, Buffer.alloc(0));
-  await upload('oversized.pdf', 413, memberToken, Buffer.alloc(5 * 1024 * 1024 + 1));
+  await upload('member-requirements.pdf', 403, memberToken);
+  await upload('report.pdf', 400, ownerToken, Buffer.from('<script>bad</script>'));
+  await upload('report.png', 400, ownerToken, pdf, 'image/png');
+  await upload('report.svg', 415, ownerToken, pdf, 'image/svg+xml');
+  await upload('empty.pdf', 400, ownerToken, Buffer.alloc(0));
+  await upload('oversized.pdf', 413, ownerToken, Buffer.alloc(5 * 1024 * 1024 + 1));
   const document = await upload('tài liệu.pdf', 201);
   assert.equal(document.filename, 'tài liệu.pdf');
   assert.equal(document.size, pdf.length);
-  assert.equal(document.uploaderId, member.id);
+  assert.equal(document.uploaderId, owner.id);
   assert(!('data' in document));
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=', 'base64');
-  const image = await upload('image.png', 201, memberToken, png, 'image/png');
-  await request(attachments + '/' + image.id, 204, memberToken, 'DELETE');
+  const image = await upload('image.png', 201, ownerToken, png, 'image/png');
+  await request(attachments + '/' + image.id, 204, ownerToken, 'DELETE');
   const attachmentList = await request(attachments, 200, ownerToken);
   assert.equal(attachmentList.items[0].canDelete, true);
   assert(!('data' in attachmentList.items[0]));
@@ -257,11 +264,11 @@ try {
   await request(`${path}/${attachmentSibling.id}`, 204, ownerToken, 'DELETE');
   await request(attachments + '/' + ownerFile.id, 204, ownerToken, 'DELETE');
   const boundary = Buffer.alloc(5 * 1024 * 1024, 32); pdf.copy(boundary);
-  const boundaryFile = await upload('boundary.pdf', 201, memberToken, boundary);
-  await request(attachments + '/' + boundaryFile.id, 204, memberToken, 'DELETE');
+  const boundaryFile = await upload('boundary.pdf', 201, ownerToken, boundary);
+  await request(attachments + '/' + boundaryFile.id, 204, ownerToken, 'DELETE');
   for (let i = 0; i < 8; i++) await upload('limit-' + i + '.pdf', 201);
   const concurrentUploads = await Promise.all(['race-a.pdf', 'race-b.pdf'].map(filename => fetch(base + attachments + '?filename=' + filename, {
-    method: 'POST', headers: { Authorization: `Bearer ${memberToken}`, 'Content-Type': 'application/pdf' }, body: pdf,
+    method: 'POST', headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/pdf' }, body: pdf,
   })));
   assert.deepEqual(concurrentUploads.map(response => response.status).sort(), [201, 409]);
   for (const response of concurrentUploads) await response.arrayBuffer();
@@ -322,13 +329,13 @@ try {
   await request(`/projects/${other.id}/tasks/${task.id}`, 404, ownerToken, "PATCH", { status: "DONE" });
   assert.equal((await request(detail, 200, memberToken, "PATCH", { status: "IN_PROGRESS" })).status, "IN_PROGRESS");
   const firstActivity = await request(detail + '/activity', 200, memberToken);
-  assert.equal(firstActivity.items[0].field, 'status');
-  assert.equal(firstActivity.items[0].oldValue, 'TODO');
-  assert.equal(firstActivity.items[0].newValue, 'IN_PROGRESS');
+  assert.equal(firstActivity.items[0].eventType, 'TASK_UPDATED');
+  assert.deepEqual(firstActivity.items[0].details.changes, [{ field: 'status', before: 'TODO', after: 'IN_PROGRESS' }]);
   assert.equal(firstActivity.items[0].actor.id, member.id);
-  assert.equal((await request(detail + '/activity/', 200, memberToken)).items[0].field, 'status');
+  assert.equal((await request(detail + '/activity/', 200, memberToken)).items[0].eventType, 'TASK_UPDATED');
+  const activityCountBeforeNoop = await prisma.taskActivity.count();
   await request(detail, 200, ownerToken, 'PATCH', { status: 'IN_PROGRESS', assigneeId: member.id });
-  assert.equal((await request(detail + '/activity', 200, ownerToken)).items.length, 1);
+  assert.equal(await prisma.taskActivity.count(), activityCountBeforeNoop);
   assert.equal(await prisma.notification.count(), 1);
   await request(detail, 400, ownerToken, "PATCH", {});
   await request(detail, 400, ownerToken, "PATCH", { deadline: "2030-02-30T00:00:00Z" });
@@ -370,17 +377,17 @@ try {
   await request(attachments, 404, memberToken);
   await request(attachments + '/' + document.id, 404, memberToken);
   await request(attachments + '/' + document.id, 404, memberToken, 'DELETE');
-  await upload('revoked.pdf', 404);
+  await upload('revoked.pdf', 404, memberToken);
   const hiddenInbox = await request('/notifications', 200, memberToken);
   assert.equal(hiddenInbox.items.length, 0);
   assert.equal(hiddenInbox.unreadCount, 0);
   await request('/notifications/' + initialInbox.items[0].id + '/read', 404, memberToken, 'PATCH');
   const removalHistory = await request(detail + '/activity', 200, ownerToken);
-  assert.equal(removalHistory.items[0].field, 'assignee');
-  assert.equal(removalHistory.items[0].oldValue, String(member.id));
-  assert.equal(removalHistory.items[0].newValue, null);
+  assert.equal(removalHistory.items[0].details.reason, 'MEMBERSHIP_REMOVED');
+  assert.equal(removalHistory.items[0].details.changes[0].before.id, member.id);
+  assert.equal(removalHistory.items[0].details.changes[0].after, null);
   assert.equal((await request("/tasks/me", 200, memberToken)).length, 0);
-  assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "DONE" })).deadline, null);
+  assert.equal((await request(detail, 200, ownerToken, "PATCH", { deadline: null, description: null, assigneeId: owner.id, status: "IN_PROGRESS" })).deadline, null);
   // Exercise assignment/removal overlap using the shared removal transaction order.
   for (let i = 0; i < 3; i++) {
     await prisma.task.update({ where: { id: task.id }, data: { assigneeId: null } });
@@ -401,6 +408,10 @@ try {
   assert.equal(await prisma.taskActivity.count(), 0);
   assert.equal(await prisma.notification.count(), 0);
   assert.equal(await prisma.taskAttachment.count(), 0);
+  const { verifySubmissionHttp } = await import('./submissionHttp.js');
+  await verifySubmissionHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, outsider.id);
+  const { verifyActivityHttp } = await import('./activityHttp.js');
+  await verifyActivityHttp(prisma, base, request, ownerToken, memberToken, outsideToken, member.id, owner.id);
   const sessionsPath = '/auth/sessions';
   const { issueAuthSession } = await import('../src/services/authSessionService.js');
   const { replacePasswordAndRevokeSessions } = await import('../src/services/userService.js');
@@ -491,62 +502,68 @@ try {
   checks += await verifyPasswordRecoveryHttp(app, base, prisma, peerAdminToken);
   checks += await verifySecurityMailHttp(app, prisma);
 
-  if (process.env.TASKFLOW_BROWSER_TEST === "1") {
-    const { verifyTaskBrowser } = await import("./taskBrowser.js");
-    const browserUser = await prisma.user.create({ data: { fullName: "Admin UI Target", email: "admin-ui-target@example.test", passwordHash } });
-    const googleBrowserUser = await prisma.user.create({ data: {
-      fullName: "Google UI Target", email: "google-ui-target@example.test", googleSubject: "qa-browser-google-user", emailVerifiedAt: new Date(),
-    } });
-    const googleBrowserSession = await issueAuthSession(googleBrowserUser.id);
-    assert(googleBrowserSession);
-    const passwordChangeUser = await prisma.user.create({ data: {
-      fullName: "Browser Password Change", email: "browser-password-change@example.test", passwordHash,
-      emailVerifiedAt: new Date(),
-    } });
-    const passwordChangeSession = await issueAuthSession(passwordChangeUser.id);
-    assert(passwordChangeSession);
-    const browserNewPassword = "browser-authenticated-new-password";
-    const browserRecovery = await prisma.user.create({ data: {
-      fullName: "Browser Recovery", email: "browser-recovery@example.test", passwordHash, emailVerifiedAt: new Date(),
-    } });
-    const expired = createActionToken("PASSWORD_RESET");
-    await prisma.authActionToken.create({ data: {
-      purpose: "PASSWORD_RESET", userId: browserRecovery.id, digest: expired.digest, email: browserRecovery.email,
-      createdAt: new Date(Date.now() - 90 * 60_000), expiresAt: new Date(0),
-    } });
-    const { emailService } = await import("../src/config/email.js");
-    const originalSend = emailService.send;
-    const mailbox = new Map<string, string>();
-    const passwordChangeNotices: string[] = [];
-    emailService.send = async ({ to, template }) => {
-      if (template.kind === "verify-email" || template.kind === "reset-password") mailbox.set(`${template.kind}:${to}`, template.token);
-      if (template.kind === "password-changed") passwordChangeNotices.push(to);
-      return "accepted";
-    };
-    try {
-      await verifyTaskBrowser(base, project.id, owner.email, password, {
-        adminEmail: peerAdmin.email,
-        protectedEmail: legacyAdmin.email,
-        targetEmail: browserUser.email,
-        promoteTarget: async () => {
-          assert.equal((await request(`/admin/users/${browserUser.id}/role`, 200, peerAdminToken, 'PATCH', { role: 'ADMIN' })).role, 'ADMIN');
-        },
-      }, googleBrowserSession, {
-        token: (kind, email) => mailbox.get(`${kind}:${email}`),
-        recoveryEmail: browserRecovery.email,
-        expiredResetToken: expired.token,
-      }, {
-        token: passwordChangeSession.token,
-        newPassword: browserNewPassword,
-      });
-      const changed = await prisma.user.findUniqueOrThrow({ where: { id: passwordChangeUser.id }, select: { passwordHash: true } });
-      assert(changed.passwordHash && await bcrypt.compare(browserNewPassword, changed.passwordHash));
-      assert.deepEqual(passwordChangeNotices, [passwordChangeUser.email]);
-      await request('/auth/me', 401, passwordChangeSession.token);
-    } finally {
-      emailService.send = originalSend;
+  const { verifyTaskAiHttp, withTaskAiProviderMock } = await import("./taskAiHttp.js");
+  await withTaskAiProviderMock(async (inputs) => {
+    await verifyTaskAiHttp(prisma, base, request, inputs, {
+      ownerToken: outsideToken, memberToken, outsiderToken: ownerToken, memberEmail: member.email, otherProjectId: project.id,
+    });
+    if (process.env.TASKFLOW_BROWSER_TEST === "1") {
+      const { verifyTaskBrowser } = await import("./taskBrowser.js");
+      const browserUser = await prisma.user.create({ data: { fullName: "Admin UI Target", email: "admin-ui-target@example.test", passwordHash } });
+      const googleBrowserUser = await prisma.user.create({ data: {
+        fullName: "Google UI Target", email: "google-ui-target@example.test", googleSubject: "qa-browser-google-user", emailVerifiedAt: new Date(),
+      } });
+      const googleBrowserSession = await issueAuthSession(googleBrowserUser.id);
+      assert(googleBrowserSession);
+      const passwordChangeUser = await prisma.user.create({ data: {
+        fullName: "Browser Password Change", email: "browser-password-change@example.test", passwordHash,
+        emailVerifiedAt: new Date(),
+      } });
+      const passwordChangeSession = await issueAuthSession(passwordChangeUser.id);
+      assert(passwordChangeSession);
+      const browserNewPassword = "browser-authenticated-new-password";
+      const browserRecovery = await prisma.user.create({ data: {
+        fullName: "Browser Recovery", email: "browser-recovery@example.test", passwordHash, emailVerifiedAt: new Date(),
+      } });
+      const expired = createActionToken("PASSWORD_RESET");
+      await prisma.authActionToken.create({ data: {
+        purpose: "PASSWORD_RESET", userId: browserRecovery.id, digest: expired.digest, email: browserRecovery.email,
+        createdAt: new Date(Date.now() - 90 * 60_000), expiresAt: new Date(0),
+      } });
+      const { emailService } = await import("../src/config/email.js");
+      const originalSend = emailService.send;
+      const mailbox = new Map<string, string>();
+      const passwordChangeNotices: string[] = [];
+      emailService.send = async ({ to, template }) => {
+        if (template.kind === "verify-email" || template.kind === "reset-password") mailbox.set(`${template.kind}:${to}`, template.token);
+        if (template.kind === "password-changed") passwordChangeNotices.push(to);
+        return "accepted";
+      };
+      try {
+        await verifyTaskBrowser(base, project.id, owner.email, password, {
+          adminEmail: peerAdmin.email,
+          protectedEmail: legacyAdmin.email,
+          targetEmail: browserUser.email,
+          promoteTarget: async () => {
+            assert.equal((await request(`/admin/users/${browserUser.id}/role`, 200, peerAdminToken, 'PATCH', { role: 'ADMIN' })).role, 'ADMIN');
+          },
+        }, googleBrowserSession, {
+          token: (kind, email) => mailbox.get(`${kind}:${email}`),
+          recoveryEmail: browserRecovery.email,
+          expiredResetToken: expired.token,
+        }, {
+          token: passwordChangeSession.token,
+          newPassword: browserNewPassword,
+        });
+        const changed = await prisma.user.findUniqueOrThrow({ where: { id: passwordChangeUser.id }, select: { passwordHash: true } });
+        assert(changed.passwordHash && await bcrypt.compare(browserNewPassword, changed.passwordHash));
+        assert.deepEqual(passwordChangeNotices, [passwordChangeUser.email]);
+        await request('/auth/me', 401, passwordChangeSession.token);
+      } finally {
+        emailService.send = originalSend;
+      }
     }
-  }
+  });
   console.log(`${checks} HTTP checks and 3 membership-removal overlaps passed before the Member 2 suite.`);
   const tv2Database = 'taskflow_tv2_test_combined';
   run('psql', [...options, '-c', `CREATE DATABASE ${tv2Database}`]);

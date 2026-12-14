@@ -73,12 +73,12 @@ export async function completeGoogleSignIn(code: string, state: string) {
 export function googleSignInError(error: unknown) {
   if (axios.isAxiosError<{ code?: string }>(error)) {
     const response = error.response
-    if (!response) return 'Không thể kết nối đến TaskFlow. Vui lòng thử lại.'
-    if (response.data?.code === 'google-email-conflict') return 'Email này đã có tài khoản TaskFlow. Hãy dùng phương thức đăng nhập đã thiết lập cho tài khoản đó.'
-    if (response.data?.code === 'google-unavailable') return 'Đăng nhập bằng Google hiện chưa khả dụng. Vui lòng thử lại sau hoặc dùng mật khẩu TaskFlow.'
-    if (response.status === 429) return 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi rồi thử lại.'
+    if (!response) return 'Unable to connect to TaskFlow. Please try again.'
+    if (response.data?.code === 'google-email-conflict') return 'This email is already linked to a TaskFlow account. Use its existing sign-in method.'
+    if (response.data?.code === 'google-unavailable') return 'Google sign-in is currently unavailable. Try again later or use your TaskFlow password.'
+    if (response.status === 429) return 'Too many requests. Wait a moment and try again.'
   }
-  return 'Không thể đăng nhập bằng Google. Vui lòng bắt đầu lại.'
+  return 'Unable to sign in with Google. Start again.'
 }
 
 export async function currentUser(token: string, signal?: AbortSignal) {
@@ -107,7 +107,7 @@ export async function revokeLoginSession(token: string, sessionId?: string) {
 
 export function sessionRevocationError(error: unknown) {
   if (axios.isAxiosError(error) && !error.response) {
-    return 'Chưa nhận được phản hồi từ máy chủ. Hãy đóng hộp thoại và làm mới danh sách phiên để kiểm tra.'
+    return 'The server did not respond. Close the dialog and refresh the session list to check the result.'
   }
   return authErrorMessage(error, 'restore')
 }
@@ -121,23 +121,23 @@ export function isForbidden(error: unknown) {
 }
 
 export function authErrorMessage(error: unknown, action: 'login' | 'register' | 'restore') {
-  if (!axios.isAxiosError(error)) return 'Có lỗi xảy ra. Vui lòng thử lại.'
-  if (!error.response) return 'Không thể kết nối đến TaskFlow. Kiểm tra kết nối và thử lại.'
+  if (!axios.isAxiosError(error)) return 'Something went wrong. Please try again.'
+  if (!error.response) return 'Unable to connect to TaskFlow. Check your connection and try again.'
 
   switch (error.response.status) {
     case 400:
-      return 'Thông tin chưa hợp lệ. Vui lòng kiểm tra các trường và thử lại.'
+      return 'Check the fields and try again.'
     case 401:
       return action === 'login'
-        ? 'Email hoặc mật khẩu không đúng, hoặc tài khoản chưa thể đăng nhập.'
-        : 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.'
+        ? 'The email or password is incorrect, or the account cannot sign in.'
+        : 'Your session is no longer valid. Please sign in again.'
     case 429: {
       const seconds = Number(error.response.headers['retry-after'])
       return Number.isSafeInteger(seconds) && seconds > 0
-        ? `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${seconds} giây.`
-        : 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.'
+        ? `Too many requests. Try again in ${seconds} seconds.`
+        : 'Too many requests. Try again later.'
     }
     default:
-      return 'TaskFlow chưa thể xử lý yêu cầu. Vui lòng thử lại.'
+      return 'TaskFlow could not process the request. Please try again.'
   }
 }

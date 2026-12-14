@@ -7,10 +7,10 @@ import { passwordFieldError, userErrorMessage } from './userApi'
 import type { ProfileUpdate, UserProfile } from './userApi'
 
 const profileInputs = [
-  { field: 'fullName', id: 'profile-name', label: 'Họ và tên', hint: 'Từ 2 đến 100 ký tự.', type: 'text', autoComplete: 'name' },
-  { field: 'phoneNumber', id: 'profile-phone', label: 'Số điện thoại (không bắt buộc)', hint: 'Chỉ bạn có thể xem. Nhập 7–15 chữ số, ví dụ +84 912 345 678.', type: 'tel', autoComplete: 'tel' },
-  { field: 'jobTitle', id: 'profile-title', label: 'Chức danh (không bắt buộc)', hint: 'Tối đa 80 ký tự, ví dụ Điều phối dự án.', type: 'text', autoComplete: 'organization-title' },
-  { field: 'bio', id: 'profile-bio', label: 'Giới thiệu bản thân (không bắt buộc)', hint: 'Giới thiệu ngắn về công việc của bạn, tối đa 300 ký tự.', type: 'textarea', autoComplete: 'off' },
+  { field: 'fullName', id: 'profile-name', label: 'Full name', hint: 'Between 2 and 100 characters.', type: 'text', autoComplete: 'name' },
+  { field: 'phoneNumber', id: 'profile-phone', label: 'Phone number (optional)', hint: 'Visible only to you. Enter 7–15 digits, such as +84 912 345 678.', type: 'tel', autoComplete: 'tel' },
+  { field: 'jobTitle', id: 'profile-title', label: 'Job title (optional)', hint: 'Up to 80 characters, for example Project Coordinator.', type: 'text', autoComplete: 'organization-title' },
+  { field: 'bio', id: 'profile-bio', label: 'Bio (optional)', hint: 'Briefly describe your work in up to 300 characters.', type: 'textarea', autoComplete: 'off' },
 ] as const
 
 type ProfileField = typeof profileInputs[number]['field']
@@ -44,18 +44,18 @@ export function ProfileEditor({ profile, onCancel, onSaved }: {
     setError('')
 
     const errors: typeof fieldErrors = {}
-    if (!fullName) errors.fullName = 'Nhập họ và tên.'
+    if (!fullName) errors.fullName = 'Enter your full name.'
     else if (fullName.length < 2 || fullName.length > 100 || fullName.includes('\u0000')) {
-      errors.fullName = 'Họ và tên cần từ 2 đến 100 ký tự.'
+      errors.fullName = 'Use 2 to 100 characters for your full name.'
     }
     if (phoneInput && (phoneInput.length > 40 || !/^\+?[0-9]{7,15}$/.test(phoneNumber ?? ''))) {
-      errors.phoneNumber = 'Nhập số điện thoại từ 7 đến 15 chữ số, có thể bắt đầu bằng dấu +.'
+      errors.phoneNumber = 'Enter 7 to 15 digits with an optional leading +.'
     }
     if (jobTitle && (jobTitle.length > 80 || /[\r\n]/.test(jobTitle) || jobTitle.includes('\u0000'))) {
-      errors.jobTitle = 'Nhập chức danh trên một dòng, tối đa 80 ký tự hợp lệ.'
+      errors.jobTitle = 'Enter a job title on one line, up to 80 characters.'
     }
     if (bio && (bio.length > 300 || bio.includes('\u0000'))) {
-      errors.bio = 'Phần giới thiệu cần tối đa 300 ký tự hợp lệ.'
+      errors.bio = 'Use up to 300 characters for your bio.'
     }
     setFieldErrors(errors)
     const firstError = profileInputs.find(({ field }) => errors[field])
@@ -108,9 +108,9 @@ export function ProfileEditor({ profile, onCancel, onSaved }: {
         </div>
       })}
       <div className="tf-account-actions">
-        <button type="button" className="tf-button tf-button-secondary" disabled={saving} onClick={onCancel}>Hủy</button>
+        <button type="button" className="tf-button tf-button-secondary" disabled={saving} onClick={onCancel}>Cancel</button>
         <button type="submit" className="tf-button tf-button-primary" disabled={saving}>
-          {saving ? <><span className="tf-spinner" />Đang lưu...</> : 'Lưu thay đổi'}
+          {saving ? <><span className="tf-spinner" />Saving...</> : 'Save changes'}
         </button>
       </div>
     </form>
@@ -124,16 +124,16 @@ function validatePasswordChange(fields: PasswordFields) {
   const errors: PasswordErrors = {}
   const encoder = new TextEncoder()
 
-  if (!fields.currentPassword) errors.currentPassword = 'Nhập mật khẩu hiện tại.'
-  else if (encoder.encode(fields.currentPassword).length > 72) errors.currentPassword = 'Mật khẩu không được vượt quá 72 byte.'
+  if (!fields.currentPassword) errors.currentPassword = 'Enter your current password.'
+  else if (encoder.encode(fields.currentPassword).length > 72) errors.currentPassword = 'Passwords cannot exceed 72 bytes.'
 
-  if (!fields.newPassword) errors.newPassword = 'Nhập mật khẩu mới.'
-  else if (fields.newPassword.length < 8) errors.newPassword = 'Mật khẩu mới cần ít nhất 8 ký tự.'
-  else if (encoder.encode(fields.newPassword).length > 72) errors.newPassword = 'Mật khẩu không được vượt quá 72 byte.'
-  else if (fields.newPassword === fields.currentPassword) errors.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại.'
+  if (!fields.newPassword) errors.newPassword = 'Enter a new password.'
+  else if (fields.newPassword.length < 8) errors.newPassword = 'The new password must be at least 8 characters.'
+  else if (encoder.encode(fields.newPassword).length > 72) errors.newPassword = 'Passwords cannot exceed 72 bytes.'
+  else if (fields.newPassword === fields.currentPassword) errors.newPassword = 'Choose a password different from the current password.'
 
-  if (!fields.confirmNewPassword) errors.confirmNewPassword = 'Nhập lại mật khẩu mới.'
-  else if (fields.confirmNewPassword !== fields.newPassword) errors.confirmNewPassword = 'Mật khẩu nhập lại chưa khớp.'
+  if (!fields.confirmNewPassword) errors.confirmNewPassword = 'Confirm your new password.'
+  else if (fields.confirmNewPassword !== fields.newPassword) errors.confirmNewPassword = 'The passwords do not match.'
 
   return errors
 }
@@ -186,17 +186,17 @@ export function PasswordChangeForm({ onCancel }: { onCancel: () => void }) {
   return (
     <form id="password-editor" className="tf-auth-form tf-account-editor" noValidate aria-busy={saving} onSubmit={(event) => void submit(event)}>
       {error && <div className="tf-notice tf-notice-error" role="alert"><AuthIcon name="alert" size={18} />{error}</div>}
-      <PasswordField id="currentPassword" label="Mật khẩu hiện tại" autoComplete="current-password"
+      <PasswordField id="currentPassword" label="Current password" autoComplete="current-password"
         value={fields.currentPassword} readOnly={saving} error={errors.currentPassword} update={(value) => update('currentPassword', value)} />
-      <PasswordField id="newPassword" label="Mật khẩu mới" autoComplete="new-password"
-        value={fields.newPassword} readOnly={saving} error={errors.newPassword} hint="Ít nhất 8 ký tự, tối đa 72 byte."
+      <PasswordField id="newPassword" label="New password" autoComplete="new-password"
+        value={fields.newPassword} readOnly={saving} error={errors.newPassword} hint="At least 8 characters and at most 72 bytes."
         update={(value) => update('newPassword', value)} />
-      <PasswordField id="confirmNewPassword" label="Nhập lại mật khẩu mới" autoComplete="new-password"
+      <PasswordField id="confirmNewPassword" label="Confirm new password" autoComplete="new-password"
         value={fields.confirmNewPassword} readOnly={saving} error={errors.confirmNewPassword} update={(value) => update('confirmNewPassword', value)} />
       <div className="tf-account-actions">
-        <button type="button" className="tf-button tf-button-secondary" disabled={saving} onClick={onCancel}>Hủy</button>
+        <button type="button" className="tf-button tf-button-secondary" disabled={saving} onClick={onCancel}>Cancel</button>
         <button type="submit" className="tf-button tf-button-primary" disabled={saving}>
-          {saving ? <><span className="tf-spinner" />Đang lưu...</> : 'Lưu mật khẩu'}
+          {saving ? <><span className="tf-spinner" />Saving...</> : 'Save password'}
         </button>
       </div>
     </form>

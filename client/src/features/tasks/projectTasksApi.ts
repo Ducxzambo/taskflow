@@ -4,7 +4,7 @@ export type ProjectTask = {
   id: number
   title: string
   priority: 'LOW' | 'MEDIUM' | 'HIGH'
-  status: 'TODO' | 'IN_PROGRESS' | 'DONE'
+  status: 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE'
   deadline: string | null
   description?: string | null
   assigneeId?: number | null
@@ -14,6 +14,12 @@ export type TaskCreationOptions = {
   canCreate: boolean
   assignees: { id: number; fullName: string }[]
 }
+
+export type TaskSuggestion = { title: string; description: string; priority: ProjectTask['priority'] }
+export type TaskAiSuggestion =
+  | { kind: 'breakdown'; steps: string[] }
+  | { kind: 'description'; description: string }
+  | { kind: 'priority'; priority: ProjectTask['priority']; reason: string }
 
 export function isTaskRouteId(value: string | undefined): value is string {
   return value !== undefined && /^[1-9][0-9]*$/.test(value) && Number(value) <= 2_147_483_647
