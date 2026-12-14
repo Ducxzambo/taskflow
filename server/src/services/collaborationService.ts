@@ -3,6 +3,7 @@ import { prisma } from '../config/database.js';
 import { projectReadWhere } from './projectAccess.js';
 import { taskTransaction } from './taskService.js';
 import type { FeedQuery, NotificationQuery } from '../validators/collaborationValidator.js';
+import { recordTaskEvent, previewText } from './taskEventService.js';
 
 const commentFields = {
   id: true, body: true, createdAt: true, editedAt: true, authorId: true,
@@ -14,18 +15,8 @@ function page<Item extends { id: number }>(rows: Item[], limit: number) {
   return { items, nextCursor: rows.length > limit ? items[items.length - 1].id : null };
 }
 
-export async function readTaskFeed(projectId: number, taskId: number, userId: number, query: FeedQuery, activity: boolean) {
+export async function readTaskFeed(projectId: number, taskId: number, userId: number, query: FeedQuery) {
   const pagination = { where: { id: query.cursor ? { lt: query.cursor } : undefined }, orderBy: { id: 'desc' as const }, take: query.limit + 1 };
-  if (activity) {
-    const task = await prisma.task.findFirst({
-      where: { id: taskId, project: projectReadWhere(projectId, userId) },
-      select: { activities: { ...pagination, select: {
-        id: true, field: true, oldValue: true, newValue: true, createdAt: true,
-        actor: { select: { id: true, fullName: true } },
-      } } },
-    });
-    return task ? page(task.activities, query.limit) : null;
-  }
   const task = await prisma.task.findFirst({
     where: { id: taskId, project: projectReadWhere(projectId, userId) },
     select: { comments: { ...pagination, select: commentFields } },
@@ -43,6 +34,7 @@ export async function writeComment(projectId: number, taskId: number, userId: nu
     if (!task) return { kind: 'missing' } as const;
     if (commentId === undefined && body !== null) {
       const comment = await transaction.taskComment.create({ data: { taskId, authorId: userId, body }, select: commentFields });
+      await recordTaskEvent(transaction, taskId, userId, 'COMMENT_CREATED', { commentId: comment.id, changes: [{ field: 'comment', before: null, after: previewText(body) }] });
       return { kind: 'created', comment } as const;
     }
     const comment = await transaction.taskComment.findFirst({ where: { id: commentId, taskId }, select: commentFields });
@@ -50,11 +42,13 @@ export async function writeComment(projectId: number, taskId: number, userId: nu
     if (comment.authorId !== userId) return { kind: 'forbidden' } as const;
     if (body === null) {
       await transaction.taskComment.delete({ where: { id: comment.id } });
+      await recordTaskEvent(transaction, taskId, userId, 'COMMENT_DELETED', { commentId: comment.id, changes: [{ field: 'comment', before: previewText(comment.body), after: null }] });
       return { kind: 'deleted' } as const;
     }
     const updated = await transaction.taskComment.update({
       where: { id: comment.id }, data: { body, editedAt: comment.body === body ? comment.editedAt : new Date() }, select: commentFields,
     });
+    if (body !== comment.body) await recordTaskEvent(transaction, taskId, userId, 'COMMENT_UPDATED', { commentId: comment.id, changes: [{ field: 'comment', before: previewText(comment.body), after: previewText(body) }] });
     return { kind: 'updated', comment: updated } as const;
   });
 }

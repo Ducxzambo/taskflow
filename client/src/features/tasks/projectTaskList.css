@@ -247,6 +247,16 @@
   color: #202534; background: #fff; border: 1px solid #b5becb; border-radius: 6px;
 }
 .task-create-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.task-ai-panel { margin-inline: .75rem; margin-bottom: 1rem; min-width: 0; border: 1px solid var(--task-divider); border-radius: 10px; }
+.task-ai-panel h2, .task-ai-results h3, .task-ai-help { margin: 0; }
+.task-ai-panel h2 { margin-bottom: .75rem; }
+.task-ai-panel h3 { margin-top: 0; }
+.task-ai-panel form > .task-create-actions { margin-block: .75rem; }
+.task-ai-help { color: var(--task-muted); }
+.task-ai-steps { overflow-wrap: anywhere; }
+.task-ai-results { list-style: none; padding: 0; margin: 0; }
+.task-ai-results > li { padding-block: .75rem; border-top: 1px solid var(--task-divider); overflow-wrap: anywhere; }
+.task-ai-results > li > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .task-list-actions { padding: 0 16px 16px; }
 .task-collaboration { display: grid; gap: 28px; padding-top: 24px; border-top: 1px solid var(--task-divider); }
 .task-comment-form { display: grid; gap: 10px; margin-bottom: 20px; }
@@ -255,6 +265,17 @@
 .task-feed-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
 .task-feed-meta time, .task-feed-meta span { color: var(--task-muted); font-size: .85rem; }
 .task-comment-text { white-space: pre-wrap; }
+.task-activity { padding-top: 24px; border-top: 1px solid var(--task-divider); }
+.activity-filters { padding-inline: 0; }
+.activity-day > h3 { color: var(--task-muted); font-size: .95rem; margin-top: 24px; }
+.activity-timeline { border-left: 2px solid var(--task-divider); padding-left: 18px; }
+.activity-timeline > li { position: relative; }
+.activity-timeline > li::before { content: ''; position: absolute; left: -24px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: var(--task-accent, #5143b8); }
+.activity-timeline summary { cursor: pointer; padding-block: 12px; min-height: 44px; }
+.activity-change-scroll { overflow-x: auto; }
+.activity-changes { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 360px; }
+.activity-changes th, .activity-changes td { padding: 10px; text-align: left; vertical-align: top; border: 1px solid var(--task-divider); overflow-wrap: anywhere; }
+.activity-changes small { display: block; margin-top: 6px; color: var(--task-muted); }
 .project-task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-attachments { padding-block: 24px; border-top: 1px solid var(--task-divider); }
 .task-attachment-form { display: grid; gap: 12px; margin-block: 16px; }
@@ -294,7 +315,14 @@
 .task-actions { padding-block: 16px; border-top: 1px solid #d9deea; }
 .task-status-control { margin-block: 12px; max-width: 320px; }
 .task-status-control label { display: grid; gap: 6px; }
-.task-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.task-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.task-requirements, .task-submissions { margin-block: 24px; padding: 20px; border: 1px solid var(--task-divider); border-radius: 10px; min-width: 0; }
+.task-submission-list { padding: 0; list-style: none; }
+.task-submission-list > li { margin-top: 20px; padding-block: 16px; border-top: 1px solid var(--task-divider); overflow-wrap: anywhere; }
+.task-submission-draft, .task-submission-review { display: grid; gap: 12px; }
+.task-submissions textarea { box-sizing: border-box; width: 100%; padding: 12px; font: inherit; border: 1px solid #b5becb; border-radius: 6px; }
+.project-task-badge[data-status='IN_REVIEW'] { background: #fff0d6; color: #72500a; }
+@media (max-width: 560px) { .task-requirements, .task-submissions { padding: 12px; } }
 .task-board section { min-width: 0; padding: 12px; background: #f3f5fa; border-radius: 10px; }
 .task-board-card, .my-tasks li { padding: 16px; margin-bottom: 12px; background: white; border: 1px solid #d9deea; border-radius: 8px; overflow-wrap: anywhere; }
 .task-board-card h3 { margin-top: 0; }

@@ -1,5 +1,21 @@
 # Member 3 context
 
+## Task AI checkpoint on 2026-12-14
+
+M3-16 through M3-19 are IN_REVIEW. Owner tools generate task ideas, break down tasks, suggest descriptions and recommend priorities through the shared Gemini provider. Only the Owner's submitted brief is used as context. The standard creation or edit screen handles confirmation and server-side validation. The AI previews use the current schema and write no task data. See [verification evidence](TEST_PLAN.md#task-ai-verification-on-2026-12-14).
+
+## Detailed task activity checkpoint on 2026-12-11
+
+M3-30 is IN_REVIEW. Structured transactional events cover task edits/creation, comments, requirement files and public submission/review outcomes. The English timeline supports day groups, before/after details, actor/category/date filters and bounded previews. Private draft activity and downloads are excluded. Migration 20261211000000_detailed_task_activity is deployed locally after separate requester approval; all eight migrations are applied. Old history and existing rows/file metadata were verified unchanged. API_CONTRACT.md and TEST_PLAN.md record the current behavior and evidence.
+
+## English interface checkpoint on 2026-12-11
+
+The requester asked for a consistent English interface. M3-29 translates remaining Vietnamese UI labels, validation/fallback messages, session notices, account/admin dialogs, notifications and task badges. HTML language is English; explicit en-GB formatting prevents browser locale from changing month names or number grouping. Application APIs, authorization, stored user content and database schema are unchanged. See PROGRESS.md and TEST_PLAN.md for verification.
+
+## Submission and storage checkpoint on 2026-12-08
+
+M3-27/M3-28 implement separate requirements/results, private drafts, immutable submitted versions, owner review and an `IN_REVIEW` task state. Files now live in the private backend directory (`FILE_STORAGE_ROOT`, default `server/storage`), with metadata/keys/hashes in PostgreSQL. The requester selected this storage option and separately approved local migration and conversion of two existing files. All seven migrations are applied locally; both file hashes and all existing row counts were preserved. Live owner/assignee acceptance and cleanup passed. Both tasks are IN_REVIEW. See STORAGE.md for coordinated backup/restore; earlier checkpoints below describe historical behavior.
+
 ## Attachments and scheduling checkpoint on 2026-12-07
 
 Deadline calendars are implemented in project tasks and My Tasks. Attachment routes and task-detail UI use database-backed bytes, 5 MB/file and ten files/task. The requester approved shared admin/schema integration and local migration. All six migrations are deployed locally; live upload/download/cleanup and unchanged existing row counts were verified. M3-25 and M3-26 are IN_REVIEW. See PROGRESS.md and API_CONTRACT.md for the extension boundaries and test result.

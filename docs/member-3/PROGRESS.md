@@ -1,5 +1,41 @@
 # Member 3 progress
 
+## Member 1 integration on 2026-12-14
+
+Merged `origin/develop` at `122b78f` into the task branch. The four task AI tools use Member 1's shared provider. Session-bound authentication, Google sign-in, email verification, password recovery and account safeguards are integrated with the English interface. Administrative project views follow Member 1 decision D18, with workspace owners retaining deletion and private-file cleanup.
+
+Both migration histories passed on disposable PostgreSQL. The combined suite passed 528 HTTP assertions, three membership-removal overlaps, Member 2's suite and Chrome. The provider smoke passed in mock mode. The real provider returned `unavailable`, so live Gemini remains pending. See the [verification record](TEST_PLAN.md#member-1-integration-verification-on-2026-12-14).
+
+## Task AI on 2026-12-14
+
+M3-16 through M3-19 are IN_REVIEW. The four tools offer Owner-only previews with separate confirmation. Project suggestions prefill task creation. Breakdown appends steps to an editable description. Description and priority suggestions prefill their existing edit controls. The outbound Gemini input contains only Owner-entered text. The shared provider and existing task mutations handle validation, and the two preview endpoints share a bounded per-owner rate limit.
+
+Client and server checks passed, including 36 unit tests and the isolated PostgreSQL/Chrome suite. See the [verification record](TEST_PLAN.md#task-ai-verification-on-2026-12-14) for live-provider results and any limits on verification.
+
+## Detailed task activity on 2026-12-11
+
+M3-30 is IN_REVIEW. The approved scope adds structured task/comment/file/submission events, grouped changes, actor/assignee snapshots and Unicode-safe text previews. The English timeline groups by day, includes second/timezone precision, expandable details and actor/category/date filters. Legacy history still renders. Draft actions/downloads are excluded; new public writes refresh activity without losing unsaved draft text.
+
+Builds, typechecks, lint, 18 unit tests, standalone migration preservation and strict test-script checks passed. The complete isolated suite passed 257 HTTP checks, three membership-removal overlaps, detailed activity and Member 2's original suite. Fault injection proved task/comment/submission changes and staged upload files roll back on logging failures. Chrome verified filters, before/after disclosure, escaped text, automatic activity refresh and preservation of unsaved submission text alongside all previous desktop/mobile flows. A simulated Prisma failure is expected during these rollback checks.
+
+After separate requester approval, a full PostgreSQL backup was saved under ignored server/work and migration 20261211000000_detailed_task_activity was applied. All eight migrations are deployed locally. Live acceptance used a temporary QA project and verified grouped changes, previews, comment events, actor options and filters, then removed only those fixtures. Existing counts remained 10 users, 9 projects, 18 memberships, 25 tasks, 0 comments, 3 activity records, 1 notification, 2 files and 0 submissions. Every old history row and stored-file metadata record matched its pre-migration snapshot. The backend is running locally.
+
+## English interface consistency on 2026-12-11
+
+M3-29 is IN_REVIEW. The requester asked for English throughout the interface. Remaining Vietnamese copy was translated in sign-in/registration, session recovery, profiles/password forms, administrator screens/dialogs, shared navigation, notifications and task status/priority badges. Accessible labels, error/empty/loading/success states and responsive table labels were included. The document language is English and date/number formatters explicitly use en-GB, including English calendar headings and abbreviated admin deadline months. Browser-local deadline timezone behavior remains unchanged.
+
+Root/client builds, client lint/typecheck, 16 unit tests and strict integration/browser script checks passed. The complete isolated suite passed 200 HTTP checks, three membership-removal overlaps and the original Member 2 integration suite. Chrome used a Vietnamese locale override and verified English registration/sign-in validation, password visibility labels, user/project administration, role/deletion dialogs, profile/password validation, unread notifications and January calendar headings, alongside desktop/mobile task/submission/collaboration regressions. Source scans found no remaining fixed Vietnamese strings or Vietnamese locale overrides in the client. No application database, API contract or authentication logic was changed.
+
+## Submission workflow and private file storage on 2026-12-08
+
+The requester approved two areas in a task, multiple submission versions, owner approval before completion and a private backend directory. M3-27/M3-28 are IN_REVIEW. Owners manage requirement text/files; current assignees save private drafts and submit text/files. Owner acceptance completes work, requested changes return it to progress, and submitted versions are immutable. Assignment changes/removal invalidate private drafts and supersede pending results while retaining history. Kanban, filters and project/admin dashboards include pending review.
+
+PostgreSQL stores attachment metadata, private keys and SHA-256. Existing bytes are staged until export is verified; no normal file bytes remain in task_attachments. Cascade deletes queue physical cleanup transactionally, with retries and a reconciliation dry run for abandoned uploads. STORAGE.md records persistence, rollout and coordinated backup/restore requirements.
+
+Sixteen unit tests, migration preservation/constraints, builds/typechecks, lint and strict script checks passed. The final isolated suite passed 200 HTTP checks and three membership-removal overlaps, plus duplicate review races and physical-file cleanup. Validation rejects ineligible assignees before invalidating any draft/pending submission. Chrome passed two submission versions, request changes/acceptance, retained files, shared collaboration, calendar and desktop/mobile flows. Member 2's original suite passed with unknown dependency rejection and admin physical-file cleanup.
+
+Automatic approval review initially required separate local migration consent. The requester then explicitly approved the migration and transfer of two real files. A full pre-upgrade backup was saved under ignored server/work. Migration 20261208000000_task_submissions_storage and storage:migrate succeeded; all seven migrations are applied. Both existing files retained their sizes/hashes. Existing counts remained 10 users, 9 projects, 18 memberships, 25 tasks, 0 comments, 3 activities, 1 notification and 2 attachments. Live Alice/member testing passed private drafts, exact downloads, requested changes, resubmission, approval, direct-completion rejection and cleanup of only the temporary QA project. The local backend is running. The unrelated AccountForms.tsx edit is preserved outside this feature.
+
 ## Attachments and deadline calendars on 2026-12-07
 
 M3-26 is implemented for review in both project tasks and My Tasks. Month/week views show task counts by local deadline date; selected days list authorized tasks with detail links. Existing filters apply. Navigation includes previous/next/today and a date input, with responsive native buttons.

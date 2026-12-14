@@ -3,7 +3,8 @@ import { taskDetailParams, taskRouteId } from './taskValidator.js';
 
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_TASK_ATTACHMENTS = 10;
-export const attachmentParams = taskDetailParams.extend({ attachmentId: taskRouteId });
+export const attachmentTargetParams = taskDetailParams.extend({ submissionId: taskRouteId.optional() });
+export const attachmentParams = attachmentTargetParams.extend({ attachmentId: taskRouteId });
 export const attachmentUploadQuery = z.object({
   filename: z.string().trim().min(1).max(150)
     .refine(name => !/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name) && !/[. ]$/.test(name)),

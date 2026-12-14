@@ -5,6 +5,8 @@
   "main": "dist/server.js",
   "scripts": {
     "test": "node --import tsx --test test/*.test.ts",
+    "mail:smoke": "node --import tsx scripts/testEmailDelivery.ts",
+    "ai:smoke": "node --import tsx scripts/testAiProvider.ts",
     "test:db": "node --import tsx scripts/testMigrations.ts",
     "test:http": "node --import tsx scripts/testTaskHttp.ts",
     "dev": "tsx watch src/server.ts",
@@ -15,6 +17,8 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --import tsx scripts/seedDemo.ts",
+    "storage:migrate": "node --import tsx scripts/migrateAttachmentStorage.ts",
+    "storage:reconcile": "node --import tsx scripts/reconcileAttachmentStorage.ts",
     "test:tv2": "node --test test/tv2.integration.mjs"
   },
   "keywords": [],

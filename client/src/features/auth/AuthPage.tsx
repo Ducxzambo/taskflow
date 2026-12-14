@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthIcon } from './AuthIcon'
-import { authErrorMessage, register } from './authApi'
+import googleIcon from '../../assets/google-g.png'
+import { authErrorMessage, beginGoogleSignIn, googleSignInError, register } from './authApi'
 import { useAuth } from './authContext'
 import type { AuthNotice } from './authContext'
+import { emailFieldError } from './authFormValidation'
+import { rememberGoogleAttempt } from './googleNavigation'
 
-type Fields = { fullName: string; email: string; password: string; confirmPassword: string }
+type Fields = { email: string; password: string }
 type FieldErrors = Partial<Record<keyof Fields, string>>
 
 export function TaskFlowBrand() {
@@ -36,11 +39,12 @@ function WorkspaceArtwork() {
   )
 }
 
-export function PasswordField({ id, label, value, autoComplete, error, hint, update }: {
+export function PasswordField({ id, label, value, autoComplete, readOnly, error, hint, update }: {
   id: string
   label: string
   value: string
   autoComplete: 'current-password' | 'new-password'
+  readOnly: boolean
   error?: string
   hint?: string
   update: (value: string) => void
@@ -54,48 +58,81 @@ export function PasswordField({ id, label, value, autoComplete, error, hint, upd
       <div className="tf-input-wrap">
         <AuthIcon name="lock" size={17} />
         <input id={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
-          value={value} onChange={(event) => update(event.target.value)} required
-          aria-invalid={!!error} aria-describedby={message ? `${id}-message` : undefined} />
+          value={value} onChange={(event) => update(event.target.value)} readOnly={readOnly}
+          aria-required="true" aria-invalid={!!error} aria-describedby={message ? `${id}-message` : undefined} />
         <button type="button" className="tf-password-toggle" onClick={() => setVisible(!visible)}
-          aria-label={visible ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`} aria-controls={id}>
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} aria-controls={id}>
           <AuthIcon name={visible ? 'eyeOff' : 'eye'} size={18} />
         </button>
       </div>
-      {message && <p id={`${id}-message`} className={error ? 'tf-field-error' : 'tf-hint'}>{message}</p>}
+      {message && <p id={`${id}-message`} className={error ? 'tf-field-error' : 'tf-hint'} role={error ? 'alert' : undefined}>{message}</p>}
     </div>
   )
 }
 
-function validate(fields: Fields, isRegister: boolean) {
-  const errors: FieldErrors = {}
-  const name = fields.fullName.trim()
-
-  if (isRegister && (name.length < 2 || name.length > 100)) errors.fullName = 'Nhập họ và tên từ 2 đến 100 ký tự.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())) errors.email = 'Nhập địa chỉ email hợp lệ.'
-  if (!fields.password) errors.password = 'Nhập mật khẩu.'
-  else if (isRegister && fields.password.length < 8) errors.password = 'Mật khẩu cần ít nhất 8 ký tự.'
-  else if (new TextEncoder().encode(fields.password).length > 72) errors.password = 'Mật khẩu không được vượt quá 72 byte.'
-  if (isRegister && !fields.confirmPassword) errors.confirmPassword = 'Nhập lại mật khẩu.'
-  else if (isRegister && fields.confirmPassword !== fields.password) errors.confirmPassword = 'Mật khẩu nhập lại chưa khớp.'
-
-  return errors
+export function EmailField({ value, update, readOnly, error }: {
+  value: string
+  update: (value: string) => void
+  readOnly: boolean
+  error?: string
+}) {
+  return <div className="tf-field">
+    <label htmlFor="email">Email</label>
+    <div className="tf-input-wrap"><AuthIcon name="mail" size={17} />
+      <input id="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+        placeholder="you@example.com" value={value} readOnly={readOnly} aria-required="true"
+        onChange={(event) => update(event.target.value)} aria-invalid={!!error}
+        aria-describedby={error ? 'email-error' : undefined} />
+    </div>
+    {error && <p className="tf-field-error" id="email-error" role="alert">{error}</p>}
+  </div>
 }
 
 export function AuthPage({ mode, returnTo = '/account' }: { mode: 'login' | 'register'; returnTo?: string }) {
   const isRegister = mode === 'register'
   const { state } = useLocation()
-  const registeredEmail = !isRegister && typeof state?.registeredEmail === 'string' ? state.registeredEmail : ''
+  const googleNotice = state?.googleNotice
   const { session, signIn } = useAuth()
   const navigate = useNavigate()
-  const [fields, setFields] = useState<Fields>({ fullName: '', email: registeredEmail, password: '', confirmPassword: '' })
+  const [fields, setFields] = useState<Fields>({ email: '', password: '' })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [feedback, setFeedback] = useState<AuthNotice | null>(
-    registeredEmail ? { kind: 'success', message: 'Tạo tài khoản thành công. Bạn có thể đăng nhập ngay.' } : null,
+    typeof googleNotice?.message === 'string' && (googleNotice.kind === 'error' || googleNotice.kind === 'info')
+      ? { kind: googleNotice.kind, message: googleNotice.message }
+      : null,
   )
   const [submitting, setSubmitting] = useState(false)
+  const [googleStarting, setGoogleStarting] = useState(false)
   const [showSessionMessage, setShowSessionMessage] = useState(true)
 
   const message = feedback ?? (showSessionMessage && !isRegister && session.status === 'signedOut' ? session.notice : undefined)
+
+  useEffect(() => {
+    if (!googleStarting) return
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      setGoogleStarting(false)
+      setFeedback({ kind: 'info', message: 'You are back in TaskFlow. You can try signing in with Google again.' })
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [googleStarting])
+
+  async function startGoogle() {
+    if (submitting || googleStarting) return
+    setGoogleStarting(true)
+    setShowSessionMessage(false)
+    setFeedback(null)
+    try {
+      const url = new URL(await beginGoogleSignIn())
+      if (url.origin !== 'https://accounts.google.com') throw new Error('Unexpected Google authorization origin')
+      rememberGoogleAttempt(mode, returnTo)
+      window.location.assign(url.href)
+    } catch (error) {
+      setGoogleStarting(false)
+      setFeedback({ kind: 'error', message: googleSignInError(error) })
+    }
+  }
 
   function update(key: keyof Fields, value: string) {
     setFields((current) => ({ ...current, [key]: value }))
@@ -104,15 +141,22 @@ export function AuthPage({ mode, returnTo = '/account' }: { mode: 'login' | 'reg
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (submitting || googleStarting) return
 
+    const form = event.currentTarget
     setShowSessionMessage(false)
     setFeedback(null)
-    const nextErrors = validate(fields, isRegister)
+    const nextErrors: FieldErrors = {}
+    const emailError = emailFieldError(fields.email)
+    if (emailError) nextErrors.email = emailError
+    if (!isRegister) {
+      if (!fields.password) nextErrors.password = 'Enter a password.'
+      else if (new TextEncoder().encode(fields.password).length > 72) nextErrors.password = 'Passwords cannot exceed 72 bytes.'
+    }
     setErrors(nextErrors)
     const firstError = Object.keys(nextErrors)[0]
     if (firstError) {
-      event.currentTarget.querySelector<HTMLElement>(`#${firstError}`)?.focus()
+      form.querySelector<HTMLInputElement>(`#${firstError}`)?.focus()
       return
     }
 
@@ -120,8 +164,8 @@ export function AuthPage({ mode, returnTo = '/account' }: { mode: 'login' | 'reg
     setSubmitting(true)
     try {
       if (isRegister) {
-        await register({ fullName: fields.fullName.trim(), email, password: fields.password })
-        navigate('/login', { replace: true, state: { registeredEmail: email } })
+        await register(email)
+        navigate('/verify-email', { replace: true, state: { requested: true, email } })
       } else {
         await signIn({ email, password: fields.password })
         navigate(returnTo, { replace: true })
@@ -133,14 +177,14 @@ export function AuthPage({ mode, returnTo = '/account' }: { mode: 'login' | 'reg
     }
   }
 
-  const title = isRegister ? 'Tạo tài khoản' : 'Đăng nhập'
+  const title = isRegister ? 'Create account' : 'Sign in'
 
   return (
     <div className="tf-public">
       <header className="tf-public-header">
         <div className="tf-public-header-inner">
           <Link to="/" className="tf-brand-link"><TaskFlowBrand /></Link>
-          <Link className="tf-header-action" to={isRegister ? '/login' : '/register'}>{isRegister ? 'Đăng nhập' : 'Tạo tài khoản'}<AuthIcon name="arrow" size={15} /></Link>
+          <Link className="tf-header-action" to={isRegister ? '/login' : '/register'}>{isRegister ? 'Sign in' : 'Create account'}<AuthIcon name="arrow" size={15} /></Link>
         </div>
       </header>
       <main className="tf-public-main">
@@ -149,39 +193,27 @@ export function AuthPage({ mode, returnTo = '/account' }: { mode: 'login' | 'reg
             <span className="tf-section-icon"><AuthIcon name={isRegister ? 'user' : 'lock'} size={23} /></span>
             <div className="tf-form-intro">
               <h1 id="auth-title">{title}</h1>
-              <p>{isRegister ? 'Tạo tài khoản TaskFlow để bắt đầu.' : 'Đăng nhập để tiếp tục vào không gian làm việc.'}</p>
+              <p>{isRegister ? 'Enter your email to get a verification link and set up your account.' : 'Sign in to continue to your workspace.'}</p>
             </div>
             {message && <div className={`tf-notice tf-notice-${message.kind}`} role={message.kind === 'error' ? 'alert' : 'status'}>
-              <AuthIcon name={message.kind === 'error' ? 'alert' : 'check'} size={18} />{message.message}
+              {message.kind !== 'info' && <AuthIcon name={message.kind === 'error' ? 'alert' : 'check'} size={18} />}{message.message}
             </div>}
             <form className="tf-auth-form" onSubmit={(event) => void submit(event)} noValidate aria-busy={submitting}>
-              {isRegister && <div className="tf-field">
-                <label htmlFor="fullName">Họ và tên</label>
-                <div className="tf-input-wrap"><AuthIcon name="user" size={17} />
-                  <input id="fullName" autoComplete="name" value={fields.fullName} required
-                    onChange={(event) => update('fullName', event.target.value)} aria-invalid={!!errors.fullName}
-                    aria-describedby={errors.fullName ? 'full-name-error' : undefined} />
-                </div>
-                {errors.fullName && <p className="tf-field-error" id="full-name-error">{errors.fullName}</p>}
-              </div>}
-              <div className="tf-field">
-                <label htmlFor="email">Email</label>
-                <div className="tf-input-wrap"><AuthIcon name="mail" size={17} />
-                  <input id="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={fields.email} required
-                    onChange={(event) => update('email', event.target.value)} aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? 'email-error' : undefined} />
-                </div>
-                {errors.email && <p className="tf-field-error" id="email-error">{errors.email}</p>}
-              </div>
-              <PasswordField id="password" label="Mật khẩu" autoComplete={isRegister ? 'new-password' : 'current-password'}
-                value={fields.password} error={errors.password} hint={isRegister ? 'Ít nhất 8 ký tự, tối đa 72 byte.' : undefined}
-                update={(value) => update('password', value)} />
-              {isRegister && <PasswordField id="confirmPassword" label="Nhập lại mật khẩu" autoComplete="new-password"
-                value={fields.confirmPassword} error={errors.confirmPassword} update={(value) => update('confirmPassword', value)} />}
-              <button type="submit" className="tf-button tf-button-primary" disabled={submitting}>
-                {submitting ? <><span className="tf-spinner" />{isRegister ? 'Đang tạo tài khoản...' : 'Đang đăng nhập...'}</> : <>{title}<AuthIcon name="arrow" size={18} /></>}
+              <EmailField value={fields.email} readOnly={submitting} error={errors.email} update={(value) => update('email', value)} />
+              {!isRegister && <PasswordField id="password" label="Password" autoComplete="current-password"
+                value={fields.password} readOnly={submitting} error={errors.password} update={(value) => update('password', value)} />}
+              <button type="submit" className="tf-button tf-button-primary" disabled={submitting || googleStarting}>
+                {submitting ? <><span className="tf-spinner" />{isRegister ? 'Sending request...' : 'Signing in...'}</> : <>{isRegister ? 'Send verification link' : title}<AuthIcon name="arrow" size={18} /></>}
               </button>
+              {!isRegister && <Link className="tf-verification-link" to="/verify-email">Resend verification link</Link>}
+              {!isRegister && <Link className="tf-verification-link" to="/forgot-password" state={{ email: fields.email.trim() }}>Forgot password?</Link>}
             </form>
+            <div className="tf-auth-divider"><span>or</span></div>
+            <button type="button" className="tf-button tf-google-button" disabled={submitting || googleStarting}
+              aria-busy={googleStarting} onClick={() => void startGoogle()}>
+              {googleStarting ? <span className="tf-spinner" /> : <img src={googleIcon} alt="" width="20" height="20" />}
+              {googleStarting ? 'Redirecting to Google...' : 'Sign in with Google'}
+            </button>
           </section>
           <WorkspaceArtwork />
         </div>

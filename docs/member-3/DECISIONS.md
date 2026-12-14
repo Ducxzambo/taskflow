@@ -1,5 +1,27 @@
 # Member 3 decisions
 
+## Task AI context and confirmation on 2026-12-14
+
+The requester approved the four Member 3 task AI tools and chose to send only the text an Owner enters for the current preview. Server-side access checks use project ownership and scoped task IDs. Stored project/task fields, files, comments and submissions are excluded from automatic context. Task generation prefills the create form. Breakdown appends a numbered list to the existing description in an editable draft. Description and priority suggestions prefill the corresponding fields in the edit form. The user confirms through the existing save action, where the server checks permission and validates the current payload. This resolves D-09 for M3-16 through M3-19.
+
+## Detailed task activity on 2026-12-11
+
+The requester selected task history, safe summaries, mutation-only logging and a timeline with actor/action/date filters. The approved plan groups each operation into a structured event, captures actor/assignee names and uses 200-character Unicode-safe previews with original lengths. Public excerpts remain historical records until task deletion. Private drafts, downloads, raw bytes, storage keys and credentials are excluded. Submission/review status transitions are part of their semantic event, and assignment-related supersession includes its reason without disclosing private draft state.
+
+Reuse TaskActivity with additive nullable event/snapshot/details columns and a date index, preserving legacy fields and cascade behavior. Actor options come only from the authorized task history. New events are transactional, and public UI refreshes target the activity request without remounting draft editors. The requester separately approved local deployment; a full backup preceded migration and all pre-existing history/data/file metadata remained identical after live acceptance.
+
+## English interface on 2026-12-11
+
+The requester authorized English language consistency across the integrated application. Translate fixed UI and frontend error/validation/session messages in all three members' screens, including screen-reader labels. Use explicit en-GB formatting for dates and numbers and English document language, retaining browser-local deadline instants. Keep existing identifiers, backend response comparisons, authorization, validation rules and user-authored content intact. No localization dependency or language selector is introduced for this single-language requirement.
+
+## Submission workflow and storage on 2026-12-08
+
+The requester authorized two areas within a task, multiple submission attempts, requester review before completion, and separate storage. They explicitly chose a non-public directory on the backend machine. Existing task creation is owner-only, so the project owner remains the requester/reviewer; self-assigned owners can exercise both roles. Current assignees create private drafts, submit text/files and create a fresh version after requested changes. Submission/review operations own `IN_REVIEW`/`DONE` transitions. Old completed tasks are grandfathered.
+
+The requester separately approved applying the local migration and moving the two real files after automatic approval review requested explicit consent. A full database backup preceded deployment; exporter verification and live acceptance preserved all existing rows and both file hashes. Migration consent is satisfied for this rollout. Product tasks remain IN_REVIEW until the requester reviews the result.
+
+Files use generated private keys and SHA-256 metadata; no new dependency or cloud account is required. A durable shared volume is required for multiple replicas. Existing bytes are preserved in a temporary export queue until verified on disk. A transactional deletion outbox covers direct/task/project/admin cascades and retries storage outages; an explicit reconciliation command handles old unreferenced uploads. This replaces the earlier database-backed storage decision. PostgreSQL and the volume must be backed up together. Active drafts stay private and become immutable after reassignment; pending submitted versions are superseded rather than silently approved for a different assignee.
+
 ## Attachment and calendar implementation decision on 2026-12-07
 
 The requester requested image/PDF attachments and week/month deadline calendars. The first attachment version uses existing Prisma/PostgreSQL persistence for both metadata and bytes, without new dependencies or public file storage. This keeps file deletion atomic with task/project deletion, at the cost of database and backup growth. Limits are 5 MB per file and ten files per task. Project participants upload/download; uploaders and project owners delete. Signature/type/extension checks and forced downloads reduce unsafe rendering, without claiming malware scanning.
@@ -34,7 +56,6 @@ Functional Specification 02 is still a draft. The M3-01 approval covers the proj
 | D-06 | Confirm API prefix, response/error envelope, ID syntax, validation and missing/forbidden status codes, including the cross-project case. | Enables consistent clients and error handling and limits disclosure. | Member 1 and Member 2 with Member 3 |
 | D-07 | Confirm search fields, matching, allowed filters, sort fields/defaults/ties and pagination. | Determines query validation and predictable list results. | Member 2 with Member 3 |
 | D-08 | Confirm shared UI assignment, the demo scope and which advanced features are release requirements. | Controls ownership and release sequencing. | Team |
-| D-09 | Confirm approved AI context fields, output shapes and the save flow for each suggestion type. | Keeps AI requests scoped and preserves authorization on confirmed writes. | Member 1 and Member 2 with Member 3 |
 
 When a decision is approved, record the approving source, date, rationale, affected modules and any relevant rejected alternatives. Update the [API contract](API_CONTRACT.md) when approval changes a public interface.
 

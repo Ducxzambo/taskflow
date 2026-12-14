@@ -1,14 +1,14 @@
-import { UserStatus } from "@prisma/client";
 import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { prisma } from "../config/database.js";
 import { environment } from "../config/environment.js";
+import { findActiveSession } from "../services/authSessionService.js";
+import { authSessionIdSchema } from "../validators/authValidator.js";
 
 declare global {
   namespace Express {
     interface Request {
-      auth?: { userId: number };
+      auth?: { userId: number; sessionId: string };
     }
   }
 }
@@ -19,13 +19,14 @@ const tokenClaims = z.object({
     .transform(Number)
     .pipe(z.number().int().max(2_147_483_647)),
   exp: z.number().int().positive(),
+  sid: authSessionIdSchema,
 });
 
-function readTokenSubject(token: string): number | undefined {
+function readTokenClaims(token: string) {
   try {
     const decoded = jwt.verify(token, environment.JWT_SECRET, { algorithms: ["HS256"] });
     const claims = tokenClaims.safeParse(decoded);
-    return claims.success ? claims.data.sub : undefined;
+    return claims.success ? claims.data : undefined;
   } catch {
     return undefined;
   }
@@ -33,20 +34,15 @@ function readTokenSubject(token: string): number | undefined {
 
 export const authenticate: RequestHandler = async (request, response, next) => {
   const token = request.get("Authorization")?.match(/^Bearer +(\S+)$/i)?.[1];
-  const userId = token ? readTokenSubject(token) : undefined;
-  const user = userId === undefined
-    ? null
-    : await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, status: true },
-    });
+  const claims = token ? readTokenClaims(token) : undefined;
+  const session = claims ? await findActiveSession(claims.sub, claims.sid) : null;
 
-  if (!user || user.status !== UserStatus.ACTIVE) {
+  if (!session) {
     response.set("WWW-Authenticate", "Bearer");
     response.status(401).json({ success: false, message: "Authentication required" });
     return;
   }
 
-  request.auth = { userId: user.id };
+  request.auth = { userId: session.userId, sessionId: session.id };
   next();
 };

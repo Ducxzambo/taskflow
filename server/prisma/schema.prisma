@@ -17,6 +17,11 @@ enum UserStatus {
   LOCKED
 }
 
+enum AuthActionPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum ProjectStatus {
   ACTIVE
   COMPLETED
@@ -26,7 +31,16 @@ enum ProjectStatus {
 enum TaskStatus {
   TODO
   IN_PROGRESS
+  IN_REVIEW
   DONE
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  ACCEPTED
+  CHANGES_REQUESTED
+  SUPERSEDED
 }
 
 enum Priority {
@@ -39,7 +53,12 @@ model User {
   id            Int             @id @default(autoincrement())
   fullName      String
   email         String          @unique
-  passwordHash  String
+  phoneNumber   String?
+  jobTitle      String?
+  bio           String?
+  passwordHash  String?
+  googleSubject String?         @unique
+  emailVerifiedAt DateTime?     @db.Timestamptz(3)
   role          Role            @default(USER)
   status        UserStatus      @default(ACTIVE)
   ownedProjects Project[]
@@ -50,8 +69,43 @@ model User {
   notifications Notification[] @relation("NotificationRecipient")
   sentNotifications Notification[] @relation("NotificationActor")
   attachments TaskAttachment[]
+  submissions TaskSubmission[] @relation("SubmissionAuthor")
+  reviewedSubmissions TaskSubmission[] @relation("SubmissionReviewer")
+  authSessions AuthSession[]
+  authActionTokens AuthActionToken[]
 
   @@map("users")
+}
+
+model AuthActionToken {
+  id         String            @id @default(uuid()) @db.Uuid
+  digest     String            @unique @db.Char(64)
+  purpose    AuthActionPurpose
+  email      String
+  userId     Int?
+  user       User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime          @db.Timestamptz(3)
+  consumedAt DateTime?         @db.Timestamptz(3)
+  revokedAt  DateTime?         @db.Timestamptz(3)
+
+  @@index([purpose, email, createdAt])
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("auth_action_tokens")
+}
+
+model AuthSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("auth_sessions")
 }
 
 model Project {
@@ -99,6 +153,7 @@ model Task {
   activities TaskActivity[]
   notifications Notification[]
   attachments TaskAttachment[]
+  submissions TaskSubmission[]
 
   @@index([projectId, id])
   @@index([assigneeId])
@@ -127,10 +182,14 @@ model TaskActivity {
   oldValue String?
   newValue String?
   createdAt DateTime @default(now())
+  eventType String?
+  actorSnapshot Json?
+  details Json?
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([taskId, id])
+  @@index([taskId, createdAt, id])
   @@map("task_activities")
 }
 
@@ -157,11 +216,45 @@ model TaskAttachment {
   filename String
   contentType String
   size Int
-  data Bytes
+  storageKey String @unique
+  sha256 String
+  submissionId Int?
   createdAt DateTime @default(now())
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   uploader User? @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  submission TaskSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 
   @@index([taskId, id])
   @@map("task_attachments")
+}
+
+model TaskSubmission {
+  id Int @id @default(autoincrement())
+  taskId Int
+  authorId Int?
+  version Int
+  body String @default("")
+  status SubmissionStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  submittedAt DateTime?
+  reviewerId Int?
+  reviewedAt DateTime?
+  reviewNote String?
+  invalidatedAt DateTime?
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User? @relation("SubmissionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  reviewer User? @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  attachments TaskAttachment[]
+
+  @@unique([taskId, version])
+  @@index([taskId, id])
+  @@map("task_submissions")
+}
+
+model FileDeletionJob {
+  storageKey String @id
+  createdAt DateTime @default(now())
+
+  @@map("file_deletion_jobs")
 }

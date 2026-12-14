@@ -2,16 +2,19 @@ import type { RequestHandler } from 'express';
 import { commentBody, commentParams, feedQuery, notificationParams, notificationQuery } from '../validators/collaborationValidator.js';
 import { taskDetailParams } from '../validators/taskValidator.js';
 import { listNotifications, markNotificationRead, readTaskFeed, writeComment } from '../services/collaborationService.js';
+import { readTaskActivity } from '../services/activityService.js';
+import { activityQuery } from '../validators/activityValidator.js';
 
 export const getTaskFeed: RequestHandler = async (request, response) => {
   const params = taskDetailParams.safeParse(request.params);
-  const query = feedQuery.safeParse(request.query);
+  const activity = request.path.replace(/\/$/, '').endsWith('/activity');
+  const query = (activity ? activityQuery : feedQuery).safeParse(request.query);
   response.set('Cache-Control', 'private, no-store');
   if (!params.success || !query.success) {
     response.status(400).json({ success: false, message: 'Invalid task feed request' });
     return;
   }
-  const data = await readTaskFeed(params.data.projectId, params.data.taskId, request.auth!.userId, query.data, request.path.replace(/\/$/, '').endsWith('/activity'));
+  const data = await (activity ? readTaskActivity : readTaskFeed)(params.data.projectId, params.data.taskId, request.auth!.userId, query.data);
   if (!data) {
     response.status(404).json({ success: false, message: 'Task not found' });
     return;

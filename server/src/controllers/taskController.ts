@@ -54,6 +54,9 @@ export const changeProjectTask: RequestHandler = async (request, response) => {
   }
   const result = await mutateProjectTask(params.data.projectId, params.data.taskId, userId, request.method === "DELETE" ? null : body.data!);
   switch (result.kind) {
+    case 'workflow':
+      response.status(409).json({ success: false, message: 'Submit work and obtain project-owner approval before completing the task.' });
+      return;
     case "missing":
       response.status(404).json({ success: false, message: "Task not found" });
       return;

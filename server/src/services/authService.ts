@@ -1,60 +1,26 @@
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
-import { Prisma, Role, UserStatus } from "@prisma/client";
+import { Prisma, UserStatus } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { environment } from "../config/environment.js";
-import type {
-  RegisterInput,
-  LoginInput,
-} from "../validators/authValidator.js";
+import { issueAuthSession } from "./authSessionService.js";
+import type { LoginInput } from "../validators/authValidator.js";
 
 const SALT_ROUNDS = 12;
 
-export class EmailAlreadyExistsError extends Error {
-  constructor() {
-    super("Email already exists");
-    this.name = "EmailAlreadyExistsError";
-  }
+export function hashPassword(password: string) {
+  return bcrypt.hash(password, SALT_ROUNDS);
 }
 
-export async function registerUser(input: RegisterInput) {
-  const passwordHash = await bcrypt.hash(
-    input.password,
-    SALT_ROUNDS
-  );
-
-  try {
-    return await prisma.user.create({
-      data: {
-        fullName: input.fullName,
-        email: input.email,
-        passwordHash,
-        role: Role.USER,
-        status: UserStatus.ACTIVE,
-      },
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        role: true,
-        status: true,
-      },
-    });
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      throw new EmailAlreadyExistsError();
-    }
-
-    throw error;
-  }
+export async function findRegisteredEmail(email: string, database: Pick<Prisma.TransactionClient, "$queryRaw"> = prisma) {
+  // Use literal case-insensitive equality. Addresses can include SQL LIKE metacharacters.
+  const [user] = await database.$queryRaw<{ id: number; googleSubject: string | null }[]>`
+    SELECT "id", "googleSubject" FROM "users"
+    WHERE lower("email") = ${email}
+    ORDER BY ("email" = ${email}) DESC, "id"
+    LIMIT 1
+  `;
+  return user;
 }
-const DUMMY_PASSWORD_HASH = await bcrypt.hash(
-  "not-a-user-password",
-  SALT_ROUNDS
-);
+const DUMMY_PASSWORD_HASH = await hashPassword("not-a-user-password");
 
 export class InvalidCredentialsError extends Error {
   constructor() {
@@ -70,10 +36,7 @@ export async function loginUser(input: LoginInput) {
     },
     select: {
       id: true,
-      fullName: true,
-      email: true,
       passwordHash: true,
-      role: true,
       status: true,
     },
   });
@@ -85,28 +48,16 @@ export async function loginUser(input: LoginInput) {
 
   if (
     !user ||
+    !user.passwordHash ||
     !passwordMatches ||
     user.status !== UserStatus.ACTIVE
   ) {
     throw new InvalidCredentialsError();
   }
 
-  const token = jwt.sign({}, environment.JWT_SECRET, {
-    algorithm: "HS256",
-    subject: String(user.id),
-    expiresIn: "1h",
-  });
-
-  return {
-    token,
-    user: {
-      id: user.id,
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      status: user.status,
-    },
-  };
+  const session = await issueAuthSession(user.id, user.passwordHash);
+  if (!session) throw new InvalidCredentialsError();
+  return session;
 }
 
 export function getCurrentUser(userId: number) {

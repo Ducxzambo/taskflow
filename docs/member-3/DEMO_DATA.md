@@ -72,10 +72,18 @@ Dates are relative to the initial seed day. Website Launch initially has 3 compl
 
 ## Attachments and deadline calendar checks
 
-1. Sign in as Alice and open a task in Delete Sandbox. Upload a small PNG/JPEG/WebP or PDF from Attachments, download it and compare its contents. Files may be up to 5 MB; each task may have ten files.
-2. Sign in as a current sandbox member. Confirm download access, upload another file and delete that own upload. Another member cannot delete Alice's file; Alice as project owner can delete either. An outsider or a removed member cannot list or download files, including through a copied API URL.
+1. Sign in as Alice and open a task in Delete Sandbox. Upload a small PNG/JPEG/WebP or PDF under Requirement files, download it and compare its contents. Files may be up to 5 MB; each requirement/submission section may have ten files.
+2. Sign in as a current sandbox member. Confirm requirement download access and absence of requirement edit controls. Upload results only in a draft of a task assigned to that account. An outsider or a removed member cannot list or download files, including through a copied API URL.
 3. In project Tasks choose Show calendar. Select Month or Week, navigate to a seeded deadline date or use Go to date, then select a day and open a task. Try status/search filters and an empty date. Repeat in My Tasks to see only that account's accessible assigned deadlines.
 4. Use a sandbox task for deletion checks. Confirm its attachment metadata and bytes disappear with task/project deletion. Do not delete the shared website/mobile fixtures for this demonstration.
+
+## Submission and review checks
+
+1. As Alice, assign an unfinished sandbox task to the member and describe requirements. As the member, click New submission, enter Work results, upload Result files and save the draft. Alice cannot see that draft yet.
+2. Submit work as the member. Confirm Awaiting review in the task, Kanban, status filter and dashboards. The submitted text/files are read-only, including for Alice; the member cannot set Done directly.
+3. As Alice, enter a review note and Request changes. As the member, create a new submission and submit revised text/files. Alice accepts that version; the task becomes Done. Both versions and their original files/review notes remain visible to project participants.
+4. Reopen a sandbox task as Alice, submit work, then change/remove the assignee before review. The old result is superseded and cannot complete the reassigned task. Old private drafts stay private and cannot be resumed after reassignment.
+5. Inspect the configured private directory and database metadata as an authorized operator. No public file URL is provided. Back up both stores together as described in [Storage](STORAGE.md).
 
 ## Automated regression commands
 
