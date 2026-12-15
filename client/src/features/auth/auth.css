@@ -172,6 +172,11 @@
 .tf-hint, .tf-field-error { margin: 5px 0 0; font-size: 12px; }
 .tf-hint { color: var(--tf-muted); }
 .tf-field-error { color: #a52e43; }
+.tf-password-rules { display: grid; gap: 3px; padding: 0; margin: 0; list-style: none; }
+.tf-password-rules li { display: flex; align-items: center; gap: 5px; }
+.tf-password-rules [aria-hidden] { flex: 0 0 14px; display: grid; place-items: center; }
+.tf-rule-met { color: #147445; }
+.tf-rule-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .tf-button {
   display: inline-flex;

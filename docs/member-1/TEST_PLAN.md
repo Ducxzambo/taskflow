@@ -243,6 +243,24 @@ Logout acknowledges the request without revoking the JWT. O09 verifies a simulat
 
 All 37 authentication regression checks, 17 hardening checks, client and server typecheck and build, and whitespace checks passed at that checkpoint. Cascade constraints were verified on `taskflow_local`.
 
+## TV1-AUTH-05 form guidance and validation
+
+`IN_REVIEW` on 2026-12-15. Tested the separate working tree based on `14aee24` with Node 22.23.5, PostgreSQL 17 and headless Chrome on Windows. The [progress record](PROGRESS.md#tv1-auth-05-form-guidance-and-validation) identifies the changed files.
+
+From the worktree root, install the locked dependencies with `npm.cmd --prefix client ci --include=dev --no-audit --no-fund --prefer-offline` and the equivalent command for `server`. Run `npm.cmd --prefix server run db:generate`. For tests set `EMAIL_TRANSPORT=disabled` and `DOTENV_CONFIG_PATH=NUL`. For integration set `POSTGRES_BIN=C:/Program Files/PostgreSQL/17/bin` and `TASKFLOW_BROWSER_TEST=1`.
+
+| Command | Observed result |
+| --- | --- |
+| `npm.cmd test` | PASS. 49 passed, 0 failed, 0 skipped. Five new tests cover per-endpoint email limits, trimmed names, existing and new passwords, reuse and confirmation. |
+| `npm.cmd run test:integration` | PASS. 531 HTTP assertions, three membership-removal overlaps, the TV2 suite and Chrome. The total includes three Profile error checks, 36 Google checks, 38 verification checks, 40 recovery checks and 24 security-mail checks. |
+| `npm.cmd run typecheck` and `npm.cmd run lint` | PASS. Both TypeScript projects and the client ESLint script completed successfully. |
+| `server/node_modules/.bin/tsc.cmd --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --esModuleInterop server/test/authFormValidation.test.ts server/scripts/testTaskHttp.ts server/scripts/taskBrowser.ts` | PASS. The script and test files are outside the server build's source include. |
+| `npm.cmd run build` and `git diff --check` | PASS. Both production builds completed and the tracked diff passed whitespace checks. The untracked test was reviewed separately. |
+
+Chrome checked labeled fields, descriptions, form-level native validation opt-out, error persistence, first-error focus and no additional API writes on invalid email, password and confirmation submissions. The verification checklist accepted 36 two-byte characters and rejected an extra ASCII byte. The Login UI allowed a 255-character email to reach a simulated 401 and displayed generic credential feedback. Profile tests combined actual HTTP rejection bodies with a simulated out-of-order field list in Chrome. Editing one rejected field preserved the other error. The HTTP cases also confirmed that unknown keys and submitted values were absent from validation responses.
+
+Reviewed Login at 1440 and 375 pixels, mobile email verification and mobile password change. Browser regression also exercised registration and resend, Google callback fixtures, reset, profile save and clearing, session revocation, Admin actions and password changes. The run used a disposable cluster and simulated providers. It did not test live Google, mailbox delivery, physical phones or the separate uncommitted TV1-MAIL-03 changes.
+
 ## Post-review form validation on 2026-12-08
 
 | Check | Result |
