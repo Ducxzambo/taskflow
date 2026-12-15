@@ -5,6 +5,7 @@
   --task-accent: var(--tf-purple);
 
   box-sizing: border-box;
+  min-width: 0;
   padding: 0;
   color: var(--task-text);
   color-scheme: light;
@@ -43,6 +44,7 @@
 }
 
 .project-tasks-panel {
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--task-divider);
   border-radius: var(--tf-radius);
@@ -52,10 +54,13 @@
 
 .project-task-table {
   width: 100%;
+  min-width: 600px;
   border-collapse: collapse;
   table-layout: fixed;
   text-align: start;
 }
+.project-task-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; }
+.project-task-table-scroll:focus-visible { outline: 2px solid var(--task-accent); outline-offset: -2px; }
 
 .project-task-table__priority {
   width: 16%;
@@ -176,6 +181,7 @@
   color: var(--task-muted);
   font-size: 0.75rem;
   font-weight: 650;
+  white-space: nowrap;
 }
 
 .project-task-badge[data-priority='HIGH'] {

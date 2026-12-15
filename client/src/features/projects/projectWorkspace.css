@@ -22,7 +22,7 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
 }
 .project-description, .project-meta { color: var(--project-muted); }
-.project-content { width: min(1280px, 100%); padding: 40px 36px; display: grid; gap: 22px; }
+.project-content { width: min(1280px, 100%); padding: 40px 36px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .project-heading { justify-content: space-between; }
 .project-title { margin-bottom: 8px; }
 .project-panel { background: var(--tf-surface); border: 1px solid var(--project-line); border-radius: var(--tf-radius); padding: 22px 24px; min-width: 0; box-shadow: var(--tf-shadow); }
@@ -101,7 +101,7 @@
 .project-progress-key { display: flex; flex-wrap: wrap; gap: 12px 24px; color: var(--project-muted); }
 .project-progress-key strong { color: var(--project-ink); }
 .project-table-overflow { overflow: auto; }
-.project-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.84rem; }
+.project-table { width: 100%; min-width: 600px; border-collapse: collapse; margin-top: 14px; font-size: 0.84rem; }
 .project-table th, .project-table td { padding: 12px; border-bottom: 1px solid var(--project-line); text-align: left; }
 .project-table thead { color: var(--project-muted); background-color: #f9fafc; }
 .project-table tbody tr:hover { background: #faf9ff; }
