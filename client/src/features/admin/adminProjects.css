@@ -19,7 +19,7 @@
   flex: 0 0 34px;
   height: 34px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--tf-radius-sm);
   background: var(--tf-purple-soft);
   color: var(--tf-purple);
 }
@@ -34,10 +34,10 @@
   overflow: hidden;
   border: 0;
   border-radius: 10px;
-  background: #e4e3ee;
+  background: #e7e8ee;
   color: var(--tf-purple);
 }
-.tf-project-row-progress progress::-webkit-progress-bar { background: #e4e3ee; }
+.tf-project-row-progress progress::-webkit-progress-bar { background: #e7e8ee; }
 .tf-project-row-progress progress::-webkit-progress-value { background: var(--tf-purple); border-radius: 10px; }
 .tf-project-row-progress progress::-moz-progress-bar { background: var(--tf-purple); border-radius: 10px; }
 .tf-project-row-progress span { margin-left: auto; color: var(--tf-muted); font-size: 12px; white-space: nowrap; }
@@ -57,15 +57,15 @@
 .tf-project-return:focus-visible { outline: 2px solid var(--tf-purple); outline-offset: 3px; }
 .tf-project-detail-grid { display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(255px, 1fr); gap: 20px; align-items: start; }
 .tf-project-stack { display: grid; gap: 20px; min-width: 0; }
-.tf-project-panel { padding: 19px 20px; }
+.tf-project-panel { padding: 22px 24px; }
 .tf-project-panel h2 { margin: 0; font-size: 16px; font-weight: 690; }
 .tf-project-panel .tf-admin-heading-row > svg { flex: 0 0 auto; color: var(--tf-muted); }
 .tf-project-caption { color: var(--tf-muted); font-size: 12px; }
-.tf-project-progress { display: flex; gap: 2px; height: 12px; margin-top: 17px; overflow: hidden; border-radius: 8px; background: #dfe1eb; }
+.tf-project-progress { display: flex; gap: 2px; height: 12px; margin-top: 17px; overflow: hidden; border-radius: 999px; background: #e7e8ee; }
 .tf-project-progress span { flex-basis: 0; }
 .tf-project-tone-done { background: var(--tf-purple); }
-.tf-project-tone-progress { background: #9f99dd; }
-.tf-project-tone-todo { background: #dfe1eb; }
+.tf-project-tone-progress { background: #a7a0db; }
+.tf-project-tone-todo { background: #e7e8ee; }
 .tf-project-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 15px 0 3px; }
 .tf-project-legend dt { display: flex; align-items: center; gap: 6px; color: var(--tf-muted); font-size: 12px; }
 .tf-project-legend dt span { flex: 0 0 6px; height: 6px; border-radius: 50%; }
@@ -78,7 +78,7 @@
 .tf-project-deadlines li div { min-width: 0; overflow-wrap: anywhere; }
 .tf-project-deadlines li div strong { font-size: 13px; font-weight: 620; }
 .tf-project-deadlines time { display: block; margin-top: 2px; color: var(--tf-muted); font-size: 12px; }
-.tf-project-date { display: grid; flex: 0 0 42px; place-content: center; gap: 1px; height: 45px; border-radius: 8px; background: var(--tf-purple-soft); color: var(--tf-purple); text-align: center; }
+.tf-project-date { display: grid; flex: 0 0 42px; place-content: center; gap: 1px; height: 45px; border-radius: var(--tf-radius-sm); background: var(--tf-purple-soft); color: var(--tf-purple); text-align: center; }
 .tf-project-date strong { font-size: 17px; line-height: 1; }
 .tf-project-date > span { margin-top: 2px; font-size: 9px; }
 .tf-project-side-empty { margin: 13px 0 0; }

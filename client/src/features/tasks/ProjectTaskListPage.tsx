@@ -18,7 +18,7 @@ function ProjectTaskResults({ client, projectId, view, canManage }: { client: Ax
   const { outcome, retry } = useTaskRequest<ProjectTask[]>(client, projectTasksPath(projectId) + '?' + params.toString())
 
   if (!outcome) {
-    return <p className="project-task-message" role="status">Loading tasks…</p>
+    return <p className="project-task-message task-loading" role="status">Loading tasks…</p>
   }
 
   if ('errorStatus' in outcome) {

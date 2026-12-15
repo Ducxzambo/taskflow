@@ -70,7 +70,7 @@ export function AccountSessions() {
         <button type="button" className="tf-button tf-button-secondary tf-account-compact" disabled={!sessions && !loadError} onClick={reload}>Refresh</button>
       </div>
       {loadError ? <p role="alert" className="tf-profile-notice">{loadError}</p>
-        : !sessions ? <p role="status" className="tf-profile-notice">Loading sessions...</p>
+        : !sessions ? <p role="status" className="tf-profile-notice tf-inline-loading">Loading sessions...</p>
           : sessions.length === 0 ? <p className="tf-profile-notice">No active sessions.</p>
             : <>
               <ul className="tf-account-sessions">
