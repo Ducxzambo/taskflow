@@ -5,6 +5,7 @@ import type { Express } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { createEmailService, type EmailMessage, type EmailRequest } from "../src/services/emailService.js";
+import { browserHeaders, issuedJwt } from "./sessionHttpFixture.js";
 
 const password = "security-mail-initial-password";
 const newPassword = "security-mail-updated-password";
@@ -43,11 +44,11 @@ export async function verifySecurityMailHttp(app: Express, prisma: PrismaClient)
     async function request(path: string, method: string, token?: string, body?: unknown) {
       const response = await fetch(api + path, {
         method, signal: AbortSignal.timeout(8_000),
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
+        headers: { ...browserHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       checks++;
-      return { status: response.status, body: response.status === 204 ? undefined : await response.json() };
+      return { status: response.status, body: response.status === 204 ? undefined : await response.json(), headers: response.headers };
     }
 
     function sid(token: string) {
@@ -93,7 +94,7 @@ export async function verifySecurityMailHttp(app: Express, prisma: PrismaClient)
     const login = await request("/auth/login", "POST", undefined, { email: owner.email, password });
     assert.equal(login.status, 200, "Login must finish while mail delivery is pending");
     assert.deepEqual(Object.keys(login.body.data.user).sort(), ["email", "fullName", "id", "role", "status"]);
-    const firstSession: string = login.body.data.token;
+    const firstSession = issuedJwt(login.headers);
     assert.equal(await prisma.authSession.count({ where: { id: sid(firstSession), userId: owner.id } }), 1);
     expectNotice(owner.email, `sign-in:${sid(firstSession)}`, { kind: "account-security", event: "new-sign-in" });
     assert.equal(messages.length, 1);

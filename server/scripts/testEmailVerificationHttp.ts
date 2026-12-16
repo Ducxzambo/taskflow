@@ -5,6 +5,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { Express } from "express";
 import type { EmailRequest } from "../src/services/emailService.js";
 import { actionTokenDigest } from "../src/services/authActionToken.js";
+import { browserHeaders, issuedJwt } from "./sessionHttpFixture.js";
 
 const resendPath = "/auth/email-verification/resend";
 const confirmationPath = "/auth/email-verification/confirm";
@@ -26,7 +27,7 @@ export async function verifyEmailHttp(app: Express, prisma: PrismaClient, adminT
     async function call(path: string, method: string, body?: unknown, token?: string) {
       const response = await fetch(`http://[::1]:${port}/api${path}`, {
         method, signal: AbortSignal.timeout(8000),
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
+        headers: { ...browserHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       checks++;
@@ -138,7 +139,7 @@ export async function verifyEmailHttp(app: Express, prisma: PrismaClient, adminT
 
     const login = await post("/auth/login", { email: goodEmail, password });
     assert.equal(login.status, 200);
-    const activeToken = login.data.data.token as string;
+    const activeToken = issuedJwt(login.headers);
     const profile = await call("/users/me", "GET", undefined, activeToken);
     assert.equal(profile.data.data.emailVerifiedAt, verified.emailVerifiedAt?.toISOString());
     assert.equal((await call("/users/me", "PATCH", { fullName: "Tamper Attempt", emailVerifiedAt: null }, activeToken)).status, 400);

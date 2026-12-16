@@ -1,4 +1,5 @@
 import type { RequestHandler, Response } from "express";
+import { clearSessionCookie } from "../middlewares/sessionCookie.js";
 import { getProfile, updatePassword, updateProfile } from "../services/userService.js";
 import { updatePasswordSchema, updateProfileSchema } from "../validators/userValidator.js";
 
@@ -61,6 +62,7 @@ export const changePassword: RequestHandler = async (request, response) => {
 
   switch (await updatePassword(auth.userId, auth.sessionId, input.data)) {
     case "updated":
+      clearSessionCookie(request, response);
       response.status(204).end();
       return;
     case "inactive":

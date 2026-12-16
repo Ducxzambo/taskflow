@@ -16,6 +16,7 @@ import {
 import { listActiveSessions, revokeAllOwnedSessions, revokeSession } from "../services/authSessionService.js";
 import { requestEmailVerification, verifyRegistration } from "../services/emailVerificationService.js";
 import { requestPasswordReset, resetPassword } from "../services/passwordRecoveryService.js";
+import { clearSessionCookie, setSessionCookie } from "../middlewares/sessionCookie.js";
 
 function unauthorized(response: Response) {
   response.set("WWW-Authenticate", "Bearer");
@@ -107,12 +108,13 @@ export const login: RequestHandler = async (
   }
 
   try {
-    const data = await loginUser(result.data);
+    const { token, user, expiresAt } = await loginUser(result.data);
+    setSessionCookie(response, token, expiresAt);
 
     response.status(200).json({
       success: true,
       message: "Login successful",
-      data,
+      data: { user, expiresAt },
     });
   } catch (error) {
     if (error instanceof InvalidCredentialsError) {
@@ -140,12 +142,14 @@ export const getMe: RequestHandler = async (request, response) => {
     success: true,
     message: "Current user retrieved",
     data: user,
+    expiresAt: request.auth?.expiresAt,
   });
 };
 
 export const logout: RequestHandler = async (request, response) => {
   if (!request.auth) return unauthorized(response);
   await revokeSession(request.auth.userId, request.auth.sessionId);
+  clearSessionCookie(request, response);
   response.status(204).end();
 };
 
@@ -166,11 +170,13 @@ export const deleteSession: RequestHandler = async (request, response) => {
     response.status(404).json({ success: false, message: "Session not found" });
     return;
   }
+  if (id.data === request.auth.sessionId) clearSessionCookie(request, response);
   response.status(204).end();
 };
 
 export const deleteSessions: RequestHandler = async (request, response) => {
   if (!request.auth) return unauthorized(response);
   if (!await revokeAllOwnedSessions(request.auth.userId, request.auth.sessionId)) return unauthorized(response);
+  clearSessionCookie(request, response);
   response.status(204).end();
 };

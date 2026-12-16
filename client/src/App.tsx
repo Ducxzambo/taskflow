@@ -19,7 +19,7 @@ import './features/auth/auth.css'
 function ProtectedRoutes() {
   const { session } = useAuth()
   const location = useLocation()
-  return session.status === 'signedIn' ? <Outlet /> : <Navigate to="/login" state={{ returnTo: location.pathname }} replace />
+  return session.status === 'signedIn' ? <Outlet key={session.user.id} /> : <Navigate to="/login" state={{ returnTo: location.pathname }} replace />
 }
 
 function GuestRoutes() {

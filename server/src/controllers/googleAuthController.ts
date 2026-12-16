@@ -2,6 +2,7 @@ import type { Request, RequestHandler, Response } from "express";
 import { z } from "zod";
 import { exchangeGoogleCode, googleConfiguration, googleFlowSeconds, GoogleOidcError, readGoogleFlow, startGoogleFlow } from "../services/googleOidc.js";
 import { signInWithGoogle } from "../services/googleSignInService.js";
+import { setSessionCookie } from "../middlewares/sessionCookie.js";
 
 const callbackSchema = z.strictObject({
   state: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
@@ -75,7 +76,9 @@ export const completeGoogleSignIn: RequestHandler = async (request, response) =>
       sendError(response, new GoogleOidcError("invalid"));
       return;
     }
-    response.json({ success: true, message: "Google login successful", data: result.session });
+    const { token, user, expiresAt } = result.session;
+    setSessionCookie(response, token, expiresAt);
+    response.json({ success: true, message: "Google login successful", data: { user, expiresAt } });
   } catch (error) {
     sendError(response, error);
   }

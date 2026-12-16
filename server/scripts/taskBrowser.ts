@@ -3,7 +3,6 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { createServer } from 'node:net';
 import type { issueAuthSession } from '../src/services/authSessionService.js';
 
 export async function verifyTaskBrowser(api: string, projectId: number, email: string, password: string, admin: {
@@ -20,13 +19,10 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
   newPassword: string;
 }) {
   const profile = mkdtempSync(join(process.cwd(), "work/browser-"));
-  const probe = createServer();
-  await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
-  const address = probe.address();
-  assert(address && typeof address !== 'string');
-  const vitePort = address.port;
-  await new Promise<void>(resolve => probe.close(() => resolve()));
-  const origin = `http://127.0.0.1:${vitePort}`;
+  const clientUrl = new URL(process.env.CLIENT_URL!);
+  assert.equal(clientUrl.hostname, '127.0.0.1');
+  const vitePort = clientUrl.port;
+  const origin = clientUrl.origin;
   const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(vitePort), "--strictPort", "--bypass-lock"], {
     cwd: "../client", windowsHide: true, env: { ...process.env, TASKFLOW_API_TARGET: api.replace(/\/api$/, "") }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -50,13 +46,13 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     const pending = new Map<number, (value: Record<string, any>) => void>();
     ws.addEventListener("message", ({ data }) => { const message = JSON.parse(String(data)); pending.get(message.id)?.(message); pending.delete(message.id); });
     await new Promise<void>((resolve, reject) => { ws!.addEventListener("open", () => resolve(), { once: true }); ws!.addEventListener("error", reject, { once: true }); });
-    async function command(method: string, params: object = {}): Promise<Record<string, any>> {
-      const result = await new Promise<Record<string, any>>(resolve => { pending.set(++nextId, resolve); ws!.send(JSON.stringify({ id: nextId, method, params })); });
+    async function command(method: string, params: object = {}, sessionId?: string): Promise<Record<string, any>> {
+      const result = await new Promise<Record<string, any>>(resolve => { pending.set(++nextId, resolve); ws!.send(JSON.stringify({ id: nextId, method, params, sessionId })); });
       assert(!result.error, result.error?.message);
       return result.result;
     }
-    async function evaluate(expression: string) {
-      const result = await command("Runtime.evaluate", { expression, returnByValue: true });
+    async function evaluate(expression: string, sessionId?: string) {
+      const result = await command("Runtime.evaluate", { expression, returnByValue: true }, sessionId);
       assert(!result.exceptionDetails, result.exceptionDetails?.text);
       return result.result.value;
     }
@@ -94,7 +90,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
         && event.params.request.url.startsWith(origin + '/api/')) writes++;
     });
 
-    async function mockApiResponse(path: string, trigger: () => Promise<unknown>, status: number, response: object, loading: string) {
+    async function mockApiResponse(path: string, trigger: () => Promise<unknown>, status: number, response: object, loading: string, cookie?: string) {
       let requestId: string | undefined;
       const listener = ({ data }: MessageEvent) => {
         const message = JSON.parse(String(data));
@@ -108,7 +104,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
         await until(loading, 'Loading feedback for ' + path);
         await command('Fetch.fulfillRequest', {
           requestId, responseCode: status,
-          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, ...(cookie ? [{ name: 'Set-Cookie', value: cookie }] : [])],
           body: Buffer.from(JSON.stringify(response)).toString('base64'),
         });
       } finally {
@@ -181,12 +177,19 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await command('Page.navigate', { url: origin + '/auth/google/callback?error=access_denied' });
     await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('You cancelled Google sign-in')", 'localized cancellation');
     assert.equal(await evaluate("!!document.querySelector('.tf-google-button')"), true);
+    const { token: googleJwt, user: googleUser, expiresAt: googleExpiry } = googleSession;
     await mockApiResponse('/api/auth/google/complete', () => command('Page.navigate', { url: origin + '/auth/google/callback?code=qa-code&state=qa-state' }), 200,
-      { success: true, data: googleSession }, "document.querySelector('#google-title')?.textContent.includes('Signing in with Google') && !location.search");
+      { success: true, data: { user: googleUser, expiresAt: googleExpiry } }, "document.querySelector('#google-title')?.textContent.includes('Signing in with Google') && !location.search",
+      `taskflow-session=${googleJwt}; Path=/; HttpOnly; SameSite=Lax; Expires=${googleExpiry.toUTCString()}`);
     await until("location.pathname === '/account' && document.body.textContent.includes('This account does not have a TaskFlow password')", 'Google session and Google-only account UI');
     await until("document.body.textContent.includes('Verified')", 'read-only verification status for Google profile');
+    const { targetId: googleTab } = await command('Target.createTarget', { url: origin + '/account', background: true });
+    const { sessionId: googleTabSession } = await command('Target.attachToTarget', { targetId: googleTab, flatten: true });
+    await wait(() => evaluate("location.pathname === '/account' && document.body?.textContent.includes('Google UI Target')", googleTabSession), 'independent tab restores Google session');
     await evaluate("document.querySelector('.tf-signout').click()");
     await until("location.pathname === '/login'", 'Google session logout');
+    await wait(() => evaluate("location.pathname === '/login' && !!document.querySelector('#password')", googleTabSession), 'other tab signs out without reload');
+    await command('Target.closeTarget', { targetId: googleTab });
     console.log('Chrome passed Google buttons, loading, localized error and cancellation, callback session handoff and Google-only account UI.');
 
     await click('Forgot password?');
@@ -260,6 +263,13 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await set('input[type=password]', password);
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Create task')", "owner actions");
+    assert.equal(await evaluate("!document.cookie.includes('taskflow-session') && !sessionStorage.getItem('taskflow.auth.token')"), true);
+    const { targetId: passwordTab } = await command('Target.createTarget', { url: origin + '/account', background: true });
+    const { sessionId: passwordTabSession } = await command('Target.attachToTarget', { targetId: passwordTab, flatten: true });
+    await wait(() => evaluate("location.pathname === '/account' && !!document.querySelector('.tf-signout')", passwordTabSession), 'independent tab restores password session');
+    await command('Page.reload', {}, passwordTabSession);
+    await wait(() => evaluate("performance.getEntriesByType('navigation')[0]?.type === 'reload' && location.pathname === '/account' && !!document.querySelector('.tf-signout')", passwordTabSession), 'password session survives reload');
+    console.log('Chrome verified cookie visibility, a new tab and reload for password login, and cross-tab logout for Google.');
     assert.equal(await evaluate("document.querySelectorAll('.tf-account-layout').length === 1 && document.querySelectorAll('main').length === 1"), true);
     await evaluate("document.querySelector('.tf-sidebar a[href=\"/projects\"]').click()");
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'New project')", 'project workspace');
@@ -307,7 +317,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     assert.equal(await evaluate("document.querySelector('#task-status-input').value"), 'TODO');
     const parallelStatus = await command('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `
       fetch('/api' + location.pathname, { method: 'PATCH',
-        headers: { Authorization: 'Bearer ' + sessionStorage.getItem('taskflow.auth.token'), 'Content-Type': 'application/json' },
+        headers: { 'X-TaskFlow-Request': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'IN_PROGRESS' }),
       }).then(response => response.status)` });
     assert.equal(parallelStatus.result.value, 200);
@@ -549,8 +559,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("!document.querySelector('#profile-editor') && document.querySelector('.tf-profile-notice')?.textContent.includes('Profile updated')", 'profile saved');
     await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await command('Page.reload');
-    await until("document.querySelector('[aria-labelledby=profile-heading]')?.textContent.includes('+84912345678') && document.querySelector('.tf-profile-bio')?.textContent === 'Giới thiệu kiểm thử'", 'profile values persisted after reload');
-    assert.equal(await evaluate("document.querySelector('[aria-labelledby=access-heading]')?.textContent.includes('Sign-in email') && document.documentElement.scrollWidth <= innerWidth"), true);
+    await until("performance.getEntriesByType('navigation')[0]?.type === 'reload' && document.querySelector('[aria-labelledby=profile-heading]')?.textContent.includes('+84912345678') && document.querySelector('.tf-profile-bio')?.textContent === 'Giới thiệu kiểm thử' && document.querySelector('[aria-labelledby=access-heading]')?.textContent.includes('Sign-in email') && document.documentElement.scrollWidth <= innerWidth", 'profile and account details persisted after reload');
     await click('Edit profile');
     await set('#profile-phone', '');
     await set('#profile-bio', '');
@@ -619,6 +628,8 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await click('Sign out of all devices');
     await click('Confirm');
     await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('Signed out of all devices')", 'signed out of all sessions');
+    await wait(() => evaluate("location.pathname === '/login' && !!document.querySelector('#password')", passwordTabSession), 'revoke all signs out the other password tab');
+    await command('Target.closeTarget', { targetId: passwordTab });
     console.log('Chrome passed the active session list, individual revocation and sign-out from all devices.');
     await command('Page.navigate', { url: origin + '/login?qa=admin' });
     await until("location.search === '?qa=admin' && !!document.querySelector('#email')", 'fresh Admin login');
@@ -668,7 +679,10 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await evaluate("document.querySelector('.tf-signout').click()");
     await until("location.pathname === '/login'", 'Admin signed out from the current session');
 
-    await evaluate(`sessionStorage.setItem('taskflow.auth.token', ${text(passwordChange.token)})`);
+    const storedSession = await command('Network.setCookie', {
+      name: 'taskflow-session', value: passwordChange.token, url: origin, path: '/', httpOnly: true, sameSite: 'Lax',
+    });
+    assert.equal(storedSession.success, true);
     await command('Page.navigate', { url: origin + '/account' });
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Change password' && !button.disabled)", 'password change available for password account');
     await click('Change password');

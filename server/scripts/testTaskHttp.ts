@@ -13,6 +13,8 @@ import { verifyEmailHttp } from "./testEmailVerificationHttp.js";
 import { verifyPasswordRecoveryHttp } from "./testPasswordRecoveryHttp.js";
 import { verifySecurityMailHttp } from "./testSecurityMailHttp.js";
 import { createActionToken } from "../src/services/authActionToken.js";
+import { browserHeaders, issuedCookie, issuedJwt } from "./sessionHttpFixture.js";
+import { verifySessionCookieHttp } from "./testSessionCookieHttp.js";
 
 // This script creates its own database and never loads application credentials.
 const bin = process.env.POSTGRES_BIN ?? "C:/Program Files/PostgreSQL/19/bin";
@@ -43,6 +45,15 @@ const address = probe.address();
 assert(address && typeof address !== "string");
 const port = address.port;
 await new Promise<void>(resolve => probe.close(() => resolve()));
+async function browserOrigin() {
+  if (process.env.TASKFLOW_BROWSER_TEST !== "1") return undefined;
+  const browserProbe = createServer();
+  await new Promise<void>(resolve => browserProbe.listen(0, "127.0.0.1", resolve));
+  const address = browserProbe.address();
+  assert(address && typeof address !== "string");
+  await new Promise<void>(resolve => browserProbe.close(() => resolve()));
+  return `http://127.0.0.1:${address.port}`;
+}
 run("initdb", ["-D", cluster, "-A", "trust", "-U", "taskflowqa", "--no-locale", "-E", "UTF8"]);
 const postgres = spawn(executable("postgres"), ["-D", cluster, "-h", "127.0.0.1", "-p", String(port)], { windowsHide: true });
 let output = "";
@@ -65,7 +76,7 @@ try {
   process.env.GEMINI_API_KEY = "test-only-gemini-key";
   process.env.GEMINI_MODEL = "";
   process.env.EMAIL_TRANSPORT = "disabled";
-  configureGoogleFixture();
+  configureGoogleFixture(await browserOrigin());
   const { app } = await import("../src/app.js");
   const { prisma } = await import("../src/config/database.js");
   disconnect = () => prisma.$disconnect();
@@ -81,7 +92,7 @@ try {
   let checks = 0;
   async function request(path: string, status: number, token?: string, method = "GET", body?: unknown, code?: string) {
     const response = await fetch(base + path, {
-      method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
+      method, headers: { ...browserHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     assert.equal(response.status, status, `${method} ${path}`);
@@ -89,6 +100,23 @@ try {
     if (status === 204) return undefined;
     const payload = await response.json();
     if (code !== undefined) assert.equal(payload.code, code, `${method} ${path} failure code`);
+    if (path === "/auth/login" && status === 200) {
+      assert(!Object.hasOwn(payload.data, "token"), "Browser login must not serialize the JWT");
+      const setCookie = issuedCookie(response.headers);
+      assert.match(setCookie, /; HttpOnly(?:;|$)/i);
+      assert.match(setCookie, /; SameSite=Lax(?:;|$)/i);
+      assert.match(setCookie, /; Path=\/(?:;|$)/i);
+      assert.doesNotMatch(setCookie, /; Domain=/i);
+      if (process.env.CLIENT_URL?.startsWith("https:")) {
+        assert.match(setCookie, /^__Host-taskflow-session=/);
+        assert.match(setCookie, /; Secure(?:;|$)/i);
+      }
+      const token = issuedJwt(response.headers);
+      const payloadClaims = jwt.decode(token) as jwt.JwtPayload;
+      assert.equal(Date.parse(payload.data.expiresAt), payloadClaims.exp! * 1000);
+      assert.ok(Math.abs(payloadClaims.exp! - payloadClaims.iat! - 3600) <= 1);
+      return { ...payload.data, token };
+    }
     return payload.data;
   }
   const login = async (email: string) => (await request("/auth/login", 200, undefined, "POST", { email, password })).token as string;
@@ -104,6 +132,9 @@ try {
   const legacyAdmin = await prisma.user.create({ data: { fullName: "Legacy Admin", email: "legacy-admin@example.test", passwordHash, role: "ADMIN", status: "LOCKED" } });
   const adminToken = await login(qaAdmin.email);
   const peerAdminToken = await login(peerAdmin.email);
+  checks += await verifySessionCookieHttp(base, project.id, {
+    owner: ownerToken, member: memberToken, outsider: outsideToken, admin: adminToken,
+  }, owner.id);
   const adminProjectPath = `/admin/projects/${project.id}`;
   await request('/admin/users', 401);
   await request('/admin/users', 403, ownerToken);

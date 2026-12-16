@@ -3,22 +3,22 @@ import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import type { EmailRequest } from "../src/services/emailService.js";
+import { browserHeaders, issuedCookie, issuedJwt } from "./sessionHttpFixture.js";
 
 const issuer = "https://accounts.google.com";
 const tokenUrl = "https://oauth2.googleapis.com/token";
 const keysUrl = "https://www.googleapis.com/oauth2/v3/certs";
 const clientId = "taskflow-google-qa.apps.googleusercontent.com";
 const clientSecret = "google-qa-fixture";
-const origin = "http://localhost:5173";
-const redirectUri = origin + "/auth/google/callback";
-
-export function configureGoogleFixture() {
+export function configureGoogleFixture(origin = "https://taskflow.example.test") {
   process.env.CLIENT_URL = origin;
   process.env.GOOGLE_CLIENT_ID = clientId;
   process.env.GOOGLE_CLIENT_SECRET = clientSecret;
 }
 
 export async function verifyGoogleHttp(base: string, prisma: PrismaClient, adminToken: string) {
+  const origin = process.env.CLIENT_URL!;
+  const redirectUri = origin + "/auth/google/callback";
   const { emailService } = await import("../src/config/email.js");
   const originalSend = emailService.send;
   const notices: EmailRequest[] = [];
@@ -59,7 +59,7 @@ export async function verifyGoogleHttp(base: string, prisma: PrismaClient, admin
     const response = await fetch(base + path, {
       method,
       headers: {
-        Origin: options.requestOrigin ?? origin,
+        ...browserHeaders(options.requestOrigin ?? origin),
         ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(options.cookie ? { Cookie: options.cookie } : {}),
         ...(options.token ? { Authorization: "Bearer " + options.token } : {}),
@@ -117,7 +117,12 @@ export async function verifyGoogleHttp(base: string, prisma: PrismaClient, admin
     assert.equal(await prisma.user.count({ where: { googleSubject: identity.sub } }), 0);
 
     const started = await api(completePath, 200, "POST", original);
-    const { user, token } = started.body.data;
+    const { user } = started.body.data;
+    assert(!Object.hasOwn(started.body.data, "token"));
+    assert(issuedCookie(started.response.headers).includes("HttpOnly"));
+    const cookie = issuedCookie(started.response.headers).split(";", 1)[0];
+    const token = issuedJwt(started.response.headers);
+    await api("/auth/me", 200, "GET", { cookie });
     assert.equal(user.role, "USER");
     assert.equal(user.email, identity.email);
     assert(user.id && !Object.hasOwn(user, "passwordHash") && !Object.hasOwn(user, "googleSubject"));
@@ -126,7 +131,9 @@ export async function verifyGoogleHttp(base: string, prisma: PrismaClient, admin
       googleSubject: identity.sub, passwordHash: null,
     });
     await api(completePath, 401, "POST", original);
-    const second = (await api(completePath, 200, "POST", await start({ email: "changed-google@example.test" }))).body.data;
+    const returning = await api(completePath, 200, "POST", await start({ email: "changed-google@example.test" }));
+    const second = returning.body.data;
+    const secondCookie = issuedCookie(returning.response.headers).split(";", 1)[0];
     assert.equal(second.user.id, user.id);
     assert.equal(second.user.email, identity.email);
     assert.equal(await prisma.user.count({ where: { googleSubject: identity.sub } }), 1);
@@ -145,9 +152,9 @@ export async function verifyGoogleHttp(base: string, prisma: PrismaClient, admin
 
     await api("/auth/logout", 204, "POST", { token });
     await api("/auth/me", 401, "GET", { token });
-    await api("/auth/me", 200, "GET", { token: second.token });
+    await api("/auth/me", 200, "GET", { cookie: secondCookie });
     await api(`/admin/users/${user.id}/status`, 200, "PATCH", { token: adminToken, body: { status: "LOCKED" } });
-    await api("/auth/me", 401, "GET", { token: second.token });
+    await api("/auth/me", 401, "GET", { cookie: secondCookie });
     await api(completePath, 401, "POST", await start());
     assert.equal(await prisma.authSession.count({ where: { userId: user.id, revokedAt: null } }), 0);
     assert.deepEqual(notices.map(({ to, template }) => [to, template]), [

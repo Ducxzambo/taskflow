@@ -37,6 +37,8 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
         method,
         signal: AbortSignal.timeout(8000),
         headers: {
+          Origin: process.env.CLIENT_URL ?? 'http://localhost:5173',
+          'X-TaskFlow-Request': '1',
           ...(token ? { Authorization: 'Bearer ' + token } : {}),
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
@@ -44,6 +46,11 @@ test('TV1 login authenticates TV2 routes and enforces project boundaries', async
       });
       const json = response.status === 204 ? null : await response.json();
       assert.equal(response.status, status, method + ' ' + path + (json?.message ? ' ' + json.message : ''));
+      if (path === '/auth/login' && status === 200) {
+        const cookie = response.headers.getSetCookie().find(value => /^(?:__Host-)?taskflow-session=ey/.test(value));
+        assert(cookie, 'Login must issue a session cookie');
+        return { ...json.data, token: cookie.match(/^[^=]+=([^;]+)/)[1] };
+      }
       return json?.data;
     }
 

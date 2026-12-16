@@ -3,6 +3,12 @@
 
 Last updated: 2026-12-16
 
+## TV1-SESSION-01 cross-tab sessions
+
+The cross-tab fix is in review on `fix/cross-tab-session` from `develop` at `b44fd4e`. Password and Google sign-in establish the same host-only session cookie. The browser restores its user through `/api/auth/me` and rechecks on tab signals and focus. The original one-hour JWT, database AuthSession, role checks and project boundaries are used for both cookie and existing Bearer credentials.
+
+Browser writes and session-issuing routes now verify the configured origin and the application request header. The rollout changes the sign-in response and requires one new sign-in in browsers still using the previous tab-scoped token. The release has no schema or data changes. It awaits review before Render deployment. See the [cookie contract](API_CONTRACT.md#tv1-session-01-cookie-and-csrf-contract) and [regression evidence](TEST_PLAN.md#tv1-session-01-cross-tab-cookie-verification).
+
 ## TV1-DEPLOY-01 demo deployment
 
 Release source `ed43c6d` from PR #21 is live at [TaskFlow](https://taskflow-demo-b1vb.onrender.com). Render runs one Free Node 22.23.5 web service in Singapore. Supabase project `taskflow-demo` hosts all 12 applied Prisma migrations in the private `taskflow` schema and the private `taskflow-attachments` bucket. The requester confirmed team approval for the TV3 storage integration.

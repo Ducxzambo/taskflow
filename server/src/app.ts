@@ -5,6 +5,7 @@ import { adminUserRouter } from "./routes/adminUserRoutes.js";
 import { adminProjectRouter } from "./routes/adminProjectRoutes.js";
 import { workspaceDashboard } from "./controllers/dashboardController.js";
 import { authenticate } from "./middlewares/authMiddleware.js";
+import { protectBrowserWrites } from "./middlewares/sessionCookie.js";
 import { projectErrors, projectRoutes } from "./routes/projectRoutes.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
@@ -36,6 +37,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, ne
 export const app = express();
 app.disable("x-powered-by");
 app.use(cors({ origin: environment.CLIENT_URL }));
+apiRouter.use(protectBrowserWrites);
 apiRouter.use("/auth", authRouter);
 apiRouter.use(taskRoutes);
 apiRouter.use("/projects", projectRoutes, projectErrors);
