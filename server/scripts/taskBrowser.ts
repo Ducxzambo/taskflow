@@ -66,7 +66,35 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     const set = (selector: string, value: string) => evaluate(`(() => { const input = document.querySelector(${text(selector)}); const proto = input.tagName === 'SELECT' ? HTMLSelectElement.prototype : input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(input, ${text(value)}); input.dispatchEvent(new Event('input', {bubbles:true})); input.dispatchEvent(new Event('change', {bubbles:true})); })()`);
     await command('Emulation.setLocaleOverride', { locale: 'vi-VN' });
 
-    async function mockGoogleResponse(path: string, trigger: () => Promise<unknown>, status: number, response: object, loading: string) {
+    async function captureForm(name: string) {
+      const clip = await evaluate("({ x: 0, y: 0, width: innerWidth, height: document.documentElement.scrollHeight, scale: 1 })");
+      const shot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
+      writeFileSync(join(profile, name + '.png'), Buffer.from(shot.data, 'base64'));
+    }
+
+    async function checkForm(selector: string, hints: Record<string, string>) {
+      const ready = await evaluate(`(() => {
+        const form = document.querySelector(${text(selector)});
+        if (!form?.noValidate || form.querySelector('[required]') || document.documentElement.scrollWidth > innerWidth) return false;
+        return Object.entries(${JSON.stringify(hints)}).every(([id, expected]) => {
+          const field = form.querySelector('#' + id);
+          const hint = document.getElementById(field?.getAttribute('aria-describedby'));
+          return field?.getAttribute('aria-invalid') === 'false' && field.labels.length && hint?.classList.contains('tf-hint')
+            && hint.textContent.includes(expected) && hint.getBoundingClientRect().top >= field.getBoundingClientRect().bottom;
+        });
+      })()`);
+      assert.equal(ready, true, `Visible descriptions, native validation and page width for ${selector}`);
+    }
+
+    await command('Network.enable');
+    let writes = 0;
+    ws.addEventListener('message', ({ data }) => {
+      const event = JSON.parse(String(data));
+      if (event.method === 'Network.requestWillBeSent' && ['POST', 'PATCH'].includes(event.params.request.method)
+        && event.params.request.url.startsWith(origin + '/api/')) writes++;
+    });
+
+    async function mockApiResponse(path: string, trigger: () => Promise<unknown>, status: number, response: object, loading: string) {
       let requestId: string | undefined;
       const listener = ({ data }: MessageEvent) => {
         const message = JSON.parse(String(data));
@@ -77,7 +105,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
       try {
         await trigger();
         await wait(() => requestId, path);
-        await until(loading, 'Google loading feedback');
+        await until(loading, 'Loading feedback for ' + path);
         await command('Fetch.fulfillRequest', {
           requestId, responseCode: status,
           responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
@@ -92,16 +120,25 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await command('Page.navigate', { url: origin + '/register' });
     await until("document.querySelector('.tf-google-button img')?.naturalWidth > 0", 'Google button and local brand image on register');
     assert.equal(await evaluate("document.documentElement.lang === 'en' && document.querySelector('#auth-title').textContent === 'Create account'"), true);
-    await mockGoogleResponse('/api/auth/google/start', () => click('Sign in with Google'), 503,
+    await checkForm('form', { email: 'you can access' });
+    await mockApiResponse('/api/auth/google/start', () => click('Sign in with Google'), 503,
       { success: false, code: 'google-unavailable' }, "document.querySelector('.tf-google-button')?.disabled === true");
     await until("document.querySelector('[role=alert]')?.textContent.includes('Google sign-in is currently unavailable')", 'localized Google error');
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("document.activeElement.id === 'email' && document.querySelector('#email-error')?.textContent.includes('Enter an email address')", 'registration custom validation');
     assert.equal(await evaluate("!!document.querySelector('input[required]') || !!document.querySelector('#password')"), false);
+    const beforeInvalidEmail = writes;
+    await set('#email', 'bad@');
+    await until("document.querySelector('#email-error')?.textContent.includes('valid email address') && !document.querySelector('#email-hint')", 'invalid email remains flagged after editing');
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await until("document.activeElement.id === 'email' && document.activeElement.getAttribute('aria-describedby') === 'email-error'", 'invalid email focus and description');
+    assert.equal(writes, beforeInvalidEmail);
     const registrationEmail = 'browser-verification@example.test';
     await set('#email', registrationEmail);
+    await until("!!document.querySelector('#email-hint') && !document.querySelector('#email-error')", 'hint restored for valid email');
     await click('Send verification link');
     await until("location.pathname === '/verify-email' && document.querySelector('h1')?.textContent === 'Check your email'", 'verification inbox instructions');
+    await checkForm('form', { email: 'used to register' });
     await click('Resend link');
     await until("document.querySelector('form')?.getAttribute('aria-busy') === 'false' && !!document.querySelector('[role=status]')", 'generic resend feedback');
     const verifiedLinkToken = mail.token('verify-email', registrationEmail);
@@ -110,10 +147,24 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
     await command('Page.navigate', { url: verificationUrl });
     await until("!!document.querySelector('#fullName') && location.hash === ''", 'browser scrubs the verification fragment');
+    await checkForm('form', { fullName: '2 and 100', password: '72 UTF-8 bytes', confirmation: 'again' });
+    await set('#password', 'á'.repeat(36));
+    await until("document.querySelectorAll('#password-message .tf-rule-met').length === 2", '72 UTF-8 bytes accepted');
+    await captureForm('auth-verify-mobile');
+    await set('#password', 'á'.repeat(36) + 'x');
+    await until("document.querySelectorAll('#password-message .tf-rule-met').length === 1", '73 UTF-8 bytes exceed limit');
+    const beforeInvalidSetup = writes;
     assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth && !document.querySelector('input[required]')"), true);
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("document.activeElement.id === 'fullName' && document.querySelector('#password-message')?.getAttribute('role') === 'alert'", 'setup field errors');
     await set('#fullName', 'Browser Verification');
+    await click('Verify and create account');
+    await until("document.activeElement.id === 'password' && document.querySelector('#password-message').textContent.includes('72 UTF-8 bytes')", 'oversized password blocked');
+    await set('#password', 'short');
+    await until("document.querySelector('#password-message').textContent.includes('at least 8')", 'updated password error');
+    await click('Verify and create account');
+    await until("document.activeElement.id === 'password'", 'short password blocked');
+    assert.equal(writes, beforeInvalidSetup);
     await set('#password', 'browser-verification-password');
     await set('#confirmation', 'browser-verification-password');
     await click('Verify and create account');
@@ -130,7 +181,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await command('Page.navigate', { url: origin + '/auth/google/callback?error=access_denied' });
     await until("location.pathname === '/login' && document.querySelector('[role=status]')?.textContent.includes('You cancelled Google sign-in')", 'localized cancellation');
     assert.equal(await evaluate("!!document.querySelector('.tf-google-button')"), true);
-    await mockGoogleResponse('/api/auth/google/complete', () => command('Page.navigate', { url: origin + '/auth/google/callback?code=qa-code&state=qa-state' }), 200,
+    await mockApiResponse('/api/auth/google/complete', () => command('Page.navigate', { url: origin + '/auth/google/callback?code=qa-code&state=qa-state' }), 200,
       { success: true, data: googleSession }, "document.querySelector('#google-title')?.textContent.includes('Signing in with Google') && !location.search");
     await until("location.pathname === '/account' && document.body.textContent.includes('This account does not have a TaskFlow password')", 'Google session and Google-only account UI');
     await until("document.body.textContent.includes('Verified')", 'read-only verification status for Google profile');
@@ -140,6 +191,7 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
 
     await click('Forgot password?');
     await until("location.pathname === '/forgot-password' && document.querySelector('h1')?.textContent === 'Forgot password'", 'forgot password from login');
+    await checkForm('form', { email: 'account you want to recover' });
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("document.activeElement.id === 'email' && !!document.querySelector('#email-error')", 'recovery email validation');
     assert.equal(await evaluate("!!document.querySelector('input[required]')"), false);
@@ -161,11 +213,17 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
       await click('Save new password');
     }
     await openResetLink(resetToken);
+    await checkForm('form', { 'new-password': '72 UTF-8 bytes', 'confirm-password': 'again' });
     assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth && !document.querySelector('input[required]')"), true);
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("document.activeElement.id === 'new-password' && document.querySelector('#new-password-message')?.getAttribute('role') === 'alert'", 'reset password field validation');
+    const beforeMismatch = writes;
     await fillResetPasswords('incorrect-confirmation');
     await until("document.activeElement.id === 'confirm-password' && document.querySelector('#confirm-password-message')?.textContent.includes('do not match')", 'reset confirmation mismatch');
+    await set('#new-password', 'still-different');
+    await until("document.querySelector('#confirm-password').getAttribute('aria-invalid') === 'true'", 'confirmation still mismatched');
+    assert.equal(writes, beforeMismatch);
+    await command('Network.disable');
     await fillResetPasswords();
     await until("document.querySelector('h1')?.textContent === 'Password reset complete'", 'successful password reset');
     assert.equal(await evaluate("sessionStorage.getItem('taskflow.auth.token')"), null);
@@ -184,8 +242,20 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("!!document.querySelector('input[type=email]')", "sign in");
     assert.equal(await evaluate("document.querySelector('#auth-title').textContent"), 'Sign in');
     assert.equal(await evaluate("document.querySelector('.tf-password-toggle').getAttribute('aria-label')"), 'Show password');
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await checkForm('form', { email: 'registered with', password: 'account password' });
+    await captureForm('auth-login-desktop');
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
+    await checkForm('form', { email: 'registered with', password: 'account password' });
+    await captureForm('auth-login-mobile');
+    await command('Emulation.clearDeviceMetricsOverride');
     await evaluate("document.querySelector('form').requestSubmit()");
     await until("document.querySelector('#email-error')?.textContent === 'Enter an email address.'", 'English login validation');
+    await set('#email', 'a'.repeat(243) + '@example.org');
+    await set('#password', 'fixture');
+    await mockApiResponse('/api/auth/login', () => evaluate("document.querySelector('form').requestSubmit()"), 401,
+      { success: false, message: 'Invalid email or password' }, "document.querySelector('form').getAttribute('aria-busy') === 'true'");
+    await until("document.querySelector('[role=alert]')?.textContent.includes('The email or password is incorrect, or the account cannot sign in.') && !document.querySelector('.tf-field-error')", 'generic rejection for a login email over 254 characters');
     await set('input[type=email]', email);
     await set('input[type=password]', password);
     await evaluate("document.querySelector('form').requestSubmit()");
@@ -462,9 +532,18 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await set('#profile-bio', 'a'.repeat(301));
     await click('Save changes');
     await until("document.activeElement.id === 'profile-phone' && document.querySelectorAll('#profile-editor .tf-field-error').length === 3", 'profile validation and focus');
+    await set('#profile-phone', '123');
+    await until("document.querySelector('#profile-phone').getAttribute('aria-invalid') === 'true'", 'profile preserves an invalid phone error');
     await set('#profile-phone', '+84 912 345 678');
     await set('#profile-title', 'Điều phối dự án');
     await set('#profile-bio', 'Giới thiệu kiểm thử');
+    await mockApiResponse('/api/users/me', () => click('Save changes'), 400,
+      { success: false, message: 'Invalid profile data', fields: ['bio', 'phoneNumber'] },
+      "document.querySelector('#profile-editor').getAttribute('aria-busy') === 'true'");
+    await until("document.activeElement.id === 'profile-phone' && document.querySelectorAll('#profile-editor .tf-field-error').length === 2", 'server errors mapped in form order');
+    await set('#profile-phone', '+84912345678');
+    await until("document.querySelectorAll('#profile-editor .tf-field-error').length === 1 && document.querySelector('#profile-bio').getAttribute('aria-invalid') === 'true'", 'unrelated server error preserved');
+    await set('#profile-bio', 'Giới thiệu kiểm thử ');
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
     await click('Save changes');
     await until("!document.querySelector('#profile-editor') && document.querySelector('.tf-profile-notice')?.textContent.includes('Profile updated')", 'profile saved');
@@ -594,10 +673,16 @@ export async function verifyTaskBrowser(api: string, projectId: number, email: s
     await until("[...document.querySelectorAll('button')].some(button => button.textContent === 'Change password' && !button.disabled)", 'password change available for password account');
     await click('Change password');
     await until("!!document.querySelector('#password-editor')", 'password change form');
-    assert.equal(await evaluate("!!document.querySelector('#password-editor input[required]')"), false);
+    await checkForm('#password-editor', { currentPassword: 'current TaskFlow password', newPassword: 'Different from', confirmNewPassword: 'exactly' });
+    await command('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+    await checkForm('#password-editor', { currentPassword: 'current TaskFlow password', newPassword: '72 UTF-8 bytes', confirmNewPassword: 'exactly' });
+    await captureForm('auth-change-mobile');
+    await command('Emulation.clearDeviceMetricsOverride');
     await evaluate("document.querySelector('#password-editor').requestSubmit()");
     await until("document.activeElement.id === 'currentPassword' && document.querySelector('#currentPassword-message')?.getAttribute('role') === 'alert'", 'password change client-side validation');
     await set('#currentPassword', 'incorrect-fixture-password');
+    await set('#newPassword', 'incorrect-fixture-password');
+    await until("document.querySelector('#newPassword-message').textContent.includes('different')", 'password reuse error');
     await set('#newPassword', passwordChange.newPassword);
     await set('#confirmNewPassword', passwordChange.newPassword);
     await evaluate("document.querySelector('#password-editor').requestSubmit()");

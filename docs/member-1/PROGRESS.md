@@ -1,7 +1,16 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-13
+Last updated: 2026-12-15
+
+## TV1-AUTH-05 form guidance and validation
+
+`IN_REVIEW` on `fix/tv1-auth-validation-guidance` from `14aee24` in the separate `taskflow-tv1-auth05` worktree. The requester approved the optional field names on Profile validation errors. No schema, migration, mail or task behavior changed.
+
+- In `client/src/features/auth/`, `AuthPage.tsx`, `VerifyEmailPage.tsx`, `PasswordRecoveryPage.tsx` and `AccountForms.tsx` now show guidance below the seven missing inputs. Field errors follow edits after the first submit attempt. The first invalid field gets focus.
+- `authFormValidation.ts` and `auth.css` support a shared password checklist with pending and met states. Verification, reset and change follow the eight-character minimum and 72 UTF-8 byte maximum. Change also checks for reuse. Login follows its own Zod email rule. Other email requests keep the 254-character cap.
+- `server/src/controllers/userController.ts` and `client/src/features/auth/userApi.ts` expose and interpret only editable field names on a rejected profile update. AccountForms maps them in form order. Login failures retain generic feedback. See the [Profile contract](API_CONTRACT.md#get-apiusersme-and-patch-apiusersme).
+- `server/test/authFormValidation.test.ts`, `server/scripts/testTaskHttp.ts` and `server/scripts/taskBrowser.ts` cover the validator boundaries, API responses and desktop/mobile behavior. [Test commands and evidence](TEST_PLAN.md#tv1-auth-05-form-guidance-and-validation) record 49 unit tests and 531 HTTP assertions. Review and acceptance remain pending.
 
 ## Member 1 scope review on 2026-12-12
 
