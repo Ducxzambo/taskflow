@@ -24,6 +24,21 @@ Status: IN_PROGRESS. Local authentication, hardening and frontend browser eviden
 | SEC02 | Audit server and client dependencies | Record findings by severity and distinguish production dependencies | Full audits reported low findings only. Production-only audits reported zero findings. |
 | SEC03 | Authentication hardening and full regression | Expected rate limits, safe response headers and parser errors with existing behavior preserved | PASS, 17 hardening checks and 37 regression cases |
 
+## TV1-DEPLOY-01 production verification
+
+Tested release `ed43c6d` at [TaskFlow](https://taskflow-demo-b1vb.onrender.com) on Render Free with Node 22.23.5 and Supabase PostgreSQL. All 12 migrations were applied to the private application schema. A second deployment used the same SHA to test attachment persistence.
+
+| Check | Observed result |
+| --- | --- |
+| HTTPS, React and API | Chrome rendered the public login form. Five direct React routes returned 200. Database health returned 200. Missing API and asset paths returned 404. Anonymous project access returned 401. |
+| Password login and project access | Three synthetic users signed in. The owner created a project, added a member and assigned a task. The member updated the task status. The outsider received 404. |
+| Private attachments | The authorized owner and member downloaded a synthetic PDF. Outsider, anonymous and direct public bucket requests were denied. SHA-256 matched before and after redeploy with the original owner session. |
+| Google Sign-In | The requester signed in on production and verified Profile, Email Verified and Sessions. An independent check confirmed the production callback, Secure cookie and navigation to Google's sign-in page. |
+| Gmail sign-in notice | The requester confirmed the 09:07 production security email in Spam. |
+| Gmail registration verification | The production register endpoint returned 202 and created a verification action for a dedicated test alias. Mailbox receipt and link consumption are pending. |
+| Gmail password recovery | Pending activation of the dedicated test account. |
+| Gemini | The live task suggestion endpoint returned structured suggestions for a synthetic brief. |
+
 ## Local auth verification
 
 - Date and task: 2026-12-06, `TV1-AUTH-01`, local branch `feature/authentication`. Tested the Login working-tree changes based on `ff8b248`.

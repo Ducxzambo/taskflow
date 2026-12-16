@@ -5,11 +5,11 @@ Last updated: 2026-12-16
 
 ## TV1-DEPLOY-01 demo deployment
 
-Release work starts from PR #20, main commit `6fbaea3`, on `feature/production-deployment`. The requester confirmed team approval for the TV3 storage integration. The selected target is a single Render Free web service and the existing Supabase Free project `taskflow-demo` with private bucket `taskflow-attachments`. The release configuration is in review. Public deployment awaits provider credentials.
+Release source `ed43c6d` from PR #21 is live at [TaskFlow](https://taskflow-demo-b1vb.onrender.com). Render runs one Free Node 22.23.5 web service in Singapore. Supabase project `taskflow-demo` hosts all 12 applied Prisma migrations in the private `taskflow` schema and the private `taskflow-attachments` bucket. The requester confirmed team approval for the TV3 storage integration.
 
-On Windows with Node 22.23.5 and disposable PostgreSQL 17, the production build, lint, Prisma client generation, 52 unit tests, migration regression and 529 HTTP assertions passed, including three membership-removal overlaps and the TV2 integration suite. A separate release smoke applied all 12 migrations through Prisma into a fresh `taskflow` schema. Express served seven SPA routes and the built assets, returned 404 for four missing or private paths and 401 for anonymous projects. Headless Chrome rendered the login form. Private-bucket checks and object operations used a simulated Storage endpoint. The real Gmail sender accepted a self-addressed smoke and Gemini returned a validated synthetic result from the local runner. Inbox receipt, live Google sign-in, public workflow checks and durable download after a Render redeploy remain open.
+The release passed the production build, lint, Prisma generation, 52 unit tests, migration regression and 529 HTTP assertions against disposable PostgreSQL. On Render, Chrome rendered the public login page and the database health endpoint returned 200. Synthetic users exercised password login, project membership, assigned task updates, outsider denial and Gemini suggestions. An authorized download returned identical PDF bytes after redeploying the same SHA. The requester confirmed production Google sign-in, Profile, Email Verified, Sessions and receipt of the 09:07 sign-in security email in Spam.
 
-See the [demo deployment procedure](DEPLOYMENT.md) for database checks, provider setup and public acceptance.
+See the [production test evidence](TEST_PLAN.md#tv1-deploy-01-production-verification) and the [deployment procedure](DEPLOYMENT.md).
 
 ## TV1-AUTH-05 form guidance and validation
 
