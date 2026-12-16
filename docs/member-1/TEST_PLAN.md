@@ -30,16 +30,17 @@ Tested release `ed43c6d` at [TaskFlow](https://taskflow-demo-b1vb.onrender.com) 
 
 | Check | Observed result |
 | --- | --- |
-| HTTPS, React and API | Chrome rendered the public login form. Five direct React routes returned 200. Database health returned 200. Missing API and asset paths returned 404. Anonymous project access returned 401. |
+| HTTPS, React and API | HTTP redirected to HTTPS with 301. Chrome rendered the public login form. Five direct React routes returned 200. Database health returned 200. Missing API and asset paths returned 404, with JSON on the API route. Anonymous project access returned 401. |
 | Password login and project access | Three synthetic users signed in. The owner created a project, added a member and assigned a task. The member updated the task status. The outsider received 404. |
 | Private attachments | The authorized owner and member downloaded a synthetic PDF. Outsider, anonymous and direct public bucket requests were denied. SHA-256 matched before and after redeploy with the original owner session. |
 | Google Sign-In | The requester signed in on production and verified Profile, Email Verified and Sessions. An independent check confirmed the production callback, Secure cookie and navigation to Google's sign-in page. |
 | Gmail sign-in notice | The requester confirmed the 09:07 production security email in Spam. |
 | Gmail registration verification | The requester received the verification email in Spam, completed registration and signed in on production. Supabase recorded a verified account and consumption of the verification action at 09:15 ICT. |
-| Gmail password recovery | The requester received the reset email in Spam, completed recovery and signed in with the new password. Supabase recorded consumption of the reset action at 09:16 ICT. The one pre-reset session was revoked, zero pre-reset sessions remained active and one post-reset session was active. The disposable HTTP regression covers rejection of the previous password and old session tokens. |
+| Gmail password recovery | The requester received the reset email in Spam, completed recovery, confirmed that production rejected the old password and signed in with the new password. Supabase recorded consumption of the reset action at 09:16 ICT. The one pre-reset session was revoked, zero pre-reset sessions remained active and a post-reset session was active. The disposable HTTP regression also passed for rejection of the previous password and old session tokens. |
 | Render mail logs | The filtered application logs showed no matching verification or password-recovery failure warnings in the reviewed window. Request log searches returned no entries for the auth routes. Mailbox receipt was confirmed by the requester. |
-| Production Admin | With explicit approval, the first Admin was assigned to the designated active, email-verified account. The acceptance-test account retained USER. Anonymous requests to both Admin APIs returned 401. |
+| Production Admin | With explicit approval, the first Admin was assigned to the designated active, email-verified account. The requester confirmed the Administrator role, the Administration section and the All projects view. The acceptance-test account retained USER. Anonymous requests to both Admin APIs returned 401. |
 | Gemini | The live task suggestion endpoint returned structured suggestions for a synthetic brief. |
+| Restore rehearsal | Release `ed43c6d` remained live and the redeployed PDF digest had already matched. A separate PostgreSQL 17 rehearsal restored a synthetic `pg_dump` checkpoint and matching object copy into a fresh database and object directory. All 12 migration entries, owner/project/task/attachment metadata and PDF SHA-256 matched. The rehearsal used disposable fixtures. |
 
 ## Local auth verification
 
