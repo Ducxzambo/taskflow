@@ -4,11 +4,12 @@ import { z } from "zod";
 import { environment } from "../config/environment.js";
 import { findActiveSession } from "../services/authSessionService.js";
 import { authSessionIdSchema } from "../validators/authValidator.js";
+import { readSessionCookie } from "./sessionCookie.js";
 
 declare global {
   namespace Express {
     interface Request {
-      auth?: { userId: number; sessionId: string };
+      auth?: { userId: number; sessionId: string; expiresAt: Date; transport: "cookie" | "bearer" };
     }
   }
 }
@@ -33,16 +34,19 @@ function readTokenClaims(token: string) {
 }
 
 export const authenticate: RequestHandler = async (request, response, next) => {
-  const token = request.get("Authorization")?.match(/^Bearer +(\S+)$/i)?.[1];
+  const authorization = request.get("Authorization");
+  const transport = authorization === undefined ? "cookie" : "bearer";
+  const token = transport === "cookie" ? readSessionCookie(request) : authorization?.match(/^Bearer +(\S+)$/i)?.[1];
   const claims = token ? readTokenClaims(token) : undefined;
   const session = claims ? await findActiveSession(claims.sub, claims.sid) : null;
 
   if (!session) {
-    response.set("WWW-Authenticate", "Bearer");
+    response.set("Cache-Control", "no-store").set("WWW-Authenticate", "Bearer");
     response.status(401).json({ success: false, message: "Authentication required" });
     return;
   }
 
-  request.auth = { userId: session.userId, sessionId: session.id };
+  response.set("Cache-Control", "no-store");
+  request.auth = { userId: session.userId, sessionId: session.id, expiresAt: session.expiresAt, transport };
   next();
 };

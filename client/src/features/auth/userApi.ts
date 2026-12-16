@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { createApiClient } from './apiClient'
 import { authErrorMessage } from './authApi'
 import type { AuthUser } from './authApi'
 
@@ -12,25 +13,20 @@ export type UserProfile = AuthUser & {
 }
 export type ProfileUpdate = Partial<Pick<UserProfile, 'fullName' | 'phoneNumber' | 'jobTitle' | 'bio'>>
 
-const client = axios.create({ baseURL: '/api/users', timeout: 8_000 })
+const client = createApiClient('/api/users')
 
-export async function getUserProfile(token: string, signal: AbortSignal) {
-  const response = await client.get<{ data: UserProfile }>('/me', {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  })
+export async function getUserProfile(signal: AbortSignal) {
+  const response = await client.get<{ data: UserProfile }>('/me', { signal })
   return response.data.data
 }
 
-export async function editUserProfile(token: string, input: ProfileUpdate) {
-  const response = await client.patch<{ data: UserProfile }>('/me', input, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
+export async function editUserProfile(input: ProfileUpdate) {
+  const response = await client.patch<{ data: UserProfile }>('/me', input)
   return response.data.data
 }
 
-export async function changeUserPassword(token: string, input: PasswordUpdate) {
-  await client.patch('/me/password', input, { headers: { Authorization: `Bearer ${token}` } })
+export async function changeUserPassword(input: PasswordUpdate) {
+  await client.patch('/me/password', input)
 }
 
 export function rejectedProfileFields(error: unknown): string[] {

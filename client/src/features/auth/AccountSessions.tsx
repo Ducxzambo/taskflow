@@ -25,7 +25,7 @@ export function AccountSessions() {
 
   useEffect(() => {
     const controller = new AbortController()
-    void requestWithSession((token) => listLoginSessions(token, controller.signal)).then((data) => {
+    void requestWithSession(() => listLoginSessions(controller.signal)).then((data) => {
       if (!controller.signal.aborted) setSessions(data)
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setLoadError(authErrorMessage(error, 'restore'))

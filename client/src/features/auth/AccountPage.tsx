@@ -23,7 +23,7 @@ function AccountProfile({ user }: { user: AuthUser }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    void requestWithSession((token) => getUserProfile(token, controller.signal)).then((data) => {
+    void requestWithSession(() => getUserProfile(controller.signal)).then((data) => {
       if (!controller.signal.aborted) setProfile(data)
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setProfileError(userErrorMessage(error))

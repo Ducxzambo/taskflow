@@ -31,7 +31,7 @@ export function AdminUsersPage() {
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void requestWithSession((token) => listAdminUsers(token, query, controller.signal)).then((result) => {
+      void requestWithSession(() => listAdminUsers(query, controller.signal)).then((result) => {
         if (controller.signal.aborted) return
         const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize))
         if (query.page > lastPage) {
@@ -76,7 +76,7 @@ export function AdminUsersPage() {
     setChangeError('')
     setSaving(true)
     try {
-      await requestWithSession((token) => updateAdminUser(token, change))
+      await requestWithSession(() => updateAdminUser(change))
       setFeedback(change.kind === 'role' ? 'Role updated.' : change.value === 'LOCKED' ? 'Account locked.' : 'Account unlocked.')
       setChange(null)
       refresh()

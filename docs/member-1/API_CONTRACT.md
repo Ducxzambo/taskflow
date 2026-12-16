@@ -13,7 +13,7 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 ## Observed shared interfaces
 - Base API prefix: `/api`.
 - `GET /api/health`: existing code returns 200 with `{ success: true, message: "TaskFlow API is running", database: "connected" }` if DB query succeeds, otherwise 503. The live staging health check returned 200 with database connected.
-- Protected requests use `Authorization: Bearer <token>`. `authenticate` verifies HS256, `sub`, `exp` and UUID `sid`. It checks the matching owned, unexpired, unrevoked session and active user, then attaches `request.auth.userId` and `sessionId`. Missing, invalid or legacy tokens and inactive sessions receive `401` with `WWW-Authenticate: Bearer`.
+- Browser requests use the same-origin session cookie. Protected routes also accept an explicit `Authorization: Bearer <token>` for existing API clients. `authenticate` verifies HS256, `sub`, `exp` and UUID `sid`, then checks the matching owned, unexpired, unrevoked session and active user. Missing or invalid credentials and inactive sessions receive `401` with `WWW-Authenticate: Bearer`.
 - Observed error response shape: `{ success: false, message: string }`. Existing fallback is 404 and central unexpected-error handler is 500.
 - Admin routes compose `authenticate` and `requireAdmin`. `requireAdmin` reads the current role and status for `request.auth.userId` on each request. Missing authentication or an inactive account returns 401 with `WWW-Authenticate: Bearer`. An authenticated active non-admin receives 403. The browser guard refreshes `/auth/me` to align navigation with the server role.
 
@@ -26,15 +26,15 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 | `POST /api/auth/email-verification/confirm` | Public, bearer of the mailed link | `token`, `fullName`, `password` | 204 verified, 400 invalid, 409 already used, 410 expired, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
 | `POST /api/auth/forgot-password` | Public | `email` | 202 generic acceptance, 400 invalid input, 413 oversized request, 415 unsupported charset or encoding, 429 peer rate limit |
 | `POST /api/auth/reset-password` | Public, bearer of the mailed link | `token`, `newPassword` | 204 reset, 400 invalid, 409 used, 410 expired, 413 oversized request, 415 unsupported charset or encoding, 429 peer rate limit |
-| `POST /api/auth/login` | Public | `email`, `password` | 200 token and safe user, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
+| `POST /api/auth/login` | Public, configured frontend origin | `email`, `password` | 200 session cookie, safe user and expiry, 401 invalid credentials or inactive account, 400 invalid input or malformed JSON, 413 oversized request, 415 unsupported charset or encoding, 429 rate limited |
 | `POST /api/auth/google/start` | Public, same frontend origin | Empty body | 200 Google authorization URL and flow cookie, 403 invalid origin, 429 rate limited, 503 unavailable |
-| `POST /api/auth/google/complete` | Public, same frontend origin | `code`, `state` and flow cookie | 200 TaskFlow token and safe user, 400 invalid input, 401 invalid authorization or inactive account, 403 invalid origin, 409 email conflict, 429 rate limited, 503 unavailable |
-| `GET /api/auth/me` | Authenticated | `Authorization: Bearer <token>` | 200 current active user, 401 invalid session or inactive account |
-| `POST /api/auth/logout` | Authenticated | `Authorization: Bearer <token>` | 204 after revoking the current session, 401 invalid session or inactive account |
-| `GET /api/auth/sessions` | Authenticated | Bearer token | 200 caller-owned active session metadata, 401 invalid session |
+| `POST /api/auth/google/complete` | Public, same frontend origin | `code`, `state` and flow cookie | 200 TaskFlow session cookie, safe user and expiry, 400 invalid input, 401 invalid authorization or inactive account, 403 invalid origin, 409 email conflict, 429 rate limited, 503 unavailable |
+| `GET /api/auth/me` | Authenticated | Session cookie or Bearer JWT | 200 current active user and session expiry, 401 invalid session or inactive account |
+| `POST /api/auth/logout` | Authenticated | Session cookie or Bearer JWT | 204 after revoking the current session, 401 invalid session or inactive account |
+| `GET /api/auth/sessions` | Authenticated | Session cookie or Bearer JWT | 200 caller-owned active session metadata, 401 invalid session |
 | `DELETE /api/auth/sessions/:id` | Authenticated | Session UUID | 204 revoked caller-owned session, 400 malformed ID, 401 invalid session, 404 unknown or foreign session |
-| `DELETE /api/auth/sessions` | Authenticated | Bearer token | 204 after revoking all caller-owned sessions, 401 invalid session |
-| `GET /api/users/me` | Active account owner | Bearer token | 200 private self-service profile, 401 invalid session or inactive account |
+| `DELETE /api/auth/sessions` | Authenticated | Session cookie or Bearer JWT | 204 after revoking all caller-owned sessions, 401 invalid session |
+| `GET /api/users/me` | Active account owner | Session cookie or Bearer JWT | 200 private self-service profile, 401 invalid session or inactive account |
 | `PATCH /api/users/me` | Active account owner | Nonempty subset of `fullName`, `phoneNumber`, `jobTitle`, `bio` | 200 updated private profile, 400 invalid input, 401 invalid session or inactive account |
 | `PATCH /api/users/me/password` | Authenticated | `currentPassword`, `newPassword` | 204 empty response, 400 invalid input or password, 401 invalid session or inactive account, 409 concurrent update, 429 rate limited |
 | `GET /api/admin/users` | ADMIN | Optional `q`, `role`, `status`, `page` | 200 paginated safe user list and database statistics |
@@ -46,8 +46,8 @@ Status: DRAFT for team review. Existing repository contracts take precedence. Th
 ### `POST /api/auth/login`
 
 - Send `Content-Type: application/json` with `email` and `password`. The email is trimmed, lowercased and checked for a valid format. The password must be a non-empty string of at most 72 UTF-8 bytes. Extra fields are rejected. The JSON body limit is 16 KB (16,384 bytes).
-- A `200` response contains `success: true`, `message: "Login successful"` and `data: { token, user }`. The `user` fields are `id`, `fullName`, `email`, `role` and `status`.
-- A successful login creates an `AuthSession` and issues an HS256 JWT with the local user ID in `sub`, session UUID in `sid` and one-hour `exp` shared with the session row. Use `Authorization: Bearer <token>` for authenticated requests.
+- A `200` response contains `success: true`, `message: "Login successful"` and `data: { user, expiresAt }`. The `user` fields are `id`, `fullName`, `email`, `role` and `status`.
+- A successful login creates an `AuthSession` and issues an HS256 JWT with the local user ID in `sub`, session UUID in `sid` and one-hour `exp` shared with the session row and cookie expiry. Keep the JWT in the cookie jar.
 
 | Status | Condition | `message` when `success` is `false` |
 | --- | --- | --- |
@@ -63,9 +63,9 @@ See [local test evidence](TEST_PLAN.md#local-auth-verification).
 ### `TV1-AUTH-GOOGLE` browser flow
 
 - `POST /api/auth/google/start` returns `{ success: true, data: { authorizationUrl } }` and sets a signed, host-only, `HttpOnly`, `SameSite=Lax` cookie for ten minutes. HTTPS deployments use a `Secure` `__Host-` cookie. The server creates independent `state`, nonce and PKCE verifier values. The authorization request uses S256 PKCE and the `openid email profile` scopes.
-- Google returns the code and `state` to `${CLIENT_URL origin}/auth/google/callback`. The frontend removes them from the address bar and posts `{ code, state }` to `POST /api/auth/google/complete`. Use the same frontend origin for the page and `/api`. Both endpoints require the configured frontend `Origin`.
+- Google returns the code and `state` to `${CLIENT_URL origin}/auth/google/callback`. The frontend removes them from the address bar and posts `{ code, state }` to `POST /api/auth/google/complete`. The page and API share an origin. Both Google endpoints require the configured frontend `Origin` and `X-TaskFlow-Request: 1`.
 - The server checks the flow cookie and state before exchanging the code with Google. It verifies the ID token locally against Google's published keys, validates signature, issuer, audience, expiry and nonce, and requires verified email. The flow cookie is cleared once a valid state is received. Google enforces one-time authorization code use.
-- A matching Google `sub` identifies the existing TaskFlow account. For a new `sub`, a matching TaskFlow email returns `409` with `code: "google-email-conflict"`. Email alone does not link or replace an account. Otherwise the server creates a `USER` with a null `passwordHash` and sets `emailVerifiedAt` from the successful Google verification at account creation. The backend checks the active account when creating the TaskFlow session and returns the same token and safe user response as password login. No provider token is persisted in the session or returned to the browser.
+- A matching Google `sub` identifies the existing TaskFlow account. For a new `sub`, a matching TaskFlow email returns `409` with `code: "google-email-conflict"`. Otherwise the server creates a `USER` with a null `passwordHash` and sets `emailVerifiedAt` from the successful Google verification at account creation. The backend checks the active account, sets the same TaskFlow session cookie as password login and returns `data: { user, expiresAt }`. No provider token is persisted in the session or returned to the browser.
 - A Google-only account receives the same generic `401` as a failed password login. Its private profile includes `canChangePassword: false`. The password-change endpoint returns `409` with `code: "password-unavailable"`. The Account view explains that the account has no TaskFlow password. The rest of the account, profile and session endpoints use the existing TaskFlow JWT.
 - The two Google endpoints have independent per-peer-IP limits of 15 requests per five minutes and use the existing Auth `Cache-Control: no-store` policy. Invalid flow or token responses and verified identities denied a session for inactive account status share `401 google-invalid`. The staging HTTP log records this status without the internal outcome. Missing configuration or a transient Google endpoint failure uses `google-unavailable`. Google `access_denied` is handled as a cancellation on the frontend.
 
@@ -82,17 +82,24 @@ The local Gmail test harness sets its own runtime `CLIENT_URL`. Pin its listener
 
 ### `GET /api/auth/me`
 
-- Send `Authorization: Bearer <token>`. The current user is determined by `request.auth.userId` from `authenticate`. Client-supplied user IDs do not affect the lookup.
-- A `200` response contains `success: true`, `message: "Current user retrieved"` and `data` with `id`, `fullName`, `email`, `role` and `status`.
+- Send the session cookie or a Bearer JWT. The server derives the current user from `request.auth.userId`.
+- A `200` response contains `success: true`, `message: "Current user retrieved"`, `data` with `id`, `fullName`, `email`, `role` and `status`, and a top-level ISO `expiresAt`.
 - Missing, malformed, expired, tampered or invalid-signature tokens and locked accounts return `401` with `WWW-Authenticate: Bearer` and `{ success: false, message: "Authentication required" }`.
 - See [current-user verification](TEST_PLAN.md#current-user-verification) for HTTP test results.
 
 ### `POST /api/auth/logout`
 
-- Send `Authorization: Bearer <token>` with an empty request body. A valid token for an `ACTIVE` user receives `204 No Content` with an empty response body.
+- Send the session cookie or Bearer JWT with an empty request body. A valid session for an active user receives `204 No Content`.
 - A missing, malformed, expired, tampered or invalid-signature token, or a locked account, receives `401` with `WWW-Authenticate: Bearer` and `{ success: false, message: "Authentication required" }`.
 - A `204` confirms server-side revocation of the current session. The JWT fails its next authorization check. Other active sessions for the same account remain usable.
-- The frontend clears its local token and authentication state. If a network or server error prevents confirmation, the frontend reports that local sign-out completed and server revocation could not be confirmed. See [session management verification](TEST_PLAN.md#session-management-verification-on-2026-12-08).
+- Successful cookie logout clears the cookie and signals other tabs to revalidate. If a network or server error prevents confirmation, the frontend reports that sign-out could not be confirmed and lets the user retry.
+
+### TV1-SESSION-01 cookie and CSRF contract
+
+- Password login and Google completion set a host-only `HttpOnly`, `SameSite=Lax` cookie with `Path=/`. HTTPS and production use `Secure` and the name `__Host-taskflow-session`. HTTP development uses `taskflow-session`. The cookie expiry tracks the existing one-hour JWT and AuthSession expiry.
+- Browser mutations and requests carrying the session cookie require an exact `Origin` match to the configured frontend origin and `X-TaskFlow-Request: 1`. Password login and Google initiation and completion also require both headers before any session exists. A failed check returns `403` with `code: "csrf-rejected"`. This includes raw attachment uploads. Non-browser API calls using an explicit Bearer JWT can continue through the existing protected routes.
+- A new tab or reload requests `GET /api/auth/me`; focus and cross-tab signals also revalidate the cookie. BroadcastChannel and the storage fallback send a change notification only. The first load of the new client removes the old tab-scoped token. Users sign in once after rollout to establish the cookie.
+- Logout, current-session revocation, all-session revocation and authenticated password change clear the caller's cookie. Reset and account locking revoke server sessions. The affected cookie stops authenticating as soon as the API rechecks the session. The app and API deploy as one release.
 
 ### Authentication response headers and limits
 

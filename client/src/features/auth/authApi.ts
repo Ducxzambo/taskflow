@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { createApiClient } from './apiClient'
 
 export type AuthUser = {
   id: number
@@ -9,13 +10,13 @@ export type AuthUser = {
 }
 
 export type LoginSession = { id: string; createdAt: string; expiresAt: string; current: boolean }
-export type LoginResult = { token: string; user: AuthUser }
+export type LoginResult = { expiresAt: string; user: AuthUser }
 
 type Credentials = { email: string; password: string }
 
 type ApiResponse<Data> = { success: true; message: string; data: Data }
 
-const client = axios.create({ baseURL: '/api/auth', timeout: 8_000 })
+const client = createApiClient('/api/auth')
 
 export function register(email: string) {
   return client.post('/register', { email })
@@ -81,28 +82,23 @@ export function googleSignInError(error: unknown) {
   return 'Unable to sign in with Google. Start again.'
 }
 
-export async function currentUser(token: string, signal?: AbortSignal) {
-  const response = await client.get<ApiResponse<AuthUser>>('/me', {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  })
+export async function currentUser(signal?: AbortSignal): Promise<LoginResult> {
+  const response = await client.get<ApiResponse<AuthUser> & { expiresAt: string }>('/me', { signal })
+  return { user: response.data.data, expiresAt: response.data.expiresAt }
+}
+
+export function logout() {
+  return client.post('/logout')
+}
+
+export async function listLoginSessions(signal: AbortSignal) {
+  const response = await client.get<ApiResponse<LoginSession[]>>('/sessions', { signal })
   return response.data.data
 }
 
-export function logout(token: string) {
-  return client.post('/logout', undefined, { headers: { Authorization: `Bearer ${token}` } })
-}
-
-export async function listLoginSessions(token: string, signal: AbortSignal) {
-  const response = await client.get<ApiResponse<LoginSession[]>>('/sessions', {
-    headers: { Authorization: `Bearer ${token}` }, signal,
-  })
-  return response.data.data
-}
-
-export async function revokeLoginSession(token: string, sessionId?: string) {
+export async function revokeLoginSession(sessionId?: string) {
   const path = sessionId ? `/sessions/${encodeURIComponent(sessionId)}` : '/sessions'
-  await client.delete(path, { headers: { Authorization: `Bearer ${token}` } })
+  await client.delete(path)
 }
 
 export function sessionRevocationError(error: unknown) {

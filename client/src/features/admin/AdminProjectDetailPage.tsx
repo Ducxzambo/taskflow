@@ -98,7 +98,7 @@ export function AdminProjectDetailPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    void requestWithSession((token) => getAdminProject(token, id, controller.signal)).then((data) => {
+    void requestWithSession(() => getAdminProject(id, controller.signal)).then((data) => {
       if (!controller.signal.aborted) setState({ key, data })
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setState({ key, message: adminProjectError(error) })
