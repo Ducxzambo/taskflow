@@ -22,7 +22,7 @@ export function MyTasksPage({ client }: { client: AxiosInstance }) {
         <button type="button" aria-pressed={calendar} onClick={() => setCalendar(true)}>Show calendar</button>
       </div>
     </div>
-    {!outcome ? <p role="status">Loading assigned tasks…</p>
+    {!outcome ? <p role="status" className="project-task-message task-loading">Loading assigned tasks…</p>
       : 'errorStatus' in outcome ? <TaskReadError status={outcome.errorStatus} resource="list" onRetry={retry} />
       : calendar ? <DeadlineCalendar tasks={outcome.data} />
       : outcome.data.length === 0 ? <p role="status">No matching assigned tasks.</p>

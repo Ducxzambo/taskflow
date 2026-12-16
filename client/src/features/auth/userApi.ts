@@ -33,6 +33,12 @@ export async function changeUserPassword(token: string, input: PasswordUpdate) {
   await client.patch('/me/password', input, { headers: { Authorization: `Bearer ${token}` } })
 }
 
+export function rejectedProfileFields(error: unknown): string[] {
+  if (!axios.isAxiosError<{ fields?: unknown }>(error) || error.response?.status !== 400) return []
+  const fields = error.response.data?.fields
+  return Array.isArray(fields) ? fields.filter((field): field is string => typeof field === 'string') : []
+}
+
 export function passwordFieldError(error: unknown): { field: keyof PasswordUpdate; message: string } | undefined {
   if (axios.isAxiosError<{ message?: string }>(error)) {
     const response = error.response

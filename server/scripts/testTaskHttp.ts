@@ -184,6 +184,22 @@ try {
     await request(profilePath, 400, ownerToken, 'PATCH', payload);
   }
   assert.deepEqual(await request(profilePath, 200, ownerToken), patchedProfile);
+  for (const [body, fields] of [
+    [{ fullName: " ", phoneNumber: "abc", jobTitle: "a\nb", bio: "a".repeat(301), unexpected: "private" },
+      ["fullName", "phoneNumber", "jobTitle", "bio"]],
+    [{ phoneNumber: "123" }, ["phoneNumber"]],
+    [{ role: "ADMIN" }, undefined],
+  ] as const) {
+    const response = await fetch(base + profilePath, {
+      method: "PATCH", headers: { Authorization: `Bearer ${ownerToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+      success: false, message: "Invalid profile data", ...(fields ? { fields } : {}),
+    });
+    checks++;
+  }
   const account = await request('/auth/me', 200, ownerToken);
   const adminSearch = await request('/admin/users?q=owner%40example.test', 200, adminToken);
   const memberList = await request(`/projects/${project.id}/members`, 200, memberToken);

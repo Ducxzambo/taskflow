@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { AuthIcon } from './AuthIcon'
-import { PasswordField } from './AuthPage'
+import { PasswordField, PasswordRequirements } from './AuthPage'
+import { currentPasswordFieldError, fullNameFieldError, newPasswordFieldError, passwordConfirmationError } from './authFormValidation'
 import { useAuth } from './authContext'
-import { passwordFieldError, userErrorMessage } from './userApi'
+import { passwordFieldError, rejectedProfileFields, userErrorMessage } from './userApi'
 import type { ProfileUpdate, UserProfile } from './userApi'
 
 const profileInputs = [
@@ -14,6 +15,13 @@ const profileInputs = [
 ] as const
 
 type ProfileField = typeof profileInputs[number]['field']
+
+const profileFieldMessages: Record<ProfileField, string> = {
+  fullName: 'Use 2 to 100 characters for your full name.',
+  phoneNumber: 'Enter 7 to 15 digits with an optional leading + and at most 40 characters in total.',
+  jobTitle: 'Enter a job title on one line, up to 80 characters.',
+  bio: 'Use up to 300 characters for your bio.',
+}
 
 export function ProfileEditor({ profile, onCancel, onSaved }: {
   profile: UserProfile
@@ -27,38 +35,35 @@ export function ProfileEditor({ profile, onCancel, onSaved }: {
     jobTitle: profile.jobTitle ?? '',
     bio: profile.bio ?? '',
   })
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ProfileField, string>>>({})
+  const [attempted, setAttempted] = useState(false)
+  const [rejected, setRejected] = useState<string[]>([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const fullName = values.fullName.trim()
+  const phoneInput = values.phoneNumber.trim()
+  const phoneNumber = phoneInput.replace(/[ .()-]/g, '') || null
+  const jobTitle = values.jobTitle.trim() || null
+  const bio = values.bio.trim() || null
+  const errors: Partial<Record<ProfileField, string>> = { fullName: fullNameFieldError(fullName) }
+  if (phoneInput && (phoneInput.length > 40 || !/^\+?[0-9]{7,15}$/.test(phoneNumber ?? ''))) {
+    errors.phoneNumber = profileFieldMessages.phoneNumber
+  }
+  if (jobTitle && (jobTitle.length > 80 || /[\r\n]/.test(jobTitle) || jobTitle.includes('\u0000'))) {
+    errors.jobTitle = profileFieldMessages.jobTitle
+  }
+  if (bio && (bio.length > 300 || bio.includes('\u0000'))) {
+    errors.bio = profileFieldMessages.bio
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
 
     const form = event.currentTarget
-    const fullName = values.fullName.trim()
-    const phoneInput = values.phoneNumber.trim()
-    const phoneNumber = phoneInput.replace(/[ .()-]/g, '') || null
-    const jobTitle = values.jobTitle.trim() || null
-    const bio = values.bio.trim() || null
     setError('')
-
-    const errors: typeof fieldErrors = {}
-    if (!fullName) errors.fullName = 'Enter your full name.'
-    else if (fullName.length < 2 || fullName.length > 100 || fullName.includes('\u0000')) {
-      errors.fullName = 'Use 2 to 100 characters for your full name.'
-    }
-    if (phoneInput && (phoneInput.length > 40 || !/^\+?[0-9]{7,15}$/.test(phoneNumber ?? ''))) {
-      errors.phoneNumber = 'Enter 7 to 15 digits with an optional leading +.'
-    }
-    if (jobTitle && (jobTitle.length > 80 || /[\r\n]/.test(jobTitle) || jobTitle.includes('\u0000'))) {
-      errors.jobTitle = 'Enter a job title on one line, up to 80 characters.'
-    }
-    if (bio && (bio.length > 300 || bio.includes('\u0000'))) {
-      errors.bio = 'Use up to 300 characters for your bio.'
-    }
-    setFieldErrors(errors)
-    const firstError = profileInputs.find(({ field }) => errors[field])
+    setAttempted(true)
+    const firstError = profileInputs.find(({ field }) => errors[field] || rejected.includes(field))
     if (firstError) {
       form.querySelector<HTMLElement>(`#${firstError.id}`)?.focus()
       return
@@ -78,7 +83,14 @@ export function ProfileEditor({ profile, onCancel, onSaved }: {
     try {
       onSaved(await updateProfile(input))
     } catch (error) {
-      setError(userErrorMessage(error))
+      const fields = rejectedProfileFields(error)
+      const first = profileInputs.find(({ field }) => fields.includes(field))
+      if (first) {
+        setRejected(fields)
+        form.querySelector<HTMLElement>(`#${first.id}`)?.focus()
+      } else {
+        setError(userErrorMessage(error))
+      }
     } finally {
       setSaving(false)
     }
@@ -88,14 +100,15 @@ export function ProfileEditor({ profile, onCancel, onSaved }: {
     <form id="profile-editor" className="tf-auth-form tf-account-editor" noValidate aria-busy={saving} onSubmit={(event) => void submit(event)}>
       {error && <div className="tf-notice tf-notice-error" role="alert"><AuthIcon name="alert" size={18} />{error}</div>}
       {profileInputs.map(({ field, id, label, hint, type, autoComplete }) => {
-        const fieldError = fieldErrors[field]
+        const fieldError = rejected.includes(field) ? profileFieldMessages[field] : attempted ? errors[field] : undefined
         const attributes = {
           id, className: 'tf-profile-input', value: values[field], readOnly: saving,
           'aria-invalid': !!fieldError, 'aria-describedby': `${id}-message`,
           onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             const value = event.target.value
             setValues((current) => ({ ...current, [field]: value }))
-            setFieldErrors((current) => ({ ...current, [field]: undefined }))
+            setRejected(current => current.filter(name => name !== field))
+            setError('')
           },
         }
         return <div className="tf-field" key={field}>
@@ -120,36 +133,28 @@ export function ProfileEditor({ profile, onCancel, onSaved }: {
 type PasswordFields = { currentPassword: string; newPassword: string; confirmNewPassword: string }
 type PasswordErrors = Partial<Record<keyof PasswordFields, string>>
 
-function validatePasswordChange(fields: PasswordFields) {
-  const errors: PasswordErrors = {}
-  const encoder = new TextEncoder()
-
-  if (!fields.currentPassword) errors.currentPassword = 'Enter your current password.'
-  else if (encoder.encode(fields.currentPassword).length > 72) errors.currentPassword = 'Passwords cannot exceed 72 bytes.'
-
-  if (!fields.newPassword) errors.newPassword = 'Enter a new password.'
-  else if (fields.newPassword.length < 8) errors.newPassword = 'The new password must be at least 8 characters.'
-  else if (encoder.encode(fields.newPassword).length > 72) errors.newPassword = 'Passwords cannot exceed 72 bytes.'
-  else if (fields.newPassword === fields.currentPassword) errors.newPassword = 'Choose a password different from the current password.'
-
-  if (!fields.confirmNewPassword) errors.confirmNewPassword = 'Confirm your new password.'
-  else if (fields.confirmNewPassword !== fields.newPassword) errors.confirmNewPassword = 'The passwords do not match.'
-
-  return errors
-}
-
 export function PasswordChangeForm({ onCancel }: { onCancel: () => void }) {
   const { changePassword } = useAuth()
   const [fields, setFields] = useState<PasswordFields>({ currentPassword: '', newPassword: '', confirmNewPassword: '' })
-  const [errors, setErrors] = useState<PasswordErrors>({})
+  const [attempted, setAttempted] = useState(false)
+  const [serverErrors, setServerErrors] = useState<PasswordErrors>({})
+  const validation = {
+    currentPassword: currentPasswordFieldError(fields.currentPassword),
+    newPassword: newPasswordFieldError(fields.newPassword, fields.currentPassword),
+    confirmNewPassword: passwordConfirmationError(fields.newPassword, fields.confirmNewPassword),
+    ...serverErrors,
+  }
+  const errors: PasswordErrors = attempted ? validation : {}
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   function update(field: keyof PasswordFields, value: string) {
     setFields((fields) => ({ ...fields, [field]: value }))
-    setErrors((errors) => field === 'newPassword'
-      ? { ...errors, newPassword: undefined, confirmNewPassword: undefined }
-      : { ...errors, [field]: undefined })
+    setServerErrors(current => {
+      if (field === 'currentPassword') return {}
+      if (field === 'newPassword' && current.newPassword) return {}
+      return current
+    })
     setError('')
   }
 
@@ -159,9 +164,8 @@ export function PasswordChangeForm({ onCancel }: { onCancel: () => void }) {
 
     const form = event.currentTarget
     setError('')
-    const validation = validatePasswordChange(fields)
-    setErrors(validation)
-    const firstError = Object.keys(validation)[0]
+    setAttempted(true)
+    const firstError = (['currentPassword', 'newPassword', 'confirmNewPassword'] as const).find(field => validation[field])
     if (firstError) {
       form.querySelector<HTMLInputElement>(`#${firstError}`)?.focus()
       return
@@ -173,7 +177,7 @@ export function PasswordChangeForm({ onCancel }: { onCancel: () => void }) {
     } catch (error) {
       const feedback = passwordFieldError(error)
       if (feedback) {
-        setErrors({ [feedback.field]: feedback.message })
+        setServerErrors({ [feedback.field]: feedback.message })
         form.querySelector<HTMLInputElement>(`#${feedback.field}`)?.focus()
       } else {
         setError(userErrorMessage(error))
@@ -187,11 +191,14 @@ export function PasswordChangeForm({ onCancel }: { onCancel: () => void }) {
     <form id="password-editor" className="tf-auth-form tf-account-editor" noValidate aria-busy={saving} onSubmit={(event) => void submit(event)}>
       {error && <div className="tf-notice tf-notice-error" role="alert"><AuthIcon name="alert" size={18} />{error}</div>}
       <PasswordField id="currentPassword" label="Current password" autoComplete="current-password"
+        hint="Enter your current TaskFlow password."
         value={fields.currentPassword} readOnly={saving} error={errors.currentPassword} update={(value) => update('currentPassword', value)} />
       <PasswordField id="newPassword" label="New password" autoComplete="new-password"
-        value={fields.newPassword} readOnly={saving} error={errors.newPassword} hint="At least 8 characters and at most 72 bytes."
+        value={fields.newPassword} readOnly={saving} error={errors.newPassword}
+        hint={<PasswordRequirements value={fields.newPassword} currentPassword={fields.currentPassword} />}
         update={(value) => update('newPassword', value)} />
       <PasswordField id="confirmNewPassword" label="Confirm new password" autoComplete="new-password"
+        hint="Re-enter your new password exactly as typed."
         value={fields.confirmNewPassword} readOnly={saving} error={errors.confirmNewPassword} update={(value) => update('confirmNewPassword', value)} />
       <div className="tf-account-actions">
         <button type="button" className="tf-button tf-button-secondary" disabled={saving} onClick={onCancel}>Cancel</button>

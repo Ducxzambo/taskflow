@@ -57,7 +57,7 @@ function AccountProfile({ user }: { user: AuthUser }) {
                 <button type="button" className="tf-button tf-button-secondary"
                   onClick={() => { setProfileError(''); setRetry((current) => current + 1) }}>Retry</button>
               </div>
-            ) : !profile ? <p className="tf-profile-notice" role="status">Loading profile...</p> : editingProfile ? (
+            ) : !profile ? <p className="tf-profile-notice tf-inline-loading" role="status">Loading profile...</p> : editingProfile ? (
               <ProfileEditor profile={profile} onCancel={() => setEditingProfile(false)} onSaved={(data) => {
                 setProfile(data)
                 setEditingProfile(false)

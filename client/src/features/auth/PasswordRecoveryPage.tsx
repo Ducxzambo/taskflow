@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { EmailField, PasswordField, TaskFlowBrand } from './AuthPage'
+import { EmailField, PasswordField, PasswordRequirements, TaskFlowBrand } from './AuthPage'
 import { authErrorMessage, requestPasswordReset, resetLinkError, resetPassword } from './authApi'
 import { useAuth, type AuthNotice } from './authContext'
 import { emailFieldError, newPasswordFieldError, passwordConfirmationError } from './authFormValidation'
@@ -37,7 +37,8 @@ function RecoveryScreen({ title, notice, children }: { title: string; notice?: A
 export function ForgotPasswordPage() {
   const { state } = useLocation()
   const [email, setEmail] = useState(typeof state?.email === 'string' ? state.email : '')
-  const [fieldError, setFieldError] = useState<string>()
+  const [attempted, setAttempted] = useState(false)
+  const fieldError = emailFieldError(email, 'recovery')
   const [notice, setNotice] = useState<AuthNotice>()
   const [requested, setRequested] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -46,9 +47,8 @@ export function ForgotPasswordPage() {
     event.preventDefault()
     if (busy) return
     setNotice(undefined)
-    const error = emailFieldError(email)
-    setFieldError(error)
-    if (error) {
+    setAttempted(true)
+    if (fieldError) {
       event.currentTarget.querySelector<HTMLInputElement>('#email')?.focus()
       return
     }
@@ -66,9 +66,10 @@ export function ForgotPasswordPage() {
   }
 
   return <RecoveryScreen title="Forgot password" notice={notice}>
-    <p className="tf-hint">Enter the email you use to sign in to TaskFlow. The link is valid for 15 minutes.</p>
+    <p className="tf-hint">The password reset link is valid for 15 minutes.</p>
     <form className="tf-auth-form" noValidate aria-busy={busy} onSubmit={(event) => void submit(event)}>
-      <EmailField value={email} error={fieldError} readOnly={busy} update={(value) => { setEmail(value); setFieldError(undefined) }} />
+      <EmailField value={email} error={attempted ? fieldError : undefined} readOnly={busy} update={setEmail}
+        hint="Enter the email address of the account you want to recover." />
       <button type="submit" className="tf-button tf-button-primary" disabled={busy}>
         {busy ? 'Sending request...' : requested ? 'Resend link' : 'Send password reset link'}
       </button>
@@ -85,8 +86,9 @@ function ResetPasswordForm({ token }: { token: string | null }) {
   const { refreshCurrentUser } = useAuth()
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [passwordError, setPasswordError] = useState<string>()
-  const [confirmationError, setConfirmationError] = useState<string>()
+  const [attempted, setAttempted] = useState(false)
+  const passwordError = newPasswordFieldError(password)
+  const confirmationError = passwordConfirmationError(password, confirmation)
   const [outcome, setOutcome] = useState<keyof typeof resetNotices>()
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -95,12 +97,9 @@ function ResetPasswordForm({ token }: { token: string | null }) {
     event.preventDefault()
     if (!token || busy) return
     setFormError(undefined)
-    const invalidPassword = newPasswordFieldError(password)
-    const invalidConfirmation = passwordConfirmationError(password, confirmation)
-    setPasswordError(invalidPassword)
-    setConfirmationError(invalidConfirmation)
-    if (invalidPassword || invalidConfirmation) {
-      event.currentTarget.querySelector<HTMLInputElement>(invalidPassword ? '#new-password' : '#confirm-password')?.focus()
+    setAttempted(true)
+    if (passwordError || confirmationError) {
+      event.currentTarget.querySelector<HTMLInputElement>(passwordError ? '#new-password' : '#confirm-password')?.focus()
       return
     }
 
@@ -125,11 +124,11 @@ function ResetPasswordForm({ token }: { token: string | null }) {
       <p className="tf-hint">Choose a new password for your TaskFlow account.</p>
       <form className="tf-auth-form" noValidate aria-busy={busy} onSubmit={(event) => void submit(event)}>
         <PasswordField id="new-password" label="New password" autoComplete="new-password" value={password}
-          readOnly={busy} error={passwordError} hint="At least 8 characters and at most 72 bytes."
-          update={(value) => { setPassword(value); setPasswordError(undefined); setConfirmationError(undefined) }} />
+          readOnly={busy} error={attempted ? passwordError : undefined} hint={<PasswordRequirements value={password} />}
+          update={setPassword} />
         <PasswordField id="confirm-password" label="Confirm new password" autoComplete="new-password" value={confirmation}
-          readOnly={busy} error={confirmationError} hint="Enter the password again."
-          update={(value) => { setConfirmation(value); setConfirmationError(undefined) }} />
+          readOnly={busy} error={attempted ? confirmationError : undefined} hint="Enter the password again."
+          update={setConfirmation} />
         <button type="submit" className="tf-button tf-button-primary" disabled={busy}>
           {busy ? 'Resetting password...' : 'Save new password'}
         </button>

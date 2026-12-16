@@ -58,13 +58,13 @@ function Progress({ data }: { data: Stats }) {
 export function ProjectDashboard({ request, projectId, tabs }: { request: ProjectRequest; projectId: number; tabs: ReactNode }) {
   const load = useCallback((signal: AbortSignal) => read<ProjectStats>(request, '/projects/' + projectId + '/dashboard', signal), [request, projectId])
   const result = useProjectData(load)
-  if (result.pending) return <>{tabs}<p role="status">Loading progress…</p></>
-  if (!result.data) return <>{tabs}<div role="alert" className="project-panel">{result.error} <button className="project-secondary" onClick={result.refresh}>Retry</button></div></>
+  if (result.pending) return <>{tabs}<p role="status" className="project-state">Loading progress…</p></>
+  if (!result.data) return <>{tabs}<div role="alert" className="project-state">{result.error} <button className="project-secondary" onClick={result.refresh}>Retry</button></div></>
   const data = result.data
 
   return <>
-    <StatsCards data={data} />
     {tabs}
+    <StatsCards data={data} />
     <div className="project-dashboard-grid">
       <div className="project-dashboard-column">
         <Progress data={data} />
@@ -98,11 +98,20 @@ export function WorkspaceDashboard({ request }: { request: ProjectRequest }) {
   const load = useCallback((signal: AbortSignal) => read<WorkspaceStats>(request, '/dashboard', signal), [request])
   const result = useProjectData(load)
   return <>
-    <h1>Dashboard</h1>
-    {result.pending && <p role="status">Loading dashboard…</p>}
-    {result.error && <div className="project-panel" role="alert">{result.error} <button className="project-secondary" onClick={result.refresh}>Retry</button></div>}
+    <div className="project-dashboard-hero">
+      <div>
+        <p className="project-eyebrow">Workspace overview</p>
+        <h1>Dashboard</h1>
+        <p>Keep track of delivery, review and upcoming work across your projects.</p>
+      </div>
+      <div className="project-dashboard-hero-actions">
+        {result.data && <span className="project-dashboard-project-count"><strong>{result.data.projectCount}</strong> {result.data.projectCount === 1 ? 'project' : 'projects'}</span>}
+        <Link className="project-primary" to="/projects">View projects</Link>
+      </div>
+    </div>
+    {result.pending && <p role="status" className="project-state">Loading dashboard…</p>}
+    {result.error && <div className="project-state" role="alert">{result.error} <button className="project-secondary" onClick={result.refresh}>Retry</button></div>}
     {result.data && <>
-      <p className="project-meta">{result.data.projectCount} accessible {result.data.projectCount === 1 ? 'project' : 'projects'}</p>
       <StatsCards data={result.data} />
       <Progress data={result.data} />
     </>}

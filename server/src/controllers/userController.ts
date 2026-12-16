@@ -27,7 +27,13 @@ export const editProfile: RequestHandler = async (request, response) => {
 
   const input = updateProfileSchema.safeParse(request.body);
   if (!input.success) {
-    response.status(400).json({ success: false, message: "Invalid profile data" });
+    const fields = Object.keys(updateProfileSchema.shape).filter(field =>
+      input.error.issues.some(issue => issue.path[0] === field)
+    );
+    response.status(400).json({
+      success: false, message: "Invalid profile data",
+      ...(fields.length ? { fields } : {}),
+    });
     return;
   }
 

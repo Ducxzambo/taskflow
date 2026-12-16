@@ -23,7 +23,7 @@ function TaskDetails({ client, path }: { client: AxiosInstance; path: string }) 
   const { outcome, retry } = useTaskRequest<ProjectTask>(client, path, taskRevision, { retainData: true })
 
   if (!outcome) {
-    return <p className="project-task-message" role="status">Loading task details…</p>
+    return <p className="project-task-message task-loading" role="status">Loading task details…</p>
   }
   if ('errorStatus' in outcome) {
     return <TaskReadError status={outcome.errorStatus} resource="detail" onRetry={retry} />
