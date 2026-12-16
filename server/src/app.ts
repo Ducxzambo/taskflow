@@ -8,6 +8,7 @@ import { authenticate } from "./middlewares/authMiddleware.js";
 import { projectErrors, projectRoutes } from "./routes/projectRoutes.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
+import { fileURLToPath } from "node:url";
 import { prisma } from "./config/database.js";
 import { environment } from "./config/environment.js";
 
@@ -42,8 +43,22 @@ apiRouter.get("/dashboard", authenticate, workspaceDashboard);
 apiRouter.use("/users", userRouter);
 apiRouter.use("/admin/users", adminUserRouter);
 apiRouter.use("/admin/projects", adminProjectRouter);
-app.use("/api", apiRouter);
-app.use((_request, response) => {
+const notFound: express.RequestHandler = (_request, response) => {
   response.status(404).json({ success: false, message: "Route not found" });
-});
+};
+app.use("/api", apiRouter, notFound);
+if (process.env.NODE_ENV === "production") {
+  const clientDirectory = fileURLToPath(new URL("../../client/dist/", import.meta.url));
+  app.use(express.static(clientDirectory, { index: false, redirect: false }));
+  const pages = [
+    "/", "/login", "/register", "/auth/google/callback", "/verify-email", "/forgot-password",
+    "/reset-password", "/account", "/dashboard", "/tasks", "/tasks/me", "/projects",
+    "/admin/users", "/admin/projects", /^\/admin\/projects\/\d+\/?$/,
+    /^\/projects\/\d+(?:\/members|\/tasks(?:\/\d+)?)?\/?$/,
+  ];
+  app.get(pages, (_request, response) => {
+    response.set("Cache-Control", "no-cache").sendFile("index.html", { root: clientDirectory });
+  });
+}
+app.use(notFound);
 app.use(handleError);
