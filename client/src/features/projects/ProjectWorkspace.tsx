@@ -97,14 +97,17 @@ export function ProjectListPage() {
           <option value="name:asc">Name A–Z</option><option value="name:desc">Name Z–A</option>
         </select></label>
       </div>
-      {result.pending && <p role="status">Loading projects…</p>}
-      {result.error && <div role="alert" className="project-panel"><p>{result.error}</p><button className="project-secondary" onClick={result.refresh}>Retry</button></div>}
-      {result.data?.length === 0 && <p className="project-panel">{search || status ? 'No projects match your filters.' : 'No projects yet.'}</p>}
+      {result.pending && <p role="status" className="project-state">Loading projects…</p>}
+      {result.error && <div role="alert" className="project-state"><p>{result.error}</p><button className="project-secondary" onClick={result.refresh}>Retry</button></div>}
+      {result.data?.length === 0 && <p className="project-state">{search || status ? 'No projects match your filters.' : 'No projects yet.'}</p>}
       <ul className="project-list">{result.data?.map((project) => (
         <li className="project-panel" key={project.id}>
           <div className="project-heading"><h2><Link to={`/projects/${project.id}`}>{project.name}</Link></h2><Status value={project.status} /></div>
           {project.description && <p>{project.description}</p>}
-          <p className="project-meta">{project.memberCount} {project.memberCount === 1 ? 'member' : 'members'} · {project.taskCount} {project.taskCount === 1 ? 'task' : 'tasks'}</p>
+          <div className="project-card-footer">
+            <p className="project-meta">{project.memberCount} {project.memberCount === 1 ? 'member' : 'members'} · {project.taskCount} {project.taskCount === 1 ? 'task' : 'tasks'}</p>
+            <Link to={`/projects/${project.id}`}>Open <span aria-hidden="true">→</span></Link>
+          </div>
         </li>
       ))}</ul>
     </WorkspaceShell>
@@ -149,8 +152,8 @@ function ProjectDetail({ projectId, section }: { projectId: string; section: 'ov
 
   return (
     <WorkspaceShell current={project?.name}>
-      {result.pending && <p role="status">Loading project…</p>}
-      {result.error && <div role="alert" className="project-panel"><p>{result.error}</p><button className="project-secondary" onClick={result.refresh}>Retry</button></div>}
+      {result.pending && <p role="status" className="project-state">Loading project…</p>}
+      {result.error && <div role="alert" className="project-state"><p>{result.error}</p><button className="project-secondary" onClick={result.refresh}>Retry</button></div>}
       {project && <>
         <div className="project-heading">
           <div><div className="project-title"><h1>{project.name}</h1><Status value={project.status} /></div>
