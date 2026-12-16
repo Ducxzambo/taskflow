@@ -27,7 +27,7 @@ Draft task IDs and scope for review; not yet an approved team backlog. DONE requ
 | TV1-TEST-01 | P0/P1 | Integration and security testing | IN_REVIEW | Isolated PostgreSQL and Chrome regression passed. Live Gmail authentication flows passed operator checks. Live Google first/return, collision and revocation were verified; the exact historical 401 reason, remaining mailbox evidence and application database rollout are open. [Audit evidence](TEST_PLAN.md#authentication-integration-audit-on-2026-12-11) |
 | TV1-DOC-02 | P1 | Implementation guide | IN_REVIEW | [Seven-chapter draft](https://github.com/Ducxzambo/taskflow/blob/f97e41c62018b5889178369b64815022dc71e199/docs/IMPLEMENTATION_GUIDE.md). Pending TV2 migration/permission review, TV3 storage/scope review and clean-checkout reader verification. |
 | TV1-AI-01 | P2 | Shared AI provider configuration | IN_REVIEW | Shared Gemini service, bounded requests, strict JSON validation, offline smoke and regression verified. Requester confirmed live smoke passed on the second attempt after an initial timeout. [Evidence](https://github.com/Ducxzambo/taskflow/blob/47681759161c2efec1351149302dbefb085375d5/docs/member-1/TEST_PLAN.md#tv1-ai-01-shared-provider-verification) |
-| TV1-DEPLOY-01 | P2 | Public deployment | IN_REVIEW | Demo live on Render Free. Registration and password-reset email acceptance in progress. |
+| TV1-DEPLOY-01 | P2 | Public deployment | IN_REVIEW | Demo live on Render Free. Production browser, email, authorization, storage persistence and Gemini evidence recorded. |
 
 ## TV1-AUTH-01 endpoint status
 

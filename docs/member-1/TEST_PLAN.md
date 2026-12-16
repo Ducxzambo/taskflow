@@ -35,8 +35,10 @@ Tested release `ed43c6d` at [TaskFlow](https://taskflow-demo-b1vb.onrender.com) 
 | Private attachments | The authorized owner and member downloaded a synthetic PDF. Outsider, anonymous and direct public bucket requests were denied. SHA-256 matched before and after redeploy with the original owner session. |
 | Google Sign-In | The requester signed in on production and verified Profile, Email Verified and Sessions. An independent check confirmed the production callback, Secure cookie and navigation to Google's sign-in page. |
 | Gmail sign-in notice | The requester confirmed the 09:07 production security email in Spam. |
-| Gmail registration verification | The production register endpoint returned 202 and created a verification action for a dedicated test alias. Mailbox receipt and link consumption are pending. |
-| Gmail password recovery | Pending activation of the dedicated test account. |
+| Gmail registration verification | The requester received the verification email in Spam, completed registration and signed in on production. Supabase recorded a verified account and consumption of the verification action at 09:15 ICT. |
+| Gmail password recovery | The requester received the reset email in Spam, completed recovery and signed in with the new password. Supabase recorded consumption of the reset action at 09:16 ICT. The one pre-reset session was revoked, zero pre-reset sessions remained active and one post-reset session was active. The disposable HTTP regression covers rejection of the previous password and old session tokens. |
+| Render mail logs | The filtered application logs showed no matching verification or password-recovery failure warnings in the reviewed window. Request log searches returned no entries for the auth routes. Mailbox receipt was confirmed by the requester. |
+| Production Admin | With explicit approval, the first Admin was assigned to the designated active, email-verified account. The acceptance-test account retained USER. Anonymous requests to both Admin APIs returned 401. |
 | Gemini | The live task suggestion endpoint returned structured suggestions for a synthetic brief. |
 
 ## Local auth verification
