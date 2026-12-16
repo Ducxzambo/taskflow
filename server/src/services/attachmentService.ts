@@ -40,7 +40,7 @@ export async function uploadAttachment(projectId: number, taskId: number, userId
       if (!access) return { kind: 'missing' } as const;
       if (!access.canWrite) return { kind: 'forbidden' } as const;
       if (await tx.taskAttachment.count({ where: { taskId, submissionId: submissionId ?? null } }) >= MAX_TASK_ATTACHMENTS) return { kind: 'limit' } as const;
-      stored ??= await privateFileStore().put(data);
+      stored ??= await privateFileStore().put(data, undefined, contentType);
       const attachment = await tx.taskAttachment.create({ data: { taskId, submissionId, uploaderId: userId, filename, contentType, size: data.length, ...stored }, select: metadata });
       if (submissionId === undefined) await recordTaskEvent(tx, taskId, userId, 'ATTACHMENT_ADDED', { changes: [], file: { id: attachment.id, filename, contentType, size: data.length } });
       return { kind: 'created', attachment: { ...attachment, canDelete: true } } as const;

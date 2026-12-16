@@ -11,9 +11,9 @@ export async function migrateLegacyAttachments() {
     const store = privateFileStore();
     for (const row of rows) {
       const [legacy] = await tx.$queryRaw<{ data: Buffer }[]>`SELECT data FROM _legacy_attachment_blobs WHERE "storageKey" = ${row.storageKey}`;
-      const file = await tx.taskAttachment.findUnique({ where: { storageKey: row.storageKey }, select: { size: true, sha256: true } });
+      const file = await tx.taskAttachment.findUnique({ where: { storageKey: row.storageKey }, select: { size: true, sha256: true, contentType: true } });
       if (file) {
-        await store.put(Buffer.from(legacy.data), row.storageKey);
+        await store.put(Buffer.from(legacy.data), row.storageKey, file.contentType);
         await store.read(row.storageKey, file.size, file.sha256);
       }
       await tx.$executeRaw`DELETE FROM _legacy_attachment_blobs WHERE "storageKey" = ${row.storageKey}`;
