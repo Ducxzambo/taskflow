@@ -7,211 +7,211 @@ import type { AuthNotice, AuthSession } from './authContext'
 import { changeUserPassword, editUserProfile } from './userApi'
 import type { PasswordUpdate, ProfileUpdate } from './userApi'
 
-const sessionKey = 'taskflow.auth.token'
+const sessionEvent = 'taskflow.auth.session-changed'
 const expiredNotice = { kind: 'error', message: 'Your session is no longer valid. Please sign in again.' } as const
 
-function readToken() {
-  try {
-    return sessionStorage.getItem(sessionKey)
-  } catch {
-    return null
-  }
-}
-
-function saveToken(token: string | null) {
-  try {
-    if (token) sessionStorage.setItem(sessionKey, token)
-    else sessionStorage.removeItem(sessionKey)
-  } catch {
-    // The current tab still works when browser storage is unavailable.
-  }
-}
-
-function expirationTime(token: string): number | null {
-  const encoded = token.split('.')[1]
-  if (!encoded) return null
-
-  try {
-    const payload = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')))
-    return Number.isSafeInteger(payload?.exp) ? payload.exp * 1_000 : null
-  } catch {
-    return null
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [initialToken] = useState(readToken)
-  const tokenRef = useRef(initialToken ? { value: initialToken } : null)
-  const [session, setSession] = useState<AuthSession>({ status: initialToken ? 'checking' : 'signedOut' })
+  const [session, setSession] = useState<AuthSession>({ status: 'checking' })
   const [attempt, setAttempt] = useState(0)
+  const current = useRef<LoginResult | null>(null)
+  const generation = useRef(0)
   const refreshCount = useRef(0)
-  const latestAppliedRefresh = useRef(0)
   const profileRevision = useRef(0)
+  const channel = useRef<BroadcastChannel | null>(null)
+
+  const announceSessionChange = useCallback(() => {
+    if (channel.current) {
+      channel.current.postMessage(sessionEvent)
+      return
+    }
+    try {
+      // The storage event carries no session data, and removing the marker does not notify authentication.
+      localStorage.setItem(sessionEvent, 'changed')
+      localStorage.removeItem(sessionEvent)
+    } catch {
+      // Focus and API responses still revalidate the shared cookie.
+    }
+  }, [])
 
   const clearSession = useCallback((notice?: AuthNotice) => {
-    tokenRef.current = null
-    saveToken(null)
-    setSession({ status: 'signedOut', notice })
+    generation.current++
+    current.current = null
+    setSession(previous => previous.status === 'signedOut' && !notice ? previous : { status: 'signedOut', notice })
   }, [])
 
   const refreshCurrentUser = useCallback(async (signal?: AbortSignal) => {
-    const token = tokenRef.current
-    if (!token || signal?.aborted) return
-
+    if (signal?.aborted) return
+    const startingGeneration = generation.current
     const refreshId = ++refreshCount.current
     const profileAtRequest = profileRevision.current
-    const stillCurrent = () => !signal?.aborted && tokenRef.current === token && refreshId >= latestAppliedRefresh.current
+    const stillCurrent = () => !signal?.aborted && startingGeneration === generation.current && refreshId === refreshCount.current
 
     try {
-      const user = await currentUser(token.value, signal)
-      if (stillCurrent()) {
-        latestAppliedRefresh.current = refreshId
-        const nameUpdatedWhileWaiting = profileRevision.current !== profileAtRequest
-        setSession((current) => ({
-          status: 'signedIn',
-          user: nameUpdatedWhileWaiting && current.status === 'signedIn'
-            ? { ...user, fullName: current.user.fullName }
-            : user,
-        }))
+      const restored = await currentUser(signal)
+      if (!stillCurrent()) return
+      const previous = current.current
+      if (previous?.user.id !== restored.user.id || previous?.expiresAt !== restored.expiresAt) {
+        generation.current++
+      } else if (profileRevision.current !== profileAtRequest) {
+        restored.user.fullName = previous.user.fullName
       }
+      current.current = restored
+      setSession({ status: 'signedIn', ...restored })
     } catch (error) {
       if (!stillCurrent()) return
       if (!isUnauthorized(error)) throw error
-      clearSession(expiredNotice)
+      const wasSignedIn = current.current !== null
+      clearSession(wasSignedIn ? expiredNotice : undefined)
+      if (wasSignedIn) announceSessionChange()
     }
-  }, [clearSession])
+  }, [announceSessionChange, clearSession])
 
-  const requestWithSession = useCallback(async <Result,>(request: (token: string) => Promise<Result>) => {
-    const token = tokenRef.current
-    if (!token) throw new Error('Authentication required')
-
+  const requestWithSession = useCallback(async <Result,>(request: () => Promise<Result>) => {
+    if (!current.current) throw new Error('Authentication required')
+    const startingGeneration = generation.current
     try {
-      return await request(token.value)
+      return await request()
     } catch (error) {
-      if (tokenRef.current === token) {
-        if (isUnauthorized(error)) clearSession(expiredNotice)
-        else if (isForbidden(error)) void refreshCurrentUser().catch(() => undefined)
+      if (generation.current === startingGeneration && (isUnauthorized(error) || isForbidden(error))) {
+        await refreshCurrentUser().catch(() => undefined)
       }
       throw error
     }
-  }, [clearSession, refreshCurrentUser])
+  }, [refreshCurrentUser])
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('taskflow.auth.token')
+    } catch {
+      // The legacy storage key is optional.
+    }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
-    void refreshCurrentUser(controller.signal).catch((error: unknown) => {
+    void Promise.resolve().then(() => refreshCurrentUser(controller.signal)).catch((error: unknown) => {
       if (!controller.signal.aborted) setSession({ status: 'unavailable', message: authErrorMessage(error, 'restore') })
     })
-
     return () => controller.abort()
   }, [attempt, refreshCurrentUser])
 
   useEffect(() => {
-    if (session.status !== 'signedIn') return
-
     const controller = new AbortController()
-    const refreshOnFocus = () => {
-      // A temporary network failure during background refresh can be retried on the next focus.
-      void refreshCurrentUser(controller.signal).catch(() => undefined)
+    const refresh = () => void refreshCurrentUser(controller.signal).catch((error: unknown) => {
+      if (!controller.signal.aborted) setSession(previous => previous.status === 'checking'
+        ? { status: 'unavailable', message: authErrorMessage(error, 'restore') }
+        : previous)
+    })
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh()
     }
-    window.addEventListener('focus', refreshOnFocus)
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === sessionEvent && event.newValue === 'changed') refresh()
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.data === sessionEvent) refresh()
+    }
+    try {
+      channel.current = new BroadcastChannel(sessionEvent)
+      channel.current.addEventListener('message', onMessage)
+    } catch {
+      // Use storage events when BroadcastChannel is unavailable.
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('pageshow', onPageShow)
     return () => {
       controller.abort()
-      window.removeEventListener('focus', refreshOnFocus)
+      channel.current?.close()
+      channel.current = null
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('pageshow', onPageShow)
     }
-  }, [session.status, refreshCurrentUser])
+  }, [refreshCurrentUser])
 
+  const expiresAt = session.status === 'signedIn' ? session.expiresAt : null
   useEffect(() => {
-    const token = tokenRef.current
-    if (session.status !== 'signedIn' || !token) return
-    const expiresAt = expirationTime(token.value)
     if (expiresAt === null) return
+    const remaining = Date.parse(expiresAt) - Date.now()
+    if (!Number.isFinite(remaining)) return
+    const timer = window.setTimeout(() => {
+      if (current.current?.expiresAt !== expiresAt) return
+      clearSession(expiredNotice)
+      announceSessionChange()
+    }, Math.max(0, remaining))
+    return () => window.clearTimeout(timer)
+  }, [announceSessionChange, clearSession, expiresAt])
 
-    // The server validates the JWT. This timer only controls the local UI.
-    const checkExpiry = () => {
-      if (tokenRef.current === token && Date.now() >= expiresAt) clearSession(expiredNotice)
-    }
-    const timer = window.setTimeout(checkExpiry, Math.max(0, expiresAt - Date.now()))
-    window.addEventListener('focus', checkExpiry)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('focus', checkExpiry)
-    }
-  }, [session, clearSession])
-
-  const applyLogin = useCallback(({ token, user }: LoginResult) => {
-    tokenRef.current = { value: token }
-    saveToken(token)
-    setSession({ status: 'signedIn', user })
-  }, [])
+  const applyLogin = useCallback((result: LoginResult) => {
+    generation.current++
+    current.current = result
+    setSession({ status: 'signedIn', ...result })
+    announceSessionChange()
+  }, [announceSessionChange])
 
   async function signIn(input: { email: string; password: string }) {
     applyLogin(await login(input))
   }
 
   const signInWithGoogle = useCallback(async (code: string, state: string) => {
-    const attempt = tokenRef.current
-    const result = await completeGoogleSignIn(code, state)
-    if (tokenRef.current === attempt) applyLogin(result)
+    applyLogin(await completeGoogleSignIn(code, state))
   }, [applyLogin])
 
   async function signOut() {
-    const token = tokenRef.current
-    let notice: AuthNotice = { kind: 'success', message: 'You have signed out.' }
-    if (token) {
-      try {
-        await logout(token.value)
-      } catch (error) {
-        if (!isUnauthorized(error)) notice = { kind: 'error', message: 'Signed out on this browser. The server could not confirm session revocation.' }
+    const startingGeneration = generation.current
+    try {
+      await logout()
+    } catch (error) {
+      if (!isUnauthorized(error)) {
+        if (generation.current === startingGeneration) {
+          generation.current++
+          current.current = null
+          setSession({ status: 'unavailable', message: 'TaskFlow could not confirm sign-out. Check your connection and try again.' })
+        }
+        return
       }
     }
-    if (tokenRef.current === token) clearSession(notice)
+    if (generation.current === startingGeneration) {
+      clearSession({ kind: 'success', message: 'You have signed out.' })
+    }
+    announceSessionChange()
   }
 
   async function revokeSession(target: LoginSession | 'all') {
-    const token = tokenRef.current
-    await requestWithSession((value) => revokeLoginSession(value, target === 'all' ? undefined : target.id))
-    if (tokenRef.current === token && (target === 'all' || target.current)) {
-      clearSession({ kind: 'success', message: target === 'all' ? 'Signed out of all devices.' : 'The current session was revoked.' })
+    const startingGeneration = generation.current
+    await requestWithSession(() => revokeLoginSession(target === 'all' ? undefined : target.id))
+    if (target === 'all' || target.current) {
+      if (generation.current === startingGeneration) {
+        clearSession({ kind: 'success', message: target === 'all' ? 'Signed out of all devices.' : 'The current session was revoked.' })
+      }
+      announceSessionChange()
     }
   }
 
   function retryRestore() {
     setSession({ status: 'checking' })
-    setAttempt((value) => value + 1)
+    setAttempt(value => value + 1)
   }
 
   async function updateProfile(input: ProfileUpdate) {
-    const token = tokenRef.current
-    if (!token) throw new Error('Authentication required')
-
-    try {
-      const user = await editUserProfile(token.value, input)
-      if (tokenRef.current === token) {
-        profileRevision.current++
-        setSession((current) => current.status === 'signedIn'
-          ? { status: 'signedIn', user: { ...current.user, fullName: user.fullName } }
-          : current)
-      }
-      return user
-    } catch (error) {
-      if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
-      throw error
+    const startingGeneration = generation.current
+    const user = await requestWithSession(() => editUserProfile(input))
+    if (startingGeneration === generation.current && current.current) {
+      profileRevision.current++
+      current.current = { ...current.current, user: { ...current.current.user, fullName: user.fullName } }
+      setSession({ status: 'signedIn', ...current.current })
     }
+    return user
   }
 
   async function changePassword(input: PasswordUpdate) {
-    const token = tokenRef.current
-    if (!token) throw new Error('Authentication required')
-
-    try {
-      await changeUserPassword(token.value, input)
-      if (tokenRef.current === token) {
-        clearSession({ kind: 'success', message: 'Password changed. Sign in with your new password.' })
-      }
-    } catch (error) {
-      if (tokenRef.current === token && isUnauthorized(error)) clearSession(expiredNotice)
-      throw error
+    const startingGeneration = generation.current
+    await requestWithSession(() => changeUserPassword(input))
+    if (startingGeneration === generation.current) {
+      clearSession({ kind: 'success', message: 'Password changed. Sign in with your new password.' })
     }
+    announceSessionChange()
   }
 
   return (

@@ -6,6 +6,7 @@ import type { Express } from "express";
 import bcrypt from "bcrypt";
 import { actionTokenDigest, createActionToken } from "../src/services/authActionToken.js";
 import type { EmailRequest } from "../src/services/emailService.js";
+import { browserHeaders, issuedCookie, issuedJwt } from "./sessionHttpFixture.js";
 
 const forgot = "/auth/forgot-password";
 const reset = "/auth/reset-password";
@@ -26,10 +27,10 @@ export async function verifyPasswordRecoveryHttp(app: Express, primaryApi: strin
     const address = server.address();
     assert(address && typeof address !== "string");
     const base = `http://[::1]:${address.port}/api`;
-    async function call(path: string, method: string, body?: unknown, token?: string, api = base) {
+    async function call(path: string, method: string, body?: unknown, token?: string, api = base, cookie?: string) {
       const response = await fetch(api + path, {
         method, signal: AbortSignal.timeout(8_000),
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
+        headers: { ...browserHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(cookie ? { Cookie: cookie } : {}), "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       checks++;
@@ -63,7 +64,7 @@ export async function verifyPasswordRecoveryHttp(app: Express, primaryApi: strin
     async function logIn(email: string, password: string) {
       const result = await post("/auth/login", { email, password });
       assert.equal(result.status, 200);
-      return result.data.data.token as string;
+      return issuedJwt(result.headers);
     }
     function capturedToken(email: string) {
       const message = mailbox.filter((entry) => entry.to === email && entry.template.kind === "reset-password").at(-1);
@@ -137,7 +138,9 @@ export async function verifyPasswordRecoveryHttp(app: Express, primaryApi: strin
     assert.equal((await submit(await seedToken(locked.id, locked.email))).data.code, "reset-invalid");
     assert.equal((await submit(await seedToken(owner.id, locked.email))).data.code, "reset-invalid");
 
-    const firstSession = await logIn(owner.email, oldPassword);
+    const firstLogin = await post("/auth/login", { email: owner.email, password: oldPassword });
+    assert.equal(firstLogin.status, 200);
+    const firstSession = issuedCookie(firstLogin.headers).split(";", 1)[0];
     const secondSession = await logIn(owner.email, oldPassword);
     // A rejected completion email must not affect the committed reset.
     emailService.send = async (message) => { mailbox.push(message); throw new Error("Fixture mail failure"); };
@@ -152,7 +155,7 @@ export async function verifyPasswordRecoveryHttp(app: Express, primaryApi: strin
     assert.ok(revoked.revokedAt && !revoked.consumedAt);
     assert.equal((await submit(sibling)).data.code, "reset-invalid");
     assert.equal((await submit(token)).data.code, "reset-used");
-    assert.equal((await call("/auth/me", "GET", undefined, firstSession)).status, 401);
+    assert.equal((await call("/auth/me", "GET", undefined, undefined, base, firstSession)).status, 401);
     assert.equal((await call("/projects", "GET", undefined, secondSession)).status, 401);
     assert.equal(await prisma.authSession.count({ where: { userId: owner.id, revokedAt: null } }), 0);
     assert.equal((await post("/auth/login", { email: owner.email, password: oldPassword })).status, 401);

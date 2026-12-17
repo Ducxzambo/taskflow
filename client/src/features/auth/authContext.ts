@@ -8,7 +8,7 @@ export type AuthSession =
   | { status: 'checking' }
   | { status: 'unavailable'; message: string }
   | { status: 'signedOut'; notice?: AuthNotice }
-  | { status: 'signedIn'; user: AuthUser }
+  | { status: 'signedIn'; user: AuthUser; expiresAt: string }
 
 export type AuthContextValue = {
   session: AuthSession
@@ -18,7 +18,7 @@ export type AuthContextValue = {
   revokeSession: (target: LoginSession | 'all') => Promise<void>
   retryRestore: () => void
   refreshCurrentUser: (signal?: AbortSignal) => Promise<void>
-  requestWithSession: <Result>(request: (token: string) => Promise<Result>) => Promise<Result>
+  requestWithSession: <Result>(request: () => Promise<Result>) => Promise<Result>
   updateProfile: (input: ProfileUpdate) => Promise<UserProfile>
   changePassword: (input: PasswordUpdate) => Promise<void>
 }

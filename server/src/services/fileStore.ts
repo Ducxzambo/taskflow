@@ -1,17 +1,21 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const fileDigest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
-export class FileUnavailableError extends Error {}
+import { fileDigest, FileUnavailableError, objectName } from './storageObject.js';
+import { supabaseFileStore } from './supabaseFileStore.js';
+export { fileDigest, FileUnavailableError } from './storageObject.js';
 
-// The only module that knows the physical object layout. Never accept paths from HTTP.
-export function privateFileStore(root = process.env.FILE_STORAGE_ROOT ?? fileURLToPath(new URL('../../storage', import.meta.url))) {
-  const directory = resolve(root || fileURLToPath(new URL('../../storage', import.meta.url)));
+export function privateFileStore(root?: string) {
+  const provider = process.env.FILE_STORAGE_PROVIDER || 'filesystem';
+  if (root === undefined && provider === 'supabase') return supabaseFileStore();
+  if (root === undefined && (provider !== 'filesystem' || process.env.RENDER === 'true')) {
+    throw new Error('Invalid private storage configuration');
+  }
+  const directory = resolve((root ?? process.env.FILE_STORAGE_ROOT) || fileURLToPath(new URL('../../storage', import.meta.url)));
   function path(key: string) {
-    if (!/^(?:[a-f0-9-]{36}|legacy-[1-9][0-9]*)$/.test(key)) throw new Error('Invalid storage key');
-    return join(directory, key + '.blob');
+    return join(directory, objectName(key));
   }
   async function read(key: string, size: number, sha256: string) {
     try {

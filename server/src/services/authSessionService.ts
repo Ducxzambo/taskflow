@@ -31,15 +31,16 @@ export async function issueAuthSession(userId: number, verifiedPasswordHash?: st
 
     const { emailVerifiedAt, ...user } = account;
     const exp = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
+    const expiresAt = new Date(exp * 1000);
     const session = await transaction.authSession.create({
-      data: { userId, expiresAt: new Date(exp * 1000) },
+      data: { userId, expiresAt },
       select: { id: true },
     });
     const token = jwt.sign({ sid: session.id, exp }, environment.JWT_SECRET, {
       algorithm: "HS256",
       subject: String(userId),
     });
-    return { session: { token, user }, sessionId: session.id, recipient: emailVerifiedAt ? user.email : undefined };
+    return { session: { token, user, expiresAt }, sessionId: session.id, recipient: emailVerifiedAt ? user.email : undefined };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   if (!issued) return null;
   if (issued.recipient) {
@@ -57,7 +58,7 @@ export function findActiveSession(userId: number, sessionId: string, database: P
       id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() },
       user: { status: UserStatus.ACTIVE },
     },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, expiresAt: true },
   });
 }
 

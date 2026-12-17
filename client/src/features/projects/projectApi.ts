@@ -1,6 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 import { useCallback } from 'react'
 import { useAuth } from '../auth/authContext'
+import { createApiClient } from '../auth/apiClient'
 
 export const statuses = ['ACTIVE', 'COMPLETED', 'ARCHIVED'] as const
 export type ProjectStatus = (typeof statuses)[number]
@@ -15,16 +16,13 @@ export type Project = Omit<ProjectInput, 'description'> & {
   taskCount: number
 }
 
-const api = axios.create({ baseURL: '/api', timeout: 8_000 })
+const api = createApiClient('/api')
 
 export function useProjectRequest() {
   const { requestWithSession } = useAuth()
   return useCallback(
-    <Result,>(config: AxiosRequestConfig) => requestWithSession(async (token) => {
-      const response = await api.request<{ data: Result }>({
-        ...config,
-        headers: { Authorization: 'Bearer ' + token },
-      })
+    <Result,>(config: AxiosRequestConfig) => requestWithSession(async () => {
+      const response = await api.request<{ data: Result }>(config)
       return response.data?.data
     }),
     [requestWithSession],

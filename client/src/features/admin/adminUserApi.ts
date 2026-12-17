@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { createApiClient } from '../auth/apiClient'
 import type { AuthUser } from '../auth/authApi'
 
 export type AdminUserQuery = {
@@ -21,22 +22,19 @@ export type AdminUserChange = { user: AuthUser } & (
   | { kind: 'role'; value: 'ADMIN' }
 )
 
-const client = axios.create({ baseURL: '/api/admin/users', timeout: 8_000 })
+const client = createApiClient('/api/admin/users')
 
-export async function listAdminUsers(token: string, query: AdminUserQuery, signal: AbortSignal) {
+export async function listAdminUsers(query: AdminUserQuery, signal: AbortSignal) {
   const { q, role, status, page } = query
   const response = await client.get<{ data: AdminUserList }>('', {
     params: { q: q.trim() || undefined, role: role || undefined, status: status || undefined, page },
-    headers: { Authorization: `Bearer ${token}` },
     signal,
   })
   return response.data.data
 }
 
-export async function updateAdminUser(token: string, change: AdminUserChange) {
-  await client.patch(`/${change.user.id}/${change.kind}`, { [change.kind]: change.value }, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
+export async function updateAdminUser(change: AdminUserChange) {
+  await client.patch(`/${change.user.id}/${change.kind}`, { [change.kind]: change.value })
 }
 
 export function adminUserErrorMessage(error: unknown) {

@@ -176,6 +176,8 @@ Each AI process allows two in-flight requests and ten starts per rolling minute.
 
 **Approved topology, pending implementation.** Target a student demo on Render Free and Neon Free. The release waits for #12 and #13, the team lead's release SHA and the TV2/TV3 storage decision. Render Free sleeps after 15 idle minutes, can take about a minute to resume, and has ephemeral local storage. Neon Free currently lists 1 GB database storage and 100 CU-hours per project per month. Confirm current allowances in the chosen region before provisioning. [Render Free](https://render.com/docs/free) · [Neon pricing](https://neon.com/pricing)
 
+The approved TV1-DEPLOY-01 demo release uses Supabase Free for both PostgreSQL and private object storage. Follow the [current demo deployment procedure](member-1/DEPLOYMENT.md) for that release. The choices below document the earlier hosting proposal.
+
 ### Choose storage before provisioning
 
 | Free option | Fit and evidence required |

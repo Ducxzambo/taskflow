@@ -1,7 +1,25 @@
 
 # Member 1 progress
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
+
+## TV1-SESSION-01 cross-tab sessions
+
+The cross-tab fix is in review on `fix/cross-tab-session` from `develop` at `b44fd4e`. Password and Google sign-in establish the same host-only session cookie. The browser restores its user through `/api/auth/me` and rechecks on tab signals and focus. The original one-hour JWT, database AuthSession, role checks and project boundaries are used for both cookie and existing Bearer credentials.
+
+Browser writes and session-issuing routes now verify the configured origin and the application request header. The rollout changes the sign-in response and requires one new sign-in in browsers still using the previous tab-scoped token. The release has no schema or data changes. It awaits review before Render deployment. See the [cookie contract](API_CONTRACT.md#tv1-session-01-cookie-and-csrf-contract) and [regression evidence](TEST_PLAN.md#tv1-session-01-cross-tab-cookie-verification).
+
+## TV1-DEPLOY-01 demo deployment
+
+Release source `ed43c6d` from PR #21 is live at [TaskFlow](https://taskflow-demo-b1vb.onrender.com). Render runs one Free Node 22.23.5 web service in Singapore. Supabase project `taskflow-demo` hosts all 12 applied Prisma migrations in the private `taskflow` schema and the private `taskflow-attachments` bucket. The requester confirmed team approval for the TV3 storage integration.
+
+The release passed the production build, lint, Prisma generation, 52 unit tests, migration regression and 529 HTTP assertions against disposable PostgreSQL. On Render, Chrome rendered the public login page and the database health endpoint returned 200. Synthetic users exercised password login, project membership, assigned task updates, outsider denial and Gemini suggestions. An authorized download returned identical PDF bytes after redeploying the same SHA. The requester confirmed production Google sign-in, Profile, Email Verified and Sessions. The sign-in security, registration verification and password reset emails arrived in Spam. The requester completed registration, confirmed that production rejected the old password after recovery and signed in with the new password. The database recorded consumption of both actions, revocation of the pre-reset session and an active post-reset session.
+
+With requester approval, the first production Admin was assigned to the designated active, email-verified account. The requester confirmed the Administrator role, Administration section and All projects view. The acceptance-test account remains a regular user. The public Admin APIs returned 401 without a session.
+
+The recovery rehearsal restored a PostgreSQL 17 checkpoint and its matching synthetic object copy to fresh local targets. The migration history, project/task relationships and attachment digest matched. PR #21 is ready for review and awaits the team lead's merge into `develop`. The Render service remains pinned to the tested release.
+
+See the [production test evidence](TEST_PLAN.md#tv1-deploy-01-production-verification) and the [deployment procedure](DEPLOYMENT.md).
 
 ## TV1-AUTH-05 form guidance and validation
 

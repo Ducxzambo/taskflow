@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { createApiClient } from '../auth/apiClient'
 
 export type AdminProjectSummary = {
   id: number
@@ -32,22 +33,18 @@ export type AdminProjectDetail = AdminProjectSummary & {
   upcomingTasks: AdminProjectTask[]
 }
 
-const client = axios.create({ baseURL: '/api/admin/projects', timeout: 8_000 })
+const client = createApiClient('/api/admin/projects')
 
-export async function listAdminProjects(token: string, q: string, page: number, signal: AbortSignal) {
+export async function listAdminProjects(q: string, page: number, signal: AbortSignal) {
   const response = await client.get<{ data: AdminProjectList }>('', {
     params: { q: q.trim() || undefined, page },
-    headers: { Authorization: `Bearer ${token}` },
     signal,
   })
   return response.data.data
 }
 
-export async function getAdminProject(token: string, id: string, signal: AbortSignal) {
-  const response = await client.get<{ data: AdminProjectDetail }>(`/${encodeURIComponent(id)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  })
+export async function getAdminProject(id: string, signal: AbortSignal) {
+  const response = await client.get<{ data: AdminProjectDetail }>(`/${encodeURIComponent(id)}`, { signal })
   return response.data.data
 }
 
